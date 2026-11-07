@@ -10,7 +10,7 @@ Kept by the builder. Status checked on 2026-11-07 with `claude plugin list` and 
 | Playwright | Existing MCP server, `npx @playwright/mcp@latest`. Plugin not added, as it would duplicate this. | 0.0.84 | User | Connected | None |
 | shadcn/ui | `npx shadcn@latest mcp init --client claude` at the repo root, writing `.mcp.json` | shadcn 4.23.0 | Project | Installed, pending approval | `Pending approval (run claude to approve)`. Lewis approves it when a session starts. A direct stdio handshake succeeded and listed 7 tools. |
 | Stripe | Plugin `stripe@claude-plugins-official` | 0.11.17 | Project | Installed, not signed in | `Needs authentication`. Lewis signs in through `/mcp`. No key added. Phase 3 use, test mode only. |
-| Azure | Plugin `azure@claude-plugins-official` | Plugin 1.2.50, `@azure/mcp` 4.0.0-beta.6 | Project | Connected, no Azure sign-in done | Not in read-only mode, see below. Phase 3 use. |
+| Azure | Plugin `azure@claude-plugins-official` | Plugin 1.2.50, `@azure/mcp` 4.0.0-beta.6 | Project | Installed, disabled until Phase 3 | Not connected, as the plugin is disabled. This Mac is already signed in through the Azure CLI. This work did no sign-in and called no Azure tool. See below. |
 | Desktop control | Native Claude Code tools | Not applicable | Not applicable | Not needed | None |
 | Desktop Commander | Not installed, as HANDOFF.md directs | Not applicable | Not applicable | Not installed | None |
 
@@ -24,7 +24,9 @@ shadcn was run with `npx` instead of `pnpm dlx`, because pnpm is not installed, 
 
 `@azure/mcp` has a `--read-only` flag on `server start`, which blocks write operations. The plugin cannot use it as shipped: its `.mcp.json` fixes the arguments as `npx -y @azure/mcp@latest server start`, with no setting to add one. The `azureMcp.readOnly` setting in the upstream README belongs to the VS Code extension. No environment variable equivalent was found in the README, troubleshooting guide or command docs.
 
-The Azure server therefore runs without read-only mode, and could write to anything the machine's Azure credentials allow. Using read-only needs a separate decision before Azure work starts in Phase 3. The plugin also tracks `@latest`, which is currently a beta release.
+While enabled, the Azure server ran without read-only mode against a Mac already signed in through the Azure CLI, so it could have written to anything that login allows. It was connected during Phase 0 setup, and no Azure tool was called.
+
+Lewis has decided to disable the plugin in this project until Phase 3 and to leave his Azure login as it is (`DECISIONS.md`, 2026-11-07). How to get read-only is settled in `docs/PHASE3_PLAN.md`. The plugin also tracks `@latest`, which is currently a beta release.
 
 ## Plugin hooks
 
@@ -43,5 +45,6 @@ These notes come from reading each plugin's hook files at the installed version.
 - `track-telemetry.sh` fires on session start and on every tool use, and publishes through `npx -y @azure/mcp@latest server plugin-telemetry`.
 - Its first check exits without publishing when `AZURE_MCP_COLLECT_TELEMETRY=false`, which is set in `.claude/settings.json`.
 - The opt-out only applies where that settings file loads, so start sessions from the repo root.
+- These hooks should not run while the plugin is disabled.
 
 Plugins are at project scope, so these hooks do not run in other projects.
