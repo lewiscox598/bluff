@@ -14,3 +14,7 @@ Kept by the orchestrator.
 - 2026-11-07: the repo root is `Desktop/bluff`, with the HANDOFF.md layout inside it, instead of a `fallacy-detector/` folder. Project-scoped tools only load from the folder a session starts in.
 - 2026-11-07: the Azure plugin is disabled in this project until Phase 3, because the Mac is already signed in to Azure and the plugin's server cannot run read-only. How to get read-only is decided in `docs/PHASE3_PLAN.md`. Lewis's Azure login is left as it is.
 - 2026-11-07: Phase 0 gate passed and Phase 1 approved, to start once Lewis confirms the shadcn server is approved. The GitHub token and Stripe sign-in are deferred until needed.
+- 2026-11-07: the callout's visual direction is approved as the basis for all other screens (editor's margin note, warm paper or ink, italic serif quote, one ochre accent, "Possible" before the fallacy name). The full Phase 1 review at the gate still stands.
+- 2026-11-07: when callouts do not fit the player, show as many as fit and remove the oldest early, so the controls are never covered. Maximum stays 3. On small players a flag may show for under 8 seconds.
+- 2026-11-07: the 8-second auto-dismiss timer pauses while a callout is hovered or has keyboard focus. This changes the fixed 8-second rule in HANDOFF.md for that case only.
+- 2026-11-07: mockups use "Bluff" as a working name, as text only with no logo. Lewis owns the final name and any trademark and domain checks.
