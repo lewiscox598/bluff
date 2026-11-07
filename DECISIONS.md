@@ -4,8 +4,8 @@ Kept by the orchestrator.
 
 ## Sessions
 
-- Orchestrator: bluff-50 [1fabd4]
-- Builder: bluff-3d [568055]
+- Orchestrator: bluff-d3 [eeaf9b] since the restart on 2026-11-07 (was bluff-50 [1fabd4])
+- Builder: bluff-80 [4f9158] since the restart on 2026-11-07 (was bluff-3d [568055])
 
 ## Lewis's decisions
 
