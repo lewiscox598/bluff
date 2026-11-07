@@ -27,6 +27,7 @@
   --popover-foreground: light-dark(#1f1c17, #f5f2ea);
   --primary: light-dark(#1f1c17, #f5f2ea);
   --primary-foreground: light-dark(#fffdf9, #1f1d19);
+  --primary-hover: light-dark(#3d382f, #d8d4c9);
   --secondary: light-dark(#efece4, #2c2925);
   --secondary-foreground: light-dark(#1f1c17, #f5f2ea);
   --muted: light-dark(#efece4, #2c2925);
@@ -35,7 +36,7 @@
   --accent-foreground: light-dark(#1f1c17, #f5f2ea);
   --destructive: light-dark(#b3261e, #f2877c);
   --border: light-dark(#e2ded4, #38342d);
-  --input: light-dark(#cfcabd, #4a453c);
+  --input: light-dark(#7d786d, #8f8a7e); /* Control boundaries: at least 3:1 on --card and --background. */
   --ring: light-dark(#8a4b08, #f2b84b);
 
   /* shadcn radius scale, in px */
@@ -94,7 +95,13 @@
   --annotation: light-dark(#9a5508, #e8a93c);
   --annotation-track: light-dark(#efece4, #38342d);
 
-  /* Extra, callout. Border is at least 3:1 against the card and against any video frame. */
+  /*
+    Extra, callout. The border reaches 3:1 against the card and against pure white (3.67)
+    and pure black (5.72) frames, but not against every frame. Over mid greys neither the
+    border nor the card fill reaches 3:1: about #949494 to #e8e8e8 for the light card
+    (both about 1.9:1 on #bbbbbb) and #3d3d3d to #676767 for the dark card.
+    Text contrast is unaffected, as the card is opaque.
+  */
   --callout-border: #8a857a;
   --callout-shadow: 0 4px 16px light-dark(rgb(31 28 23 / 22%), rgb(0 0 0 / 55%));
   --callout-width: 340px;
@@ -114,6 +121,23 @@
   --focus-width: 2px;
   --focus-offset: 2px;
   --z-overlay: 2147483000;
+
+  /* Extra, extension popup and settings */
+  --popup-width: 360px;
+  --settings-width: 560px;
+  --control-height: 36px;
+  --control-size: 16px;
+  --control-radius: 4px;
+  --radio-dot-inset: 3px;
+  --target-min: 24px;
+  --status-marker-size: 10px;
+  --status-pulse: 1600ms;
+  --status-pulse-opacity: 0.45;
+  --stop-icon-size: 12px;
+  --position-preview-height: 72px;
+  --position-preview-bar: 12px;
+  --position-preview-callout-width: 36px;
+  --position-preview-callout-height: 20px;
 
   /* Extra, mockups only: the neutral placeholder player and its page. Not for the product. */
   --mock-frame-width: 1280px;
