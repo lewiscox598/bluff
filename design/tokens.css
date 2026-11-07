@@ -139,6 +139,21 @@
   --position-preview-callout-width: 36px;
   --position-preview-callout-height: 20px;
 
+  /* Extra, marketing site. Layout is intrinsic, so these replace media-query breakpoints. */
+  --site-max-width: 1120px;
+  --site-gutter: clamp(16px, 4vw, 48px);
+  --site-section-gap: clamp(48px, 8vw, 96px);
+  --site-column-min: 420px;
+  --site-card-min: 240px;
+  --site-measure: 62ch;
+  --text-display: clamp(36px, 5vw, 48px);
+  --pricing-card-max: 520px;
+  --step-marker-size: 32px;
+  --demo-min-height: 320px;
+  --disclosure-size: 8px;
+  --disclosure-closed: 45deg;
+  --disclosure-open: 225deg;
+
   /* Extra, mockups only: the neutral placeholder player and its page. Not for the product. */
   --mock-frame-width: 1280px;
   --mock-frame-ratio: 16 / 9;
