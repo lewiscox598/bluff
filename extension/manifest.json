@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Bluff",
+  "version": "0.0.1",
+  "description": "Flags possible logical fallacies in the audio of the current tab.",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabCapture", "offscreen", "activeTab", "scripting"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Bluff: start or stop listening to this tab"
+  }
+}
