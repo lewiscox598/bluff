@@ -1,0 +1,155 @@
+/*
+  Design tokens for the site, the extension popup and the on-page callout.
+
+  Names follow shadcn/ui where a matching token exists. Extra tokens are grouped
+  and labelled below.
+
+  Units are px, not rem. The callout sits in a shadow DOM on third-party pages,
+  and rem would follow whatever root font size the host page sets.
+
+  Themes: follows the system by default. Add class "light" or "dark" to force one.
+  Each colour is written once using light-dark(light value, dark value). It resolves
+  against the element's color-scheme, and the extension only targets Chrome and Edge.
+
+  :host applies these tokens inside the callout's shadow root.
+*/
+
+:root,
+:host {
+  color-scheme: light dark;
+
+  /* shadcn semantic colours */
+  --background: light-dark(#f7f5f0, #141311);
+  --foreground: light-dark(#1f1c17, #f5f2ea);
+  --card: light-dark(#fffdf9, #1f1d19);
+  --card-foreground: light-dark(#1f1c17, #f5f2ea);
+  --popover: light-dark(#fffdf9, #1f1d19);
+  --popover-foreground: light-dark(#1f1c17, #f5f2ea);
+  --primary: light-dark(#1f1c17, #f5f2ea);
+  --primary-foreground: light-dark(#fffdf9, #1f1d19);
+  --secondary: light-dark(#efece4, #2c2925);
+  --secondary-foreground: light-dark(#1f1c17, #f5f2ea);
+  --muted: light-dark(#efece4, #2c2925);
+  --muted-foreground: light-dark(#5c564c, #b8b2a5);
+  --accent: light-dark(#efece4, #2c2925);
+  --accent-foreground: light-dark(#1f1c17, #f5f2ea);
+  --destructive: light-dark(#b3261e, #f2877c);
+  --border: light-dark(#e2ded4, #38342d);
+  --input: light-dark(#cfcabd, #4a453c);
+  --ring: light-dark(#8a4b08, #f2b84b);
+
+  /* shadcn radius scale, in px */
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-full: 9999px;
+
+  /* Type: system fonts only, with no web fonts or external resources */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: ui-serif, "New York", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --leading-tight: 1.25;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.6;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Spacing */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-2-5: 10px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* Motion. Durations fall to 0ms under prefers-reduced-motion, below. */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-linear: linear;
+  --motion-offset: 8px;
+
+  /* Extra, product: annotation is the one accent, used for marks and never for verdicts */
+  --annotation: light-dark(#9a5508, #e8a93c);
+  --annotation-track: light-dark(#efece4, #38342d);
+
+  /* Extra, callout. Border is at least 3:1 against the card and against any video frame. */
+  --callout-border: #8a857a;
+  --callout-shadow: 0 4px 16px light-dark(rgb(31 28 23 / 22%), rgb(0 0 0 / 55%));
+  --callout-width: 340px;
+  --callout-edge-gap: var(--space-4);
+  --callout-clearance: 72px;
+  --callout-stack-gap: var(--space-2);
+  --callout-dismiss-size: 28px;
+  --callout-icon-size: 16px;
+  --callout-marker-size: 8px;
+  --callout-rule-width: 3px;
+  --callout-timeout-height: 3px;
+  --callout-quote-lines: 3;
+  --callout-reason-lines: 2;
+  --callout-timeout: 8s;
+  --border-width: 1px;
+  --icon-stroke: 2px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --z-overlay: 2147483000;
+
+  /* Extra, mockups only: the neutral placeholder player and its page. Not for the product. */
+  --mock-frame-width: 1280px;
+  --mock-frame-ratio: 16 / 9;
+  --mock-page-gap: var(--space-8);
+  --mock-video-from: light-dark(#a9a59b, #5f5b53);
+  --mock-video-to: light-dark(#7d786e, #47443d);
+  --mock-video-shape: light-dark(#625e55, #2e2b26);
+  --mock-video-label: #ffffff;
+  --mock-controls-height: 56px;
+  --mock-controls-bg: #16140f;
+  --mock-controls-fg: #f5f2ea;
+  --mock-scrub-height: 4px;
+  --mock-scrub-track: #5c564c;
+  --mock-scrub-played: 38%;
+  --mock-elapsed-early: 1s;
+  --mock-elapsed-middle: 3s;
+  --mock-elapsed-late: 5s;
+}
+
+.light,
+:host(.light) {
+  color-scheme: light;
+}
+
+.dark,
+:host(.dark) {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :host {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+    --motion-offset: 0px;
+  }
+}
