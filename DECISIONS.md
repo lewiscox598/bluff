@@ -17,4 +17,6 @@ Kept by the orchestrator.
 - 2026-11-07: the callout's visual direction is approved as the basis for all other screens (editor's margin note, warm paper or ink, italic serif quote, one ochre accent, "Possible" before the fallacy name). The full Phase 1 review at the gate still stands.
 - 2026-11-07: when callouts do not fit the player, show as many as fit and remove the oldest early, so the controls are never covered. Maximum stays 3. On small players a flag may show for under 8 seconds.
 - 2026-11-07: the 8-second auto-dismiss timer pauses while a callout is hovered or has keyboard focus. This changes the fixed 8-second rule in HANDOFF.md for that case only.
+- 2026-11-07: Phase 1 gate passed and Phase 2 approved, including the API spend for its tests and the 10-minute soak test. Legal wording, the confidence figure, the name, sensitivity steps, pricing and password reset stay open and do not block Phase 2.
+- 2026-11-07: Lewis's ElevenLabs plan is Creator. Whether it includes Scribe realtime is checked against the live docs before the relay is written. Lewis added both API keys to `.env` himself.
 - 2026-11-07: mockups use "Bluff" as a working name, as text only with no logo. Lewis owns the final name and any trademark and domain checks.
