@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in to Bluff</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  /*
+    Site. Button and Card follow the shadcn anatomy. "Bluff" is a working name, text only.
+    Layout is intrinsic: grids wrap on their own, so there are no breakpoints to maintain.
+    The theme follows the visitor's system setting.
+  */
+  html {
+    background-color: var(--background);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
+  }
+
+  a:focus-visible,
+  summary:focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .skip-link {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: var(--z-overlay);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: var(--text-sm);
+    transform: translateY(calc(-100% - var(--space-4)));
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+
+  .wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--site-max-width) + var(--site-gutter) + var(--site-gutter));
+    margin: 0 auto;
+    padding: 0 var(--site-gutter);
+  }
+
+  .site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+
+  .site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .wordmark {
+    display: inline-block;
+    min-height: var(--target-min);
+    color: var(--foreground);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+    text-decoration: none;
+  }
+
+  .link {
+    display: inline-block;
+    box-sizing: border-box;
+    min-height: var(--target-min);
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+    text-decoration: underline;
+    text-decoration-thickness: var(--border-width);
+    text-underline-offset: var(--space-0-5);
+  }
+
+  .link:hover {
+    text-decoration-thickness: var(--focus-width);
+  }
+
+  .link[aria-current="page"] {
+    font-weight: var(--weight-semibold);
+    text-decoration-thickness: var(--focus-width);
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: var(--control-height);
+    padding: var(--space-2-5) var(--space-5);
+    border-radius: var(--radius-md);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-tight);
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .button:hover {
+    background-color: var(--primary-hover);
+  }
+
+  .section {
+    padding-top: var(--site-section-gap);
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    line-height: var(--leading-tight);
+  }
+
+  h1 {
+    font-family: var(--font-serif);
+    font-size: var(--text-display);
+    font-weight: var(--weight-semibold);
+  }
+
+  h2 {
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-semibold);
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .lead {
+    max-width: var(--site-measure);
+    margin-top: var(--space-4);
+    font-size: var(--text-lg);
+  }
+
+  .muted {
+    color: var(--muted-foreground);
+  }
+
+  .small {
+    font-size: var(--text-sm);
+  }
+
+  .prose {
+    max-width: var(--site-measure);
+    margin-top: var(--space-4);
+  }
+
+  .prose > * + * {
+    margin-top: var(--space-3);
+  }
+
+  .card {
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .card p {
+    margin-top: var(--space-2);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .step {
+    counter-increment: step;
+  }
+
+  .step::before {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--step-marker-size);
+    height: var(--step-marker-size);
+    margin-bottom: var(--space-3);
+    border: var(--focus-width) solid var(--annotation);
+    border-radius: var(--radius-full);
+    color: var(--foreground);
+    content: counter(step);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .step h3 {
+    font-size: var(--text-base);
+  }
+
+  .step p {
+    margin-top: var(--space-1);
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+
+  .site-footer {
+    margin-top: var(--site-section-gap);
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-6);
+    padding-bottom: var(--space-6);
+    font-size: var(--text-sm);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .button {
+      transition: none;
+    }
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .button {
+    border: var(--border-width) solid transparent;
+    font-family: var(--font-sans);
+    cursor: pointer;
+  }
+
+  .button--outline {
+    border-color: var(--input);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .button--outline:hover {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  .page-title {
+    padding-top: var(--space-8);
+  }
+
+  /* Input and Label follow the shadcn anatomy. No action and no scripts: nothing here is submitted anywhere. */
+  .form-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--form-max-width) + var(--site-gutter) + var(--site-gutter));
+    margin: 0 auto;
+    padding: var(--space-8) var(--site-gutter) 0;
+  }
+
+  .form-card {
+    margin-top: var(--space-6);
+    padding: var(--space-6);
+  }
+
+  .field + .field {
+    margin-top: var(--space-4);
+  }
+
+  .field__after {
+    margin-top: var(--space-1);
+  }
+
+  .label {
+    display: block;
+    margin-bottom: var(--space-1-5);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+  }
+
+  .label__required {
+    color: var(--muted-foreground);
+    font-weight: var(--weight-normal);
+  }
+
+  .input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--control-height);
+    padding: var(--space-1-5) var(--space-3);
+    border: var(--border-width) solid var(--input);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+  }
+
+  .form-consent {
+    margin-top: var(--space-4);
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+
+  .form-consent .link,
+  .form-after .link,
+  .field__after .link {
+    font-size: var(--text-sm);
+  }
+
+  .form-submit {
+    width: 100%;
+    margin-top: var(--space-4);
+  }
+
+  .form-after {
+    margin-top: var(--space-4);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<!-- Mockup. Elements marked data-draft hold wording or values that are not settled. "legal" is for Lewis's sign-off; "pricing" is a placeholder until he sets it. -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="wordmark" href="04-landing.html">Bluff</a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="link" href="05-pricing.html">Pricing</a>
+      <a class="link" href="06-log-in.html" aria-current="page">Log in</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="form-page">
+  <h1>Log in</h1>
+  <form class="card form-card">
+    <div class="field">
+      <label class="label" for="email">Email <span class="label__required">(required)</span></label>
+      <input class="input" id="email" name="email" type="email" autocomplete="email" required>
+    </div>
+    <div class="field">
+      <label class="label" for="password">Password <span class="label__required">(required)</span></label>
+      <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="field__after"><a class="link" href="#reset-password">Forgotten your password?</a></p>
+    </div>
+    <button class="button form-submit" type="submit">Log in</button>
+    <p class="form-consent" data-draft="legal">See the <a class="link" href="#privacy">privacy policy</a> and <a class="link" href="#terms">terms</a>.</p>
+  </form>
+  <p class="form-after">New to Bluff? <a class="link" href="06-sign-up.html">Create your account</a></p>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-footer__inner">
+    <span class="muted">Bluff</span>
+    <nav class="site-nav" aria-label="Footer">
+      <a class="link" href="#privacy">Privacy policy</a>
+      <a class="link" href="#terms">Terms</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
