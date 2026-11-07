@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings mockup</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  /*
+    Settings, design only. Checkbox and Radio Group follow the shadcn anatomy, using native inputs
+    so real keyboard focus works with no scripts. Nothing here is saved or wired up.
+  */
+  .settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    box-sizing: border-box;
+    width: var(--settings-width);
+    padding: var(--space-6);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .settings__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .settings__title {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+  }
+
+  .group {
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .group__legend {
+    float: left;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  .group__copy {
+    clear: both;
+    margin: 0;
+    padding-top: var(--space-1);
+    color: var(--muted-foreground);
+  }
+
+  .options {
+    display: grid;
+    gap: var(--space-1);
+    margin-top: var(--space-3);
+  }
+
+  .option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2-5);
+    min-height: var(--target-min);
+    padding: var(--space-1-5) var(--space-2);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+
+  .option:hover {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  .option__name {
+    display: block;
+    font-weight: var(--weight-medium);
+  }
+
+  .option__hint {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  .option:hover .option__hint {
+    color: var(--accent-foreground);
+  }
+
+  .radio,
+  .checkbox {
+    flex-shrink: 0;
+    width: var(--control-size);
+    height: var(--control-size);
+    margin: var(--space-0-5) 0 0;
+    border: var(--border-width) solid var(--input);
+    background-color: var(--card);
+    cursor: pointer;
+    appearance: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .radio {
+    border-radius: var(--radius-full);
+  }
+
+  .radio:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    box-shadow: inset 0 0 0 var(--radio-dot-inset) var(--card);
+  }
+
+  .fallacies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .check {
+    position: relative;
+    flex-shrink: 0;
+    width: var(--control-size);
+    height: var(--control-size);
+    margin-top: var(--space-0-5);
+  }
+
+  .checkbox {
+    display: block;
+    box-sizing: border-box;
+    margin: 0;
+    border-radius: var(--control-radius);
+  }
+
+  .checkbox:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+  }
+
+  .check__mark {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    visibility: hidden;
+    stroke: var(--primary-foreground);
+    stroke-width: var(--icon-stroke);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .checkbox:checked + .check__mark {
+    visibility: visible;
+  }
+
+  .positions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .position {
+    flex-direction: column;
+    padding: var(--space-2-5);
+    border: var(--border-width) solid var(--input);
+  }
+
+  .position:has(:checked) {
+    border-color: var(--primary);
+    box-shadow: inset 0 0 0 var(--border-width) var(--primary);
+  }
+
+  .position__label {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2-5);
+  }
+
+  .preview {
+    position: relative;
+    overflow: hidden;
+    align-self: stretch;
+    height: var(--position-preview-height);
+    border: var(--border-width) solid var(--input);
+    border-radius: var(--radius-sm);
+    background-color: var(--muted);
+  }
+
+  .preview__bar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--position-preview-bar);
+    background-color: var(--muted-foreground);
+  }
+
+  .preview__callout {
+    position: absolute;
+    width: var(--position-preview-callout-width);
+    height: var(--position-preview-callout-height);
+    border-radius: var(--space-0-5);
+    background-color: var(--annotation);
+  }
+
+  .preview__callout--top {
+    top: var(--space-1-5);
+  }
+
+  .preview__callout--lower {
+    bottom: calc(var(--position-preview-bar) + var(--space-1-5));
+  }
+
+  .preview__callout--right {
+    right: var(--space-1-5);
+  }
+
+  .preview__callout--left {
+    left: var(--space-1-5);
+  }
+
+  /* Shared focus treatment, matching the callout's dismiss button. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* Mockup only: the page holding each state. */
+  body {
+    margin: 0;
+    padding: var(--mock-page-gap);
+    background-color: var(--muted);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-semibold);
+  }
+
+  .state {
+    margin: var(--mock-page-gap) 0 0;
+    color: var(--foreground);
+  }
+
+  .state__label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+  }
+
+  .wordmark {
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  .link {
+    display: inline-block;
+    min-height: var(--target-min);
+    box-sizing: border-box;
+    padding: var(--space-1) 0;
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+    text-decoration: underline;
+    text-decoration-thickness: var(--border-width);
+    text-underline-offset: var(--space-0-5);
+  }
+
+  .link:hover {
+    text-decoration-thickness: var(--focus-width);
+  }
+</style>
+</head>
+<body>
+<h1>Settings mockup</h1>
+
+<section class="state light">
+  <h2 class="state__label">Settings, light</h2>
+  <div class="settings" id="settings-light">
+    <div class="settings__header">
+      <span class="wordmark">Bluff</span>
+      <h3 class="settings__title">Settings</h3>
+    </div>
+
+    <fieldset class="group">
+      <legend class="group__legend">Sensitivity</legend>
+      <p class="group__copy">How sure Bluff should be before showing a flag. It never shows a flag below 70%, and these options can only raise that.</p>
+      <div class="options">
+        <label class="option">
+          <input class="radio" type="radio" name="sensitivity-light" value="70" checked>
+          <span><span class="option__name">Standard</span><span class="option__hint">70% confidence or higher</span></span>
+        </label>
+        <label class="option">
+          <input class="radio" type="radio" name="sensitivity-light" value="80">
+          <span><span class="option__name">Fewer flags</span><span class="option__hint">80% confidence or higher</span></span>
+        </label>
+        <label class="option">
+          <input class="radio" type="radio" name="sensitivity-light" value="90">
+          <span><span class="option__name">Only the clearest</span><span class="option__hint">90% confidence or higher</span></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend class="group__legend">Which fallacies</legend>
+      <p class="group__copy">Bluff only flags the types you leave ticked.</p>
+      <div class="options fallacies">
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Ad hominem</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Straw man</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">False dilemma</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Slippery slope</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Appeal to authority</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Appeal to emotion</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Circular reasoning</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Hasty generalisation</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Red herring</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Tu quoque</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">No true Scotsman</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox"><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Post hoc</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend class="group__legend">Overlay position</legend>
+      <p class="group__copy">Where callouts sit on the video. Every option keeps them clear of the player controls.</p>
+      <div class="options positions">
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--top preview__callout--right"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-light" value="top-right" checked><span class="option__name">Top right</span></span>
+        </label>
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--top preview__callout--left"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-light" value="top-left"><span class="option__name">Top left</span></span>
+        </label>
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--lower preview__callout--right"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-light" value="lower-right"><span class="option__name">Lower right, above the controls</span></span>
+        </label>
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--lower preview__callout--left"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-light" value="lower-left"><span class="option__name">Lower left, above the controls</span></span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">Settings, dark</h2>
+  <div class="settings" id="settings-dark">
+    <div class="settings__header">
+      <span class="wordmark">Bluff</span>
+      <h3 class="settings__title">Settings</h3>
+    </div>
+
+    <fieldset class="group">
+      <legend class="group__legend">Sensitivity</legend>
+      <p class="group__copy">How sure Bluff should be before showing a flag. It never shows a flag below 70%, and these options can only raise that.</p>
+      <div class="options">
+        <label class="option">
+          <input class="radio" type="radio" name="sensitivity-dark" value="70" checked>
+          <span><span class="option__name">Standard</span><span class="option__hint">70% confidence or higher</span></span>
+        </label>
+        <label class="option">
+          <input class="radio" type="radio" name="sensitivity-dark" value="80">
+          <span><span class="option__name">Fewer flags</span><span class="option__hint">80% confidence or higher</span></span>
+        </label>
+        <label class="option">
+          <input class="radio" type="radio" name="sensitivity-dark" value="90">
+          <span><span class="option__name">Only the clearest</span><span class="option__hint">90% confidence or higher</span></span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend class="group__legend">Which fallacies</legend>
+      <p class="group__copy">Bluff only flags the types you leave ticked.</p>
+      <div class="options fallacies">
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Ad hominem</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Straw man</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">False dilemma</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Slippery slope</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Appeal to authority</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Appeal to emotion</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Circular reasoning</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Hasty generalisation</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Red herring</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Tu quoque</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox" checked><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">No true Scotsman</span>
+        </label>
+        <label class="option">
+          <span class="check"><input class="checkbox" type="checkbox"><svg class="check__mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg></span>
+          <span class="option__name fallacy">Post hoc</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend class="group__legend">Overlay position</legend>
+      <p class="group__copy">Where callouts sit on the video. Every option keeps them clear of the player controls.</p>
+      <div class="options positions">
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--top preview__callout--right"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-dark" value="top-right" checked><span class="option__name">Top right</span></span>
+        </label>
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--top preview__callout--left"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-dark" value="top-left"><span class="option__name">Top left</span></span>
+        </label>
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--lower preview__callout--right"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-dark" value="lower-right"><span class="option__name">Lower right, above the controls</span></span>
+        </label>
+        <label class="option position">
+          <span class="preview" aria-hidden="true"><span class="preview__callout preview__callout--lower preview__callout--left"></span><span class="preview__bar"></span></span>
+          <span class="position__label"><input class="radio" type="radio" name="position-dark" value="lower-left"><span class="option__name">Lower left, above the controls</span></span>
+        </label>
+      </div>
+    </fieldset>
+  </div>
+</section>
+</body>
+</html>
