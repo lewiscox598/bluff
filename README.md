@@ -1,6 +1,6 @@
 # Bluff
 
-Bluff is a working name. This is the Stage 1 proof of concept: a Chrome extension and a local proxy that flag possible logical fallacies in the audio of the current tab. For now, clicking the extension's toolbar button captures the current tab and plays it back, with ON on the badge, and clicking again stops. Nothing is sent to the proxy yet, and it makes no API calls.
+Bluff is a working name. This is the Stage 1 proof of concept: a Chrome extension and a local proxy that flag possible logical fallacies in the audio of the current tab. For now, clicking the extension's toolbar button captures the current tab and plays it back, with ON on the badge, and streams it to the proxy as 16 kHz mono PCM16. Clicking again stops. The proxy only logs how the frames arrive. It makes no API calls and never writes audio to disk.
 
 ## Run the proxy
 
@@ -13,6 +13,8 @@ npm start
 ```
 
 It listens on 127.0.0.1:8787 and only accepts websocket connections from a `chrome-extension://` origin.
+
+Run the downsampler tests with `npm test`. They are silent.
 
 ## Load the extension
 
