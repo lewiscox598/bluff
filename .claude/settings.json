@@ -1,0 +1,10 @@
+{
+  "env": {
+    "AZURE_MCP_COLLECT_TELEMETRY": "false"
+  },
+  "enabledPlugins": {
+    "github@claude-plugins-official": true,
+    "stripe@claude-plugins-official": true,
+    "azure@claude-plugins-official": true
+  }
+}

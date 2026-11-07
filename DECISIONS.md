@@ -1,0 +1,14 @@
+# Decisions
+
+Kept by the orchestrator.
+
+## Sessions
+
+- Orchestrator: bluff-50 [1fabd4]
+- Builder: bluff-3d [568055]
+
+## Lewis's decisions
+
+- 2026-11-07: bluff-50 is the orchestrator and bluff-3d is the builder.
+- 2026-11-07: HANDOFF.md and WORKFLOW.md are saved verbatim to the repo root by the orchestrator, as Lewis pasted them.
+- 2026-11-07: the repo root is `Desktop/bluff`, with the HANDOFF.md layout inside it, instead of a `fallacy-detector/` folder. Project-scoped tools only load from the folder a session starts in.
