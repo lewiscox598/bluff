@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluff: notice the weak step in an argument</title>
+<meta name="description" content="Bluff is a Chrome extension that points out possible logical fallacies in what a tab is saying.">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  /*
+    Site. Button and Card follow the shadcn anatomy. "Bluff" is a working name, text only.
+    Layout is intrinsic: grids wrap on their own, so there are no breakpoints to maintain.
+    The theme follows the visitor's system setting.
+  */
+  html {
+    background-color: var(--background);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-relaxed);
+  }
+
+  a:focus-visible,
+  summary:focus-visible {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .skip-link {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: var(--z-overlay);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: var(--text-sm);
+    transform: translateY(calc(-100% - var(--space-4)));
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+
+  .wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(var(--site-max-width) + var(--site-gutter) + var(--site-gutter));
+    margin: 0 auto;
+    padding: 0 var(--site-gutter);
+  }
+
+  .site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+
+  .site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .wordmark {
+    display: inline-block;
+    min-height: var(--target-min);
+    color: var(--foreground);
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+    text-decoration: none;
+  }
+
+  .link {
+    display: inline-block;
+    box-sizing: border-box;
+    min-height: var(--target-min);
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+    text-decoration: underline;
+    text-decoration-thickness: var(--border-width);
+    text-underline-offset: var(--space-0-5);
+  }
+
+  .link:hover {
+    text-decoration-thickness: var(--focus-width);
+  }
+
+  .link[aria-current="page"] {
+    font-weight: var(--weight-semibold);
+    text-decoration-thickness: var(--focus-width);
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: var(--control-height);
+    padding: var(--space-2-5) var(--space-5);
+    border-radius: var(--radius-md);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-tight);
+    text-decoration: none;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .button:hover {
+    background-color: var(--primary-hover);
+  }
+
+  .section {
+    padding-top: var(--site-section-gap);
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    line-height: var(--leading-tight);
+  }
+
+  h1 {
+    font-family: var(--font-serif);
+    font-size: var(--text-display);
+    font-weight: var(--weight-semibold);
+  }
+
+  h2 {
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: var(--weight-semibold);
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .lead {
+    max-width: var(--site-measure);
+    margin-top: var(--space-4);
+    font-size: var(--text-lg);
+  }
+
+  .muted {
+    color: var(--muted-foreground);
+  }
+
+  .small {
+    font-size: var(--text-sm);
+  }
+
+  .prose {
+    max-width: var(--site-measure);
+    margin-top: var(--space-4);
+  }
+
+  .prose > * + * {
+    margin-top: var(--space-3);
+  }
+
+  .card {
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-xl);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .card p {
+    margin-top: var(--space-2);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+    gap: var(--space-4);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .step {
+    counter-increment: step;
+  }
+
+  .step::before {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--step-marker-size);
+    height: var(--step-marker-size);
+    margin-bottom: var(--space-3);
+    border: var(--focus-width) solid var(--annotation);
+    border-radius: var(--radius-full);
+    color: var(--foreground);
+    content: counter(step);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .step h3 {
+    font-size: var(--text-base);
+  }
+
+  .step p {
+    margin-top: var(--space-1);
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+
+  .site-footer {
+    margin-top: var(--site-section-gap);
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-6);
+    padding-bottom: var(--space-6);
+    font-size: var(--text-sm);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .button {
+      transition: none;
+    }
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-column-min)), 1fr));
+    gap: var(--space-8) var(--space-12);
+    align-items: center;
+    padding-top: var(--space-8);
+  }
+
+  .hero__action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    margin-top: var(--space-6);
+  }
+
+  .hero__note {
+    margin-top: var(--space-4);
+  }
+
+  .demo {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .demo__caption {
+    margin-top: var(--space-2);
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
+
+  .frame {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    min-height: var(--demo-min-height);
+    box-sizing: border-box;
+    aspect-ratio: var(--mock-frame-ratio);
+    border: var(--border-width) solid var(--callout-border);
+    border-radius: var(--radius-lg);
+    background-image: linear-gradient(to bottom right, var(--mock-video-from), var(--mock-video-to));
+  }
+
+  .frame__art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--mock-video-shape);
+  }
+
+  .controls {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    height: var(--mock-controls-height);
+    padding: 0 var(--space-3);
+    background-color: var(--mock-controls-bg);
+    color: var(--mock-controls-fg);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .controls__icon {
+    flex-shrink: 0;
+    width: var(--space-4);
+    height: var(--space-4);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linejoin: round;
+  }
+
+  .controls__scrub {
+    flex-grow: 1;
+    min-width: 0;
+    height: var(--mock-scrub-height);
+    border-radius: var(--radius-full);
+    background-color: var(--mock-scrub-track);
+  }
+
+  .controls__played {
+    width: var(--mock-scrub-played);
+    height: 100%;
+    border-radius: var(--radius-full);
+    background-color: var(--mock-controls-fg);
+  }
+
+  /* The callout anatomy from 01-callout.html. In this illustration the dismiss mark is not a control. */
+  .callout {
+    position: absolute;
+    top: var(--callout-edge-gap);
+    right: var(--callout-edge-gap);
+    overflow: hidden;
+    box-sizing: border-box;
+    width: min(var(--callout-width), calc(100% - var(--callout-edge-gap) - var(--callout-edge-gap)));
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--callout-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--callout-shadow);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .callout__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .callout__title {
+    margin: 0;
+    padding-top: var(--space-1);
+    line-height: var(--leading-tight);
+  }
+
+  .callout__name {
+    font-weight: var(--weight-semibold);
+  }
+
+  .callout__dismiss {
+    flex-shrink: 0;
+    width: var(--callout-icon-size);
+    height: var(--callout-icon-size);
+    margin-top: var(--space-1);
+    color: var(--muted-foreground);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linecap: round;
+  }
+
+  .callout__quote {
+    margin: var(--space-1-5) 0 0;
+    padding-left: var(--space-2-5);
+    border-left: var(--callout-rule-width) solid var(--annotation);
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    font-style: italic;
+    line-height: var(--leading-tight);
+  }
+
+  .callout__reason {
+    margin-top: var(--space-2);
+  }
+
+  .callout__confidence {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    margin-top: var(--space-2);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-tight);
+  }
+
+  .callout__marker {
+    flex-shrink: 0;
+    width: var(--callout-marker-size);
+    height: var(--callout-marker-size);
+    border-radius: var(--radius-full);
+    background-color: var(--annotation);
+  }
+
+  .names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .name {
+    padding: var(--space-1) var(--space-3);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-full);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    font-size: var(--text-sm);
+  }
+
+  .names-heading {
+    margin-top: var(--space-8);
+  }
+
+  .limits {
+    max-width: var(--site-measure);
+    margin: var(--space-4) 0 0;
+    padding-left: var(--space-5);
+  }
+
+  .limits li + li {
+    margin-top: var(--space-2);
+  }
+
+  .closing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-8);
+    padding: var(--space-8);
+    border-radius: var(--radius-xl);
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+</style>
+</head>
+<body>
+<!-- Mockup. Elements marked data-draft hold wording or values that are not settled. "legal" is for Lewis's sign-off; "pricing" is a placeholder until he sets it. -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="wordmark" href="04-landing.html">Bluff</a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="link" href="#getting-started">Getting started</a>
+      <a class="link" href="05-pricing.html">Pricing</a>
+      <a class="link" href="#log-in">Log in</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <div class="wrap hero">
+    <div>
+      <h1>Notice the weak step in an argument, as it is made.</h1>
+      <p class="lead">Bluff listens to the tab you choose, transcribes it live and points out possible logical fallacies on the page, aiming to do so within seconds. It shows you where to look twice. It does not say who is right.</p>
+      <div class="hero__action">
+        <a class="button" href="#sign-up">Create your account</a>
+        <a class="link" href="05-pricing.html">See pricing</a>
+      </div>
+      <p class="muted small hero__note">Bluff is an extension for Chrome on a computer.</p>
+    </div>
+    <figure class="demo">
+      <div class="frame" role="img" aria-label="Illustration: a possible straw man flag at the top right of a placeholder video, with the player controls left clear below it.">
+        <svg class="frame__art" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="170" y="400" width="170" height="320"/><circle cx="255" cy="320" r="62"/></svg>
+        <div class="callout">
+          <div class="callout__header">
+            <p class="callout__title">Possible <span class="callout__name">straw man</span></p>
+            <svg class="callout__dismiss" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </div>
+          <blockquote class="callout__quote">“So they want every car off the road by next summer.”</blockquote>
+          <p class="callout__reason">This seems to answer a stronger position than the one under discussion.</p>
+          <p class="callout__confidence"><span class="callout__marker"></span>Confidence 86%</p>
+        </div>
+        <div class="controls">
+          <svg class="controls__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg>
+          <span>12:04</span>
+          <div class="controls__scrub"><div class="controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="controls__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14v10H3zM6 9h4M6 12h8"/></svg>
+          <svg class="controls__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+        </div>
+      </div>
+      <figcaption class="demo__caption">Illustration only. The player is a placeholder and the quote is invented.</figcaption>
+    </figure>
+  </div>
+
+  <section class="wrap section" aria-labelledby="flag-heading">
+    <h2 id="flag-heading">What a flag shows you</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>The words</h3>
+        <p>The part of what was said that the flag refers to, as transcribed.</p>
+      </div>
+      <div class="card">
+        <h3>The possible fallacy</h3>
+        <p>Its name and a one-line reason, so you can judge it for yourself.</p>
+      </div>
+      <div class="card">
+        <h3>How sure Bluff is</h3>
+        <p>A confidence figure to weigh it by. Dismiss any flag you do not need.</p>
+      </div>
+    </div>
+    <h3 class="names-heading">The fallacies Bluff looks for</h3>
+    <ul class="names">
+      <li class="name">Ad hominem</li>
+      <li class="name">Straw man</li>
+      <li class="name">False dilemma</li>
+      <li class="name">Slippery slope</li>
+      <li class="name">Appeal to authority</li>
+      <li class="name">Appeal to emotion</li>
+      <li class="name">Circular reasoning</li>
+      <li class="name">Hasty generalisation</li>
+      <li class="name">Red herring</li>
+      <li class="name">Tu quoque</li>
+      <li class="name">No true Scotsman</li>
+      <li class="name">Post hoc</li>
+    </ul>
+  </section>
+
+  <section class="wrap section" aria-labelledby="limits-heading">
+    <h2 id="limits-heading">What Bluff does not do</h2>
+    <ul class="limits">
+      <li>It does not say who is right, or judge the person speaking.</li>
+      <li>It looks at how an argument is made, not at whether its facts are correct.</li>
+      <li>It can be wrong. Each flag is a suggestion to think again, not a verdict.</li>
+    </ul>
+  </section>
+
+  <section class="wrap section" id="getting-started" aria-labelledby="start-heading">
+    <h2 id="start-heading">Getting started</h2>
+    <ol class="steps">
+      <li class="card step">
+        <h3>Create your account</h3>
+        <p>Sign up on this site.</p>
+      </li>
+      <li class="card step">
+        <h3>Pay for your subscription</h3>
+        <p>Payment is handled by Stripe.</p>
+      </li>
+      <li class="card step">
+        <h3>Install the extension</h3>
+        <p>Add it to Chrome from the <a class="link" href="#">Chrome Web Store</a>.</p>
+      </li>
+      <li class="card step">
+        <h3>Sign in to the extension</h3>
+        <p>Use the same account, then start listening on the tab you choose.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wrap section" aria-labelledby="audio-heading">
+    <h2 id="audio-heading">Audio and what you listen to</h2>
+    <div class="prose">
+      <p data-draft="legal">While Bluff is listening, audio from the tab you chose is sent for transcription and analysis. It listens only after you press start, and you can stop at any time.</p>
+      <p data-draft="legal">Who processes that audio, and how long anything is kept, will be set out in the <a class="link" href="#privacy">privacy policy</a>.</p>
+      <p data-draft="legal">Using Bluff does not in itself give you permission to analyse what you listen to. Check what applies to you.</p>
+    </div>
+  </section>
+
+  <section class="wrap section" aria-labelledby="closing-heading">
+    <div class="closing">
+      <h2 id="closing-heading">Ready for the next debate you watch</h2>
+      <a class="button" href="#sign-up">Create your account</a>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="wrap site-footer__inner">
+    <span class="muted">Bluff</span>
+    <nav class="site-nav" aria-label="Footer">
+      <a class="link" href="#privacy">Privacy policy</a>
+      <a class="link" href="#terms">Terms</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
