@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Callout mockup</title>
+<link rel="stylesheet" href="../tokens.css">
+<style>
+  /*
+    Callout. Anatomy follows shadcn Sonner and Alert: title, description, close, on a card surface.
+    Dismiss follows Button, ghost variant, icon size. Written to move into the shadow root as it is.
+    Sample quotes are invented and attributed to nobody.
+  */
+  .callout-stack {
+    position: absolute;
+    top: var(--callout-edge-gap);
+    right: var(--callout-edge-gap);
+    bottom: var(--callout-clearance);
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: var(--callout-stack-gap);
+    width: var(--callout-width);
+    pointer-events: none;
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+    text-align: left;
+  }
+
+  .callout {
+    position: relative;
+    overflow: hidden;
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--callout-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--callout-shadow);
+    pointer-events: auto;
+    animation: callout-in var(--duration-base) var(--ease-out);
+  }
+
+  .callout__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .callout__title {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+    line-height: var(--leading-tight);
+    padding-top: var(--space-1);
+  }
+
+  .callout__name {
+    font-weight: var(--weight-semibold);
+  }
+
+  .callout__dismiss {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--callout-dismiss-size);
+    height: var(--callout-dismiss-size);
+    margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+  }
+
+  .callout__dismiss:hover {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+
+  .callout__dismiss:focus-visible,
+  .callout__dismiss.is-focus-demo {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+    color: var(--accent-foreground);
+  }
+
+  .callout__icon {
+    width: var(--callout-icon-size);
+    height: var(--callout-icon-size);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linecap: round;
+  }
+
+  .callout__quote {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: var(--space-1-5) 0 0;
+    padding-left: var(--space-2-5);
+    border-left: var(--callout-rule-width) solid var(--annotation);
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    font-style: italic;
+    line-height: var(--leading-tight);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--callout-quote-lines);
+  }
+
+  .callout__reason {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: var(--space-2) 0 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--callout-reason-lines);
+  }
+
+  .callout__confidence {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    margin: var(--space-2) 0 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-tight);
+  }
+
+  .callout__marker {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: var(--callout-marker-size);
+    height: var(--callout-marker-size);
+    border: var(--space-0-5) solid var(--annotation);
+    border-radius: var(--radius-full);
+    background-color: var(--annotation);
+  }
+
+  /* Lower confidence, 0.70 to 0.79. The words, the dashed rule and the hollow marker all carry it. */
+  .callout--lower .callout__quote {
+    border-left-style: dashed;
+  }
+
+  .callout--lower .callout__marker {
+    background-color: transparent;
+  }
+
+  /*
+    Time-out: the bar shows time left of the 8 seconds. Phase 2 starts it and removes the callout.
+    Here each bar is held at a moment by --elapsed, as this is a static mockup.
+  */
+  .callout__timeout {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--callout-timeout-height);
+    background-color: var(--annotation-track);
+  }
+
+  .callout__timeout-bar {
+    height: 100%;
+    background-color: var(--annotation);
+    transform-origin: left;
+    animation: callout-timeout var(--callout-timeout) var(--ease-linear) forwards paused;
+    animation-delay: calc(var(--elapsed) * -1);
+  }
+
+  .callout--elapsed-1 { --elapsed: var(--mock-elapsed-early); }
+  .callout--elapsed-3 { --elapsed: var(--mock-elapsed-middle); }
+  .callout--elapsed-5 { --elapsed: var(--mock-elapsed-late); }
+
+  @keyframes callout-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--motion-offset));
+    }
+  }
+
+  @keyframes callout-timeout {
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .callout {
+      animation: none;
+    }
+
+    .callout__timeout {
+      display: none;
+    }
+  }
+
+  /* Mockup only: the page and the neutral placeholder player. */
+  body {
+    margin: 0;
+    padding: var(--mock-page-gap);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1 {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-semibold);
+  }
+
+  .state {
+    margin: var(--mock-page-gap) 0 0;
+  }
+
+  .state__label {
+    margin: 0 0 var(--space-2);
+    color: var(--foreground);
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+  }
+
+  .frame {
+    position: relative;
+    overflow: hidden;
+    width: var(--mock-frame-width);
+    aspect-ratio: var(--mock-frame-ratio);
+    background-image: linear-gradient(to bottom right, var(--mock-video-from), var(--mock-video-to));
+  }
+
+  .frame__art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--mock-video-shape);
+  }
+
+  .frame__label {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    color: var(--mock-video-label);
+    font-size: var(--text-sm);
+  }
+
+  .controls {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: var(--mock-controls-height);
+    padding: 0 var(--space-4);
+    box-sizing: border-box;
+    background-color: var(--mock-controls-bg);
+    color: var(--mock-controls-fg);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .controls__icon {
+    flex-shrink: 0;
+    width: var(--space-5);
+    height: var(--space-5);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linejoin: round;
+  }
+
+  .controls__scrub {
+    flex-grow: 1;
+    height: var(--mock-scrub-height);
+    border-radius: var(--radius-full);
+    background-color: var(--mock-scrub-track);
+  }
+
+  .controls__played {
+    width: var(--mock-scrub-played);
+    height: 100%;
+    border-radius: var(--radius-full);
+    background-color: var(--mock-controls-fg);
+  }
+</style>
+</head>
+<body>
+<h1>Callout: states</h1>
+
+<svg width="0" height="0" hidden>
+  <symbol id="art" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+    <rect x="250" y="400" width="170" height="320"/>
+    <circle cx="335" cy="320" r="62"/>
+    <rect x="700" y="400" width="170" height="320"/>
+    <circle cx="785" cy="320" r="62"/>
+  </symbol>
+  <symbol id="x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="play" viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z"/></symbol>
+  <symbol id="volume" viewBox="0 0 20 20"><path d="M3 8v4h3l4 3V5L6 8zM13 7.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="captions" viewBox="0 0 20 20"><path d="M3 5h14v10H3zM6 9h4M6 12h8"/></symbol>
+  <symbol id="expand" viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></symbol>
+</svg>
+
+<!-- One callout -->
+<section class="state light">
+  <h2 class="state__label">One callout, light</h2>
+  <div class="frame" id="one-light">
+    <svg class="frame__art" aria-hidden="true"><use href="#art"/></svg>
+    <span class="frame__label">Placeholder video</span>
+    <div class="callout-stack" role="status" aria-live="polite">
+      <article class="callout callout--elapsed-1" aria-label="Possible straw man">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">straw man</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“So they want every car off the road by next summer.”</blockquote>
+        <p class="callout__reason">This seems to answer a stronger position than the one under discussion.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Confidence 86%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <svg class="controls__icon"><use href="#play"/></svg><span>12:04</span>
+      <div class="controls__scrub"><div class="controls__played"></div></div>
+      <span>31:40</span>
+      <svg class="controls__icon"><use href="#volume"/></svg>
+      <svg class="controls__icon"><use href="#captions"/></svg>
+      <svg class="controls__icon"><use href="#expand"/></svg>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">One callout, dark</h2>
+  <div class="frame" id="one-dark">
+    <svg class="frame__art" aria-hidden="true"><use href="#art"/></svg>
+    <span class="frame__label">Placeholder video</span>
+    <div class="callout-stack" role="status" aria-live="polite">
+      <article class="callout callout--elapsed-1" aria-label="Possible straw man">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">straw man</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“So they want every car off the road by next summer.”</blockquote>
+        <p class="callout__reason">This seems to answer a stronger position than the one under discussion.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Confidence 86%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <svg class="controls__icon"><use href="#play"/></svg><span>12:04</span>
+      <div class="controls__scrub"><div class="controls__played"></div></div>
+      <span>31:40</span>
+      <svg class="controls__icon"><use href="#volume"/></svg>
+      <svg class="controls__icon"><use href="#captions"/></svg>
+      <svg class="controls__icon"><use href="#expand"/></svg>
+    </div>
+  </div>
+</section>
+
+<!-- Three stacked. Oldest on top, so nothing moves when a new one arrives. The newest shows the focus state. -->
+<section class="state light">
+  <h2 class="state__label">Three stacked, light, with the focus state on the newest dismiss button</h2>
+  <div class="frame" id="three-light">
+    <svg class="frame__art" aria-hidden="true"><use href="#art"/></svg>
+    <span class="frame__label">Placeholder video</span>
+    <div class="callout-stack" role="status" aria-live="polite">
+      <article class="callout callout--elapsed-5" aria-label="Possible slippery slope">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">slippery slope</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“Allow one extra parking permit and soon the whole street will be gridlocked.”</blockquote>
+        <p class="callout__reason">It assumes one small step leads to the worst outcome without showing how.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Confidence 81%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+      <article class="callout callout--elapsed-3" aria-label="Possible false dilemma">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">false dilemma</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+        <p class="callout__reason">It offers only two options when others may exist.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Confidence 91%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+      <article class="callout callout--lower callout--elapsed-1" aria-label="Possible appeal to authority, lower confidence">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">appeal to authority</span></h3>
+          <button class="callout__dismiss is-focus-demo" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“A famous chef told me the bypass is a bad idea, so that settles it.”</blockquote>
+        <p class="callout__reason">Fame in cooking may not be good evidence about road planning.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Lower confidence 74%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <svg class="controls__icon"><use href="#play"/></svg><span>12:04</span>
+      <div class="controls__scrub"><div class="controls__played"></div></div>
+      <span>31:40</span>
+      <svg class="controls__icon"><use href="#volume"/></svg>
+      <svg class="controls__icon"><use href="#captions"/></svg>
+      <svg class="controls__icon"><use href="#expand"/></svg>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">Three stacked, dark, with the focus state on the newest dismiss button</h2>
+  <div class="frame" id="three-dark">
+    <svg class="frame__art" aria-hidden="true"><use href="#art"/></svg>
+    <span class="frame__label">Placeholder video</span>
+    <div class="callout-stack" role="status" aria-live="polite">
+      <article class="callout callout--elapsed-5" aria-label="Possible slippery slope">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">slippery slope</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“Allow one extra parking permit and soon the whole street will be gridlocked.”</blockquote>
+        <p class="callout__reason">It assumes one small step leads to the worst outcome without showing how.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Confidence 81%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+      <article class="callout callout--elapsed-3" aria-label="Possible false dilemma">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">false dilemma</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+        <p class="callout__reason">It offers only two options when others may exist.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Confidence 91%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+      <article class="callout callout--lower callout--elapsed-1" aria-label="Possible appeal to authority, lower confidence">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">appeal to authority</span></h3>
+          <button class="callout__dismiss is-focus-demo" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“A famous chef told me the bypass is a bad idea, so that settles it.”</blockquote>
+        <p class="callout__reason">Fame in cooking may not be good evidence about road planning.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Lower confidence 74%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <svg class="controls__icon"><use href="#play"/></svg><span>12:04</span>
+      <div class="controls__scrub"><div class="controls__played"></div></div>
+      <span>31:40</span>
+      <svg class="controls__icon"><use href="#volume"/></svg>
+      <svg class="controls__icon"><use href="#captions"/></svg>
+      <svg class="controls__icon"><use href="#expand"/></svg>
+    </div>
+  </div>
+</section>
+
+<!-- Lower confidence: a flag just above the 0.70 threshold -->
+<section class="state light">
+  <h2 class="state__label">Lower confidence, light</h2>
+  <div class="frame" id="low-confidence-light">
+    <svg class="frame__art" aria-hidden="true"><use href="#art"/></svg>
+    <span class="frame__label">Placeholder video</span>
+    <div class="callout-stack" role="status" aria-live="polite">
+      <article class="callout callout--lower callout--elapsed-1" aria-label="Possible hasty generalisation, lower confidence">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">hasty generalisation</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“Both buses I caught this week were late, so the whole service is falling apart.”</blockquote>
+        <p class="callout__reason">Two journeys may be too few to support a claim this broad.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Lower confidence 72%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <svg class="controls__icon"><use href="#play"/></svg><span>12:04</span>
+      <div class="controls__scrub"><div class="controls__played"></div></div>
+      <span>31:40</span>
+      <svg class="controls__icon"><use href="#volume"/></svg>
+      <svg class="controls__icon"><use href="#captions"/></svg>
+      <svg class="controls__icon"><use href="#expand"/></svg>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">Lower confidence, dark</h2>
+  <div class="frame" id="low-confidence-dark">
+    <svg class="frame__art" aria-hidden="true"><use href="#art"/></svg>
+    <span class="frame__label">Placeholder video</span>
+    <div class="callout-stack" role="status" aria-live="polite">
+      <article class="callout callout--lower callout--elapsed-1" aria-label="Possible hasty generalisation, lower confidence">
+        <div class="callout__header">
+          <h3 class="callout__title">Possible <span class="callout__name">hasty generalisation</span></h3>
+          <button class="callout__dismiss" type="button" aria-label="Dismiss this flag"><svg class="callout__icon" aria-hidden="true"><use href="#x"/></svg></button>
+        </div>
+        <blockquote class="callout__quote">“Both buses I caught this week were late, so the whole service is falling apart.”</blockquote>
+        <p class="callout__reason">Two journeys may be too few to support a claim this broad.</p>
+        <p class="callout__confidence"><span class="callout__marker"></span>Lower confidence 72%</p>
+        <div class="callout__timeout" aria-hidden="true"><div class="callout__timeout-bar"></div></div>
+      </article>
+    </div>
+    <div class="controls" aria-hidden="true">
+      <svg class="controls__icon"><use href="#play"/></svg><span>12:04</span>
+      <div class="controls__scrub"><div class="controls__played"></div></div>
+      <span>31:40</span>
+      <svg class="controls__icon"><use href="#volume"/></svg>
+      <svg class="controls__icon"><use href="#captions"/></svg>
+      <svg class="controls__icon"><use href="#expand"/></svg>
+    </div>
+  </div>
+</section>
+</body>
+</html>
