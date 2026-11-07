@@ -139,7 +139,11 @@
   --position-preview-callout-width: 36px;
   --position-preview-callout-height: 20px;
 
-  /* Extra, marketing site. Layout is intrinsic, so these replace media-query breakpoints. */
+  /*
+    Extra, marketing site. Layout is intrinsic, so these replace media-query breakpoints.
+    One exception: 08-install.html uses @media (max-width: 767px) to remove the install action
+    on phones. Media queries cannot read custom properties, so that value cannot be a token.
+  */
   --site-max-width: 1120px;
   --site-gutter: clamp(16px, 4vw, 48px);
   --site-section-gap: clamp(48px, 8vw, 96px);
@@ -150,6 +154,8 @@
   --pricing-card-max: 520px;
   --step-marker-size: 32px;
   --demo-min-height: 320px;
+  --form-max-width: 420px;
+  --account-max-width: 720px;
   --disclosure-size: 8px;
   --disclosure-closed: 45deg;
   --disclosure-open: 225deg;
