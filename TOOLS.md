@@ -16,6 +16,12 @@ Kept by the builder. Status checked on 2026-11-07 with `claude plugin list` and 
 
 No official shadcn plugin exists in `claude-plugins-official`, so the MCP route in HANDOFF.md was used.
 
+## Status notes
+
+**shadcn mismatch:** after the restart on 2026-11-07, `claude mcp list` still reports `Pending approval (run claude to approve)`, yet the `mcp__shadcn__*` tools load and respond in both the orchestrator and builder sessions. Treat the tools responding as the working test, not that status line.
+
+**Playwright profile:** the Playwright MCP server runs as `npx @playwright/mcp@latest` without `--isolated`, so it uses a persistent profile that has been used before (`~/Library/Caches/ms-playwright/mcp-chrome-ea626de`). Do not assume it is clean. Phase 1 captures use a temporary script outside the repo, with a new isolated browser context for each example.
+
 ## Deviations from HANDOFF.md
 
 shadcn was run with `npx` instead of `pnpm dlx`, because pnpm is not installed, and at the repo root, because there is no site project yet. As well as `.mcp.json`, the command created `package.json`, `package-lock.json` and `node_modules/` (70 MB, one dev dependency on shadcn). These were removed because the server does not need them: it started and listed its tools without them. The site project should add its own dependency in Phase 3.

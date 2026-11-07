@@ -113,7 +113,7 @@ Captured on 2026-11-07 at 1440 x 900. Each example folder holds `*-view.jpg` (fi
 ## What to avoid
 
 - **Blocking the content.** PolitiFact's consent dialog and on-page ad panels cover the article, and Language Reactor opens with a modal over its landing page. A callout must not do this to the video.
-- **Large cookie banners.** Grammarly's takes up the bottom of the first screen. Keep ours small, and make rejecting as easy as accepting.
+- **Tall cookie banners.** Grammarly's takes up about the bottom fifth of the first screen, so keep ours shorter. Its choice is a good model, though: "Accept non-essential cookies" and "Reject non-essential cookies" are the same size and style, and ours should match that.
 - **Playful verdicts.** PolitiFact's flaming meter suits its brand, but it would undercut our conservative tone. A flag is a reasoned suggestion, not a ruling on the speaker.
 - **Colour as the only signal.** Always pair it with a text label.
 - **Very long comparison tables.** Otter's pricing table is long, and our plan is simple enough not to need one.
@@ -137,5 +137,5 @@ Captured on 2026-11-07 at 1440 x 900. Each example folder holds `*-view.jpg` (fi
 - **No accounts:** no log-ins, accounts, trials, payments, form submissions or extension installs. The Web Store notice about Incognito or Guest mode is a result of this clean context.
 - **Cookies:** non-essential cookies were declined where a control could be found. PolitiFact was saved through "Manage options" and "Confirm choices" without changing any toggle.
 - **Banners still showing:**
-  - Grammarly's banner remains, because the script could not find its reject control. It was not accepted.
+  - Grammarly's banner remains because of a capture limitation: it has a visible "Reject non-essential cookies" button, equal in prominence to Accept, but the script failed to click it. Neither button was used.
   - Full Fact shows a notice whose only button is "Okay". It was not clicked.
