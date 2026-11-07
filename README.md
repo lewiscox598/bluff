@@ -1,6 +1,6 @@
 # Bluff
 
-Bluff is a working name. This is the Stage 1 proof of concept: a Chrome extension and a local proxy that flag possible logical fallacies in the audio of the current tab. It is a skeleton for now, so it captures nothing and makes no API calls.
+Bluff is a working name. This is the Stage 1 proof of concept: a Chrome extension and a local proxy that flag possible logical fallacies in the audio of the current tab. For now, clicking the extension's toolbar button captures the current tab and plays it back, with ON on the badge, and clicking again stops. Nothing is sent to the proxy yet, and it makes no API calls.
 
 ## Run the proxy
 
