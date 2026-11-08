@@ -2,12 +2,13 @@
 // commit during continuous speech. A sentence is stable when all of these hold:
 // - it ends in . ? or ! (followed by a space or the end of the partial);
 // - it ends before the last few tokens of the partial, which Scribe may still revise
-//   (max_tokens_to_recompute, echoed in session_started; words are counted, which is the safe side,
-//   because a word is at least one token);
+//   (max_tokens_to_recompute, echoed in session_started). Tokens are estimated as words at
+//   WORDS_PER_TOKEN, so 5 tokens is 4 words (decision of 2026-11-08);
 // - it is unchanged, at the same position, in the previous partial.
 // Only a leading run of such sentences counts, so stable text is always a prefix of the partial.
 
 export const DEFAULT_RECOMPUTE_TOKENS = 5;
+export const WORDS_PER_TOKEN = 0.75; // A common rule of thumb for English text. Rounded up, so never zero words for one token.
 
 // Complete sentences, in order. "4.5" does not end a sentence, because no space follows the stop.
 export function splitSentences(text) {
@@ -40,7 +41,7 @@ export function createPartialTracker({ recomputeTokens = DEFAULT_RECOMPUTE_TOKEN
     // Takes the latest partial. Returns the stable text and the sentences that became stable now.
     update(partial) {
       const current = splitSentences(partial);
-      const limit = tailStart(partial, tokens);
+      const limit = tailStart(partial, Math.ceil(tokens * WORDS_PER_TOKEN));
       const next = [];
       for (let i = 0; i < current.length; i += 1) {
         if (current[i].end > limit || previous[i]?.text !== current[i].text) break;

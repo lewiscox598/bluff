@@ -25,11 +25,11 @@ test('a sentence becomes stable when unchanged in two consecutive partials and o
   assert.deepEqual(t.update('Either we ban cars or the city chokes. And the council voted on it').added, []);
 });
 
-test('a sentence inside the last tokens is not stable yet', () => {
+test('a sentence inside the last tokens is not stable yet; 5 tokens is estimated as 4 words', () => {
   const t = createPartialTracker({ recomputeTokens: 5 });
   t.update('Either we ban cars or the city chokes. And then');
   assert.equal(t.update('Either we ban cars or the city chokes. And then we').text, '', 'only 3 words follow the sentence');
-  assert.equal(t.update('Either we ban cars or the city chokes. And then we voted on it').text, 'Either we ban cars or the city chokes.');
+  assert.equal(t.update('Either we ban cars or the city chokes. And then we voted').text, 'Either we ban cars or the city chokes.', '4 words are enough');
 });
 
 test('a sentence that changed between partials is not stable, nor anything after it', () => {
