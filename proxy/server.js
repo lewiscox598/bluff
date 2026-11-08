@@ -1,11 +1,13 @@
 // Local proxy. Holds the API keys so the extension never sees them.
 // It receives the audio frames, logs how they arrive, and relays them to ElevenLabs Scribe realtime,
-// logging the transcript that comes back. Audio is never written to disk, and sample data is never
+// logging the transcript that comes back. Committed text goes to the fallacy analyser (analyser.js),
+// and its flags are logged. Nothing is sent back to the extension yet. Audio is never written to disk, and sample data is never
 // logged: only counts and a peak level. The key is never logged.
 // Start with: node --env-file=../.env server.js
 
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
+import { createAnalyser } from './analyser.js';
 
 const HOST = '127.0.0.1';
 const PORT = 8787;
@@ -23,7 +25,7 @@ function log(id, text) {
 
 // Opens the upstream session for one extension connection. Frames that arrive before the
 // session starts are held and sent once it does.
-function relayToScribe(client, id) {
+function relayToScribe(client, id, onCommitted) {
   const pending = [];
   let ready = false;
   const upstream = new WebSocket(SCRIBE_URL, { headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY } });
@@ -50,7 +52,10 @@ function relayToScribe(client, id) {
     } else if (type === 'partial_transcript') {
       if (message.text) log(id, `partial: ${message.text}`);
     } else if (type === 'committed_transcript') {
-      if (message.text) log(id, `committed: ${message.text}`);
+      if (message.text) {
+        log(id, `committed: ${message.text}`);
+        onCommitted(message.text);
+      }
     } else if (message.error !== undefined) {
       log(id, `Scribe error (${type}): ${message.error}`);
     } else {
@@ -176,12 +181,20 @@ sockets.on('connection', (client, request) => {
   const id = nextConnectionId;
   nextConnectionId += 1;
   console.log(`[${id}] Connected: ${request.headers.origin}`);
-  watchFrames(client, id, relayToScribe(client, id));
+  // Flags are only logged for now. Nothing is sent to the extension yet.
+  const analyser = createAnalyser({
+    onFlags: (flags) => flags.forEach((flag) => log(id, `flag: ${JSON.stringify(flag)}`)),
+    log: (text) => log(id, text),
+  });
+  client.on('close', () => analyser.close());
+  watchFrames(client, id, relayToScribe(client, id, (text) => analyser.addCommitted(text)));
 });
 
-if (!process.env.ELEVENLABS_API_KEY) {
-  console.log('ELEVENLABS_API_KEY is not set. Start with: node --env-file=../.env server.js');
-  process.exit(1);
+for (const name of ['ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY']) {
+  if (!process.env[name]) {
+    console.log(`${name} is not set. Start with: node --env-file=../.env server.js`);
+    process.exit(1);
+  }
 }
 
 server.listen(PORT, HOST, () => {
