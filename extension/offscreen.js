@@ -18,6 +18,15 @@ async function startStreaming(current) {
   socket.addEventListener('close', () => {
     if (capture === current) console.error('Bluff: proxy connection closed. Not retrying.');
   });
+  // Text messages from the proxy carry flags. Pass them to the service worker for the captured tab.
+  socket.addEventListener('message', ({ data }) => {
+    if (typeof data !== 'string' || capture !== current) return;
+    let message;
+    try { message = JSON.parse(data); } catch { return console.error('Bluff: the proxy sent a message that is not JSON.'); }
+    if (message.type === 'flags' && Array.isArray(message.flags)) {
+      chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags: message.flags });
+    }
+  });
 
   await current.context.audioWorklet.addModule('pcm-worklet.js');
   if (capture !== current) return;

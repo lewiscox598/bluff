@@ -1,7 +1,7 @@
 // Local proxy. Holds the API keys so the extension never sees them.
 // It receives the audio frames, logs how they arrive, and relays them to ElevenLabs Scribe realtime,
 // logging the transcript that comes back. Committed text goes to the fallacy analyser (analyser.js),
-// and its flags are logged. Nothing is sent back to the extension yet. Audio is never written to disk, and sample data is never
+// and its flags are logged and sent back to the extension as JSON text messages. Audio is never written to disk, and sample data is never
 // logged: only counts and a peak level. The key is never logged.
 // Start with: node --env-file=../.env server.js
 
@@ -181,9 +181,12 @@ sockets.on('connection', (client, request) => {
   const id = nextConnectionId;
   nextConnectionId += 1;
   console.log(`[${id}] Connected: ${request.headers.origin}`);
-  // Flags are only logged for now. Nothing is sent to the extension yet.
+  // Flags are logged and sent to the extension as JSON text, alongside the binary audio frames.
   const analyser = createAnalyser({
-    onFlags: (flags) => flags.forEach((flag) => log(id, `flag: ${JSON.stringify(flag)}`)),
+    onFlags: (flags) => {
+      flags.forEach((flag) => log(id, `flag: ${JSON.stringify(flag)}`));
+      if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'flags', flags }));
+    },
     log: (text) => log(id, text),
   });
   client.on('close', () => analyser.close());
