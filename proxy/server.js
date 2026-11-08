@@ -1,14 +1,79 @@
 // Local proxy. Holds the API keys so the extension never sees them.
-// For now it receives the audio frames and logs how they arrive. Audio is never written to disk,
-// and sample data is never logged: only counts and a peak level.
+// It receives the audio frames, logs how they arrive, and relays them to ElevenLabs Scribe realtime,
+// logging the transcript that comes back. Audio is never written to disk, and sample data is never
+// logged: only counts and a peak level. The key is never logged.
+// Start with: node --env-file=../.env server.js
 
 import { createServer } from 'node:http';
-import { WebSocketServer } from 'ws';
+import WebSocket, { WebSocketServer } from 'ws';
 
 const HOST = '127.0.0.1';
 const PORT = 8787;
 const EXPECTED_BYTES_PER_SECOND = 32000; // 16 kHz, mono, 16-bit.
 const SUMMARY_SECONDS = 60;
+
+// https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
+// VAD commits a segment after a pause, which suits continuous tab audio.
+const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'
+  + '?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad';
+
+function log(id, text) {
+  console.log(`${new Date().toISOString()} [${id}] ${text}`);
+}
+
+// Opens the upstream session for one extension connection. Frames that arrive before the
+// session starts are held and sent once it does.
+function relayToScribe(client, id) {
+  const pending = [];
+  let ready = false;
+  const upstream = new WebSocket(SCRIBE_URL, { headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY } });
+
+  const send = (frame) => upstream.send(JSON.stringify({
+    message_type: 'input_audio_chunk',
+    audio_base_64: frame.toString('base64'),
+    commit: false,
+    sample_rate: 16000,
+  }));
+
+  upstream.on('unexpected-response', (_request, response) => {
+    log(id, `Scribe refused the connection: HTTP ${response.statusCode}`);
+    upstream.terminate();
+  });
+  upstream.on('message', (data) => {
+    let message;
+    try { message = JSON.parse(data); } catch { return log(id, 'Scribe sent a message that is not JSON'); }
+    const type = message.message_type;
+    if (type === 'session_started') {
+      log(id, `Scribe session started: ${JSON.stringify(message.config)}`);
+      ready = true;
+      pending.splice(0).forEach(send);
+    } else if (type === 'partial_transcript') {
+      if (message.text) log(id, `partial: ${message.text}`);
+    } else if (type === 'committed_transcript') {
+      if (message.text) log(id, `committed: ${message.text}`);
+    } else if (message.error !== undefined) {
+      log(id, `Scribe error (${type}): ${message.error}`);
+    } else {
+      log(id, `Scribe message: ${type}`);
+    }
+  });
+  upstream.on('error', (error) => log(id, `Scribe connection error: ${error.message}`));
+  upstream.on('close', (code, reason) => {
+    const open = client.readyState === WebSocket.OPEN;
+    log(id, `Scribe closed: code ${code}${reason.length ? `, ${reason}` : ''}.${open ? " Closing the extension's socket." : ''}`);
+    if (open) client.close();
+  });
+
+  return {
+    push(frame) {
+      if (ready && upstream.readyState === WebSocket.OPEN) send(frame);
+      else if (upstream.readyState === WebSocket.CONNECTING) pending.push(frame);
+    },
+    close() {
+      if (upstream.readyState === WebSocket.CONNECTING || upstream.readyState === WebSocket.OPEN) upstream.close();
+    },
+  };
+}
 
 // Any website can open a websocket to localhost, so binding to 127.0.0.1 is not enough to protect
 // the keys. Only a chrome-extension:// origin may connect, and a missing Origin is refused.
@@ -41,7 +106,7 @@ function logSummary(id, summary, label) {
 
 let nextConnectionId = 1;
 
-function watchFrames(client, id) {
+function watchFrames(client, id, relay) {
   let second = { frames: 0, bytes: 0, peak: 0 };
   let summary = newSummary();
   let lastFrameAt = 0;
@@ -76,9 +141,11 @@ function watchFrames(client, id) {
     second.peak = Math.max(second.peak, peak);
     summary.bytes += frame.length;
     summary.peak = Math.max(summary.peak, peak);
+    relay.push(frame);
   });
 
   client.on('close', () => {
+    relay.close();
     clearInterval(timer);
     logSummary(id, summary, 'final part');
     console.log(`[${id}] Disconnected`);
@@ -109,8 +176,13 @@ sockets.on('connection', (client, request) => {
   const id = nextConnectionId;
   nextConnectionId += 1;
   console.log(`[${id}] Connected: ${request.headers.origin}`);
-  watchFrames(client, id);
+  watchFrames(client, id, relayToScribe(client, id));
 });
+
+if (!process.env.ELEVENLABS_API_KEY) {
+  console.log('ELEVENLABS_API_KEY is not set. Start with: node --env-file=../.env server.js');
+  process.exit(1);
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`Listening on ${HOST}:${PORT}`);
