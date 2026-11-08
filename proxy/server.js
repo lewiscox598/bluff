@@ -8,6 +8,7 @@
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createAnalyser } from './analyser.js';
+import { createPartialTracker } from './stable-partials.js';
 
 const HOST = '127.0.0.1';
 const PORT = 8787;
@@ -15,18 +16,22 @@ const EXPECTED_BYTES_PER_SECOND = 32000; // 16 kHz, mono, 16-bit.
 const SUMMARY_SECONDS = 60;
 
 // https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
-// VAD commits a segment after a pause, which suits continuous tab audio.
+// VAD commits a segment after a pause, which suits continuous tab audio. The docs allow 0.192 to 3 s;
+// 0.8 s commits at shorter pauses than the 1.5 s default (decision of 2026-11-08).
+const VAD_SILENCE_SECONDS = 0.8;
 const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'
-  + '?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad';
+  + `?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=${VAD_SILENCE_SECONDS}`;
 
 function log(id, text) {
   console.log(`${new Date().toISOString()} [${id}] ${text}`);
 }
 
 // Opens the upstream session for one extension connection. Frames that arrive before the
-// session starts are held and sent once it does.
-function relayToScribe(client, id, onCommitted) {
+// session starts are held and sent once it does. Stable sentences from partials go to onStable,
+// committed segments to onCommitted.
+function relayToScribe(client, id, { onStable, onCommitted }) {
   const pending = [];
+  const tracker = createPartialTracker();
   let ready = false;
   const upstream = new WebSocket(SCRIBE_URL, { headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY } });
 
@@ -47,13 +52,20 @@ function relayToScribe(client, id, onCommitted) {
     const type = message.message_type;
     if (type === 'session_started') {
       log(id, `Scribe session started: ${JSON.stringify(message.config)}`);
+      tracker.setRecomputeTokens(message.config?.max_tokens_to_recompute);
       ready = true;
       pending.splice(0).forEach(send);
     } else if (type === 'partial_transcript') {
-      if (message.text) log(id, `partial: ${message.text}`);
+      if (message.text) {
+        log(id, `partial: ${message.text}`);
+        const { text, added } = tracker.update(message.text);
+        added.forEach((sentence) => log(id, `stable: ${sentence}`));
+        onStable(text);
+      }
     } else if (type === 'committed_transcript') {
       if (message.text) {
         log(id, `committed: ${message.text}`);
+        tracker.reset();
         onCommitted(message.text);
       }
     } else if (message.error !== undefined) {
@@ -190,7 +202,10 @@ sockets.on('connection', (client, request) => {
     log: (text) => log(id, text),
   });
   client.on('close', () => analyser.close());
-  watchFrames(client, id, relayToScribe(client, id, (text) => analyser.addCommitted(text)));
+  watchFrames(client, id, relayToScribe(client, id, {
+    onStable: (text) => analyser.setPartial(text),
+    onCommitted: (text) => analyser.addCommitted(text),
+  }));
 });
 
 for (const name of ['ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY']) {

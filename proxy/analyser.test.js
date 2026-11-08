@@ -82,6 +82,14 @@ test('dedupe by normalised quote, within a call and across calls', () => {
   assert.equal(validateFlags([flag()], TEXT, seen).length, 0);
 });
 
+test('dedupe also catches a longer or shorter span of a quote already flagged', () => {
+  const seen = new Set();
+  assert.equal(validateFlags([flag()], TEXT, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: 'You cannot trust her plan, she failed maths at school.' })], TEXT, seen).length, 0, 'longer span');
+  assert.equal(validateFlags([flag({ quote: 'failed maths' })], TEXT, seen).length, 0, 'shorter span');
+  assert.equal(validateFlags([flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })], TEXT, seen).length, 1, 'a different sentence still counts');
+});
+
 // analyse() with a fake client
 
 test('analyse returns validated flags from a good response', async () => {
@@ -106,8 +114,137 @@ test('analyse returns no flags, and logs, on truncated, refused, empty or failed
   const failing = (error) => ({ messages: { parse: async () => { throw error; } } });
   assert.deepEqual(await analyse({ text: TEXT }, { client: failing(apiError), log }), []);
   assert.deepEqual(await analyse({ text: TEXT }, { client: failing(new SyntaxError('Unexpected token')), log }), []);
-  assert.equal(logs.length, 5);
-  assert.match(logs[3], /API error 529/);
+  assert.equal(logs.filter((l) => /API error 529/.test(l)).length, 1);
+  assert.equal(logs.filter((l) => /unusable response/.test(l)).length, 1);
+  assert.equal(logs.filter((l) => /stopped with (max_tokens|refusal)/.test(l)).length, 2);
+});
+
+test('every completed call logs one line: window length, raw flags, kept flags, time and tokens', async () => {
+  const logs = [];
+  await analyse({ text: TEXT }, {
+    client: fakeClient({ stop_reason: 'end_turn', usage: { input_tokens: 7300, output_tokens: 200 }, parsed_output: { flags: [flag(), flag({ confidence: 0.5 })] } }),
+    log: (l) => logs.push(l),
+  });
+  await analyse({ text: TEXT }, { client: fakeClient({ stop_reason: 'end_turn', parsed_output: { flags: [] } }), log: (l) => logs.push(l) });
+  assert.match(logs[0], new RegExp(`^analyser: window ${TEXT.length} chars, 2 raw flags, 1 kept, \\d+ ms, tokens 7300 in 200 out$`));
+  assert.match(logs[1], /0 raw flags, 0 kept/);
+});
+
+// Stable partials and commits
+
+const recorder = () => {
+  const windows = [];
+  return { windows, run: async ({ text }) => { windows.push(text); return []; } };
+};
+
+test('stable partial text counts as new text and is in the window', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const r = recorder();
+    const a = createAnalyser({ onFlags: quiet, log: quiet, run: r.run });
+    a.setPartial('Either we ban cars or the city chokes.');
+    await flush();
+    assert.deepEqual(r.windows, ['Either we ban cars or the city chokes.']);
+    mock.timers.tick(5000);
+    a.setPartial('Either we ban cars or the city chokes.'); // Same text again: not new.
+    await flush();
+    assert.equal(r.windows.length, 1);
+    a.setPartial('Either we ban cars or the city chokes. That is all.');
+    await flush();
+    assert.equal(r.windows.length, 2);
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a commit that matches the stable partial replaces it without counting as new', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const r = recorder();
+    const a = createAnalyser({ onFlags: quiet, log: quiet, run: r.run });
+    a.setPartial('Either we ban cars or the city chokes.');
+    await flush();
+    mock.timers.tick(5000);
+    a.addCommitted('Either we ban cars, or the city chokes.'); // Same words, different punctuation.
+    mock.timers.tick(5000);
+    await flush();
+    assert.equal(r.windows.length, 1, 'no second call');
+    a.setPartial('Next point.');
+    await flush();
+    assert.equal(r.windows[1], 'Either we ban cars, or the city chokes. Next point.', 'committed text in the window once, then the new partial');
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a commit that adds words beyond the stable partial is new, and the partial is not duplicated', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const r = recorder();
+    const a = createAnalyser({ onFlags: quiet, log: quiet, run: r.run });
+    a.setPartial('First sentence.');
+    await flush();
+    mock.timers.tick(5000);
+    a.addCommitted('First sentence. And a tail that was never stable');
+    await flush();
+    assert.deepEqual(r.windows, ['First sentence.', 'First sentence. And a tail that was never stable']);
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('the same sentence is flagged once, from the partial, and not again from the commit', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const shown = [];
+    const sentence = 'Either we ban cars or the city chokes.';
+    // The fake model flags the sentence every time it sees it, with the punctuation it was given.
+    const client = { messages: { parse: async (p) => {
+      const text = p.messages[0].content;
+      const quote = text.includes('cars, or') ? 'Either we ban cars, or the city chokes.' : sentence;
+      return { stop_reason: 'end_turn', parsed_output: { flags: [flag({ quote, fallacy: 'false dilemma' })] } };
+    } } };
+    const a = createAnalyser({ onFlags: (f) => shown.push(...f), log: quiet, run: (input, opts) => analyse(input, { ...opts, client }) });
+    a.setPartial(sentence);
+    await flush();
+    mock.timers.tick(5000);
+    a.addCommitted('Either we ban cars, or the city chokes. And then more');
+    await flush();
+    mock.timers.tick(5000);
+    await flush();
+    assert.equal(shown.length, 1);
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a flagged partial quote missing from the committed text is logged, not retracted', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const logs = [];
+    const shown = [];
+    let first = true;
+    const run = async ({ text }) => {
+      if (!first) return [];
+      first = false;
+      return [flag({ quote: 'she failed maths at school', explanation: text })];
+    };
+    const a = createAnalyser({ onFlags: (f) => shown.push(...f), log: (l) => logs.push(l), run });
+    a.setPartial('You cannot trust her plan, she failed maths at school.');
+    await flush();
+    mock.timers.tick(5000);
+    a.addCommitted('You cannot trust her plan, she failed math in school.'); // Scribe revised the words.
+    await flush();
+    assert.equal(shown.length, 1, 'the shown flag stays');
+    assert.deepEqual(logs.filter((l) => l.includes('not in the committed text')), ['analyser: flagged quote not in the committed text: "she failed maths at school"']);
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 // Rate limiter and rolling window

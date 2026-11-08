@@ -93,7 +93,9 @@ export function validateFlags(candidates, text, seen, log = () => {}) {
       log('analyser: dropped a flag whose quote is not in the transcript');
       continue;
     }
-    if (seen.has(key)) continue;
+    // Already flagged if it matches, contains or sits inside a quote flagged before: the model may
+    // quote a clause one time and the whole sentence the next.
+    if ([...seen].some((s) => s.includes(key) || key.includes(s))) continue;
     seen.add(key);
     flags.push({ quote, fallacy: name, explanation, confidence });
   }
@@ -104,6 +106,7 @@ let defaultClient = null;
 
 // One model call. Returns validated flags, or [] after logging any failure.
 export async function analyse({ text }, { seen = new Set(), client, log = console.log } = {}) {
+  const started = performance.now();
   try {
     client ??= defaultClient ??= new Anthropic();
     const response = await client.messages.parse({
@@ -117,7 +120,12 @@ export async function analyse({ text }, { seen = new Set(), client, log = consol
       log(`analyser: no flags, the response stopped with ${response.stop_reason}`);
       return [];
     }
-    return validateFlags(response.parsed_output?.flags, text, seen, log);
+    const raw = response.parsed_output?.flags;
+    const flags = validateFlags(raw, text, seen, log);
+    // One line per call, including calls that find nothing.
+    log(`analyser: window ${text.length} chars, ${Array.isArray(raw) ? raw.length : 0} raw flags, ${flags.length} kept, `
+      + `${Math.round(performance.now() - started)} ms, tokens ${response.usage?.input_tokens ?? '?'} in ${response.usage?.output_tokens ?? '?'} out`);
+    return flags;
   } catch (error) {
     if (error instanceof Anthropic.APIConnectionError) log(`analyser: could not reach the API: ${error.message}`);
     else if (error instanceof Anthropic.APIError) log(`analyser: API error ${error.status}: ${error.message}`);
@@ -127,11 +135,21 @@ export async function analyse({ text }, { seen = new Set(), client, log = consol
 }
 
 // Holds the rolling window for one connection and calls the model at most once every
-// MIN_INTERVAL_MS, and only when committed text has arrived since the last call.
+// MIN_INTERVAL_MS, and only when new text has arrived since the last call.
 // One call at a time; text that arrives during a call is picked up afterwards.
+//
+// The window is the committed segments of the last 30 s or so, plus the stable sentences of the
+// current partial (see stable-partials.js). New stable partial text counts as new text. When the
+// commit arrives it replaces the partial text, and counts as new only if it adds words the stable
+// partial did not have. Dedupe by normalised quote stops the same sentence being flagged twice.
+//
+// Flags are not retracted. A flag whose quote came from partial text and is missing from the
+// committed text once the segment commits is logged, so the rate can be measured.
 export function createAnalyser({ onFlags, run = analyse, log = console.log, intervalMs = MIN_INTERVAL_MS, windowMs = WINDOW_MS } = {}) {
   const seen = new Set();
   let segments = [];
+  let partial = '';
+  let pendingQuotes = []; // Flagged quotes not yet in committed text.
   let version = 0;
   let analysedVersion = 0;
   let lastCallAt = -Infinity;
@@ -143,8 +161,10 @@ export function createAnalyser({ onFlags, run = analyse, log = console.log, inte
     const cutoff = Date.now() - windowMs;
     // Keep the newest segment even if it is older than the window, so a long segment is not lost.
     segments = segments.filter((s, i) => s.at >= cutoff || i === segments.length - 1);
-    return segments.map((s) => s.text).join(' ');
+    return [...segments.map((s) => s.text), partial].filter(Boolean).join(' ');
   };
+
+  const committedText = () => normaliseQuote(segments.map((s) => s.text).join(' '));
 
   const call = async () => {
     inFlight = true;
@@ -152,6 +172,10 @@ export function createAnalyser({ onFlags, run = analyse, log = console.log, inte
     analysedVersion = version;
     try {
       const flags = await run({ text: windowText() }, { seen, log });
+      const committed = committedText();
+      for (const flag of flags) {
+        if (!committed.includes(normaliseQuote(flag.quote))) pendingQuotes.push(flag.quote);
+      }
       if (flags.length) onFlags(flags);
     } catch (error) {
       log(`analyser: ${error.message}`);
@@ -172,11 +196,33 @@ export function createAnalyser({ onFlags, run = analyse, log = console.log, inte
   }
 
   return {
+    // The stable sentences of the current partial. Called on every partial; only a change counts.
+    setPartial(text) {
+      const next = (text ?? '').trim();
+      if (closed || next === partial) return;
+      const grew = next.length > 0 && !normaliseQuote(partial).startsWith(normaliseQuote(next));
+      partial = next;
+      if (grew) {
+        version += 1;
+        schedule();
+      }
+    },
     addCommitted(text) {
       if (closed || !text.trim()) return;
+      const committed = normaliseQuote(text);
+      // New only if the commit says more than the stable partial it replaces.
+      const isNew = committed !== normaliseQuote(partial);
+      partial = '';
       segments.push({ text: text.trim(), at: Date.now() });
-      version += 1;
-      schedule();
+      const all = committedText();
+      for (const quote of pendingQuotes) {
+        if (!all.includes(normaliseQuote(quote))) log(`analyser: flagged quote not in the committed text: "${quote}"`);
+      }
+      pendingQuotes = [];
+      if (isNew) {
+        version += 1;
+        schedule();
+      }
     },
     close() {
       closed = true;
