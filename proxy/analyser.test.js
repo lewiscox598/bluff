@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
 import {
-  CONFIDENCE_FLOOR, FALLACIES, MIN_INTERVAL_MS, SYSTEM_PROMPT, analyse, createAnalyser, normaliseQuote, validateFlags,
+  CONFIDENCE_FLOOR, FALLACIES, MAX_TOKENS, MIN_INTERVAL_MS, SYSTEM_PROMPT, analyse, createAnalyser, normaliseQuote, userMessage, validateFlags,
 } from './analyser.js';
 import { FALLACY_DEFINITIONS, parseFallacies } from './fallacies.js';
 
@@ -91,6 +91,26 @@ test('dedupe also catches a longer or shorter span of a quote already flagged', 
 });
 
 // analyse() with a fake client
+
+test('the already-flagged block lists the seen quotes still in the window, and is left out when there are none', () => {
+  assert.equal(userMessage(TEXT, new Set()), `<transcript>\n${TEXT}\n</transcript>`);
+  const seen = new Set([normaliseQuote('She failed maths at school.'), 'a quote that has left the window']);
+  assert.equal(userMessage(TEXT, seen), `<already_flagged>\n- she failed maths at school\n</already_flagged>\n<transcript>\n${TEXT}\n</transcript>`);
+});
+
+test('analyse sends the already-flagged block, caps max_tokens, and a re-listed old quote is still not repeated', async () => {
+  const requests = [];
+  const client = { messages: { parse: async (params) => { requests.push(params); return { stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })] } }; } } };
+  const seen = new Set([normaliseQuote('she failed maths at school')]);
+  const flags = await analyse({ text: TEXT }, { client, seen, log: quiet });
+  assert.deepEqual(flags.map((f) => f.fallacy), ['false dilemma']);
+  assert.match(requests[0].messages[0].content, /^<already_flagged>\n- she failed maths at school\n<\/already_flagged>/);
+  assert.equal(requests[0].max_tokens, MAX_TOKENS);
+  assert.ok(MAX_TOKENS < 4096);
+  // On the next call both are in the block, and re-listing them gives nothing.
+  assert.deepEqual(await analyse({ text: TEXT }, { client, seen, log: quiet }), []);
+  assert.match(requests[1].messages[0].content, /- either we ban cars or the city chokes/);
+});
 
 test('analyse returns validated flags from a good response', async () => {
   const flags = await analyse({ text: TEXT }, {
