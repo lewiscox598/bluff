@@ -171,12 +171,14 @@ export function createAnalyser({ onFlags, run = analyse, log = console.log, inte
     lastCallAt = Date.now();
     analysedVersion = version;
     try {
+      const callStart = Date.now();
       const flags = await run({ text: windowText() }, { seen, log });
+      const callEnd = Date.now();
       const committed = committedText();
       for (const flag of flags) {
         if (!committed.includes(normaliseQuote(flag.quote))) pendingQuotes.push(flag.quote);
       }
-      if (flags.length) onFlags(flags);
+      if (flags.length) onFlags(flags, { callStart, callEnd });
     } catch (error) {
       log(`analyser: ${error.message}`);
     } finally {

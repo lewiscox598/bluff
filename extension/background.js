@@ -103,6 +103,11 @@ chrome.runtime.onMessage.addListener((message) => {
     showFlags(message.tabId, message.flags);
   }
 
+  // Render timings from the content script go back to the proxy through the offscreen document.
+  if (message.type === 'rendered') {
+    sendToOffscreen('rendered', { id: message.id, receivedAt: message.receivedAt, renderedAt: message.renderedAt }).catch(() => {});
+  }
+
   // The stream ended, which includes the captured tab being closed.
   if (message.type === 'capture-ended') {
     closeCapture()

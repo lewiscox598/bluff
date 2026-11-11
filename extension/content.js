@@ -207,9 +207,22 @@
   const isFlag = (f) => f && typeof f.quote === 'string' && typeof f.fallacy === 'string'
     && typeof f.explanation === 'string' && typeof f.confidence === 'number';
 
+  // For the latency log: when a flag arrived here, and the next animation frame after its callout
+  // was inserted, which is when the browser draws it. Sent back with the flag's id.
+  function reportRendered(flag, receivedAt) {
+    if (typeof flag.id !== 'number') return;
+    requestAnimationFrame(() => {
+      chrome.runtime.sendMessage({ target: 'background', type: 'rendered', id: flag.id, receivedAt, renderedAt: Date.now() })
+        .catch(() => {});
+    });
+  }
+
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.target !== 'content') return;
-    if (message.type === 'flags' && Array.isArray(message.flags)) message.flags.filter(isFlag).forEach(add);
+    if (message.type === 'flags' && Array.isArray(message.flags)) {
+      const receivedAt = Date.now();
+      message.flags.filter(isFlag).forEach((flag) => { add(flag); reportRendered(flag, receivedAt); });
+    }
     if (message.type === 'clear') destroy();
   });
 

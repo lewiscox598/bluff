@@ -1,14 +1,16 @@
 // Local proxy. Holds the API keys so the extension never sees them.
 // It receives the audio frames, logs how they arrive, and relays them to ElevenLabs Scribe realtime,
-// logging the transcript that comes back. Committed text goes to the fallacy analyser (analyser.js),
+// logging the transcript that comes back. Stable and committed text go to the fallacy analyser (analyser.js),
 // and its flags are logged and sent back to the extension as JSON text messages. Audio is never written to disk, and sample data is never
 // logged: only counts and a peak level. The key is never logged.
+// Each flag's timeline from speech end to render is logged by latency.js.
 // Start with: node --env-file=../.env server.js
 
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createAnalyser } from './analyser.js';
 import { createPartialTracker } from './stable-partials.js';
+import { createLatencyLog } from './latency.js';
 
 const HOST = '127.0.0.1';
 const PORT = 8787;
@@ -18,9 +20,10 @@ const SUMMARY_SECONDS = 60;
 // https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime
 // VAD commits a segment after a pause, which suits continuous tab audio. The docs allow 0.192 to 3 s;
 // 0.8 s commits at shorter pauses than the 1.5 s default (decision of 2026-11-08).
+// include_timestamps adds word times to committed segments, which the latency log uses for speech end.
 const VAD_SILENCE_SECONDS = 0.8;
 const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'
-  + `?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=${VAD_SILENCE_SECONDS}`;
+  + `?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=${VAD_SILENCE_SECONDS}&include_timestamps=true`;
 
 function log(id, text) {
   console.log(`${new Date().toISOString()} [${id}] ${text}`);
@@ -28,8 +31,8 @@ function log(id, text) {
 
 // Opens the upstream session for one extension connection. Frames that arrive before the
 // session starts are held and sent once it does. Stable sentences from partials go to onStable,
-// committed segments to onCommitted.
-function relayToScribe(client, id, { onStable, onCommitted }) {
+// committed segments to onCommitted. The latency log sees every partial, stable sentence, commit and word time.
+function relayToScribe(client, id, { onStable, onCommitted, latency }) {
   const pending = [];
   const tracker = createPartialTracker();
   let ready = false;
@@ -58,16 +61,24 @@ function relayToScribe(client, id, { onStable, onCommitted }) {
     } else if (type === 'partial_transcript') {
       if (message.text) {
         log(id, `partial: ${message.text}`);
+        latency.partial(message.text);
         const { text, added } = tracker.update(message.text);
         added.forEach((sentence) => log(id, `stable: ${sentence}`));
+        // All the stable text so far, so a quote that spans two sentences is found too.
+        if (added.length) latency.stable(text);
         onStable(text);
       }
     } else if (type === 'committed_transcript') {
       if (message.text) {
         log(id, `committed: ${message.text}`);
+        latency.committed(message.text);
         tracker.reset();
         onCommitted(message.text);
       }
+    } else if (type === 'committed_transcript_with_timestamps') {
+      const words = (message.words ?? []).filter((w) => w.type === 'word');
+      if (words.length) log(id, `word times: ${words.length} words, ${words[0].start.toFixed(2)} to ${words.at(-1).end.toFixed(2)} s of audio`);
+      latency.words(message.words);
     } else if (message.error !== undefined) {
       log(id, `Scribe error (${type}): ${message.error}`);
     } else {
@@ -123,7 +134,8 @@ function logSummary(id, summary, label) {
 
 let nextConnectionId = 1;
 
-function watchFrames(client, id, relay) {
+function watchFrames(client, id, relay, latency) {
+  let received = 0;
   let second = { frames: 0, bytes: 0, peak: 0 };
   let summary = newSummary();
   let lastFrameAt = 0;
@@ -142,6 +154,8 @@ function watchFrames(client, id, relay) {
 
   client.on('message', (frame, isBinary) => {
     if (!isBinary) return;
+    latency.frameReceived(received, Date.now());
+    received += 1;
     const now = performance.now();
     // The clock starts at the first frame, so connecting does not count as a gap.
     if (timer === null) {
@@ -193,19 +207,36 @@ sockets.on('connection', (client, request) => {
   const id = nextConnectionId;
   nextConnectionId += 1;
   console.log(`[${id}] Connected: ${request.headers.origin}`);
+  const latency = createLatencyLog({ log: (text) => log(id, text) });
+  let nextFlagId = 1;
   // Flags are logged and sent to the extension as JSON text, alongside the binary audio frames.
+  // Each carries an id, so the extension can report back when it rendered.
   const analyser = createAnalyser({
-    onFlags: (flags) => {
+    onFlags: (found, { callStart, callEnd }) => {
+      const flags = found.map((flag) => ({ id: nextFlagId++, ...flag }));
       flags.forEach((flag) => log(id, `flag: ${JSON.stringify(flag)}`));
-      if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'flags', flags }));
+      if (client.readyState !== WebSocket.OPEN) return;
+      client.send(JSON.stringify({ type: 'flags', flags }));
+      const flagSent = Date.now();
+      flags.forEach((flag) => latency.flagSent(flag, { callStart, callEnd, flagSent }));
     },
     log: (text) => log(id, text),
   });
-  client.on('close', () => analyser.close());
+  // Text from the extension carries timings: when each audio frame was sent, and when each flag
+  // was received and rendered in the page.
+  client.on('message', (data, isBinary) => {
+    if (isBinary) return;
+    let message;
+    try { message = JSON.parse(data); } catch { return log(id, 'the extension sent a message that is not JSON'); }
+    if (message.type === 'frame') latency.frameSent(message.n, message.at);
+    if (message.type === 'rendered') latency.rendered(message.id, message.receivedAt, message.renderedAt);
+  });
+  client.on('close', () => { analyser.close(); latency.close(); });
   watchFrames(client, id, relayToScribe(client, id, {
     onStable: (text) => analyser.setPartial(text),
     onCommitted: (text) => analyser.addCommitted(text),
-  }));
+    latency,
+  }), latency);
 });
 
 for (const name of ['ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY']) {

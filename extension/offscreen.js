@@ -32,9 +32,14 @@ async function startStreaming(current) {
   if (capture !== current) return;
 
   // No outputs: this node can only listen to the stream.
+  // After each frame, a text message says when it was sent, for the proxy's latency log.
   const worklet = new AudioWorkletNode(current.context, 'pcm-worklet', { numberOfOutputs: 0 });
+  let frames = 0;
   worklet.port.onmessage = ({ data }) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(data);
+    if (socket.readyState !== WebSocket.OPEN) return;
+    socket.send(data);
+    socket.send(JSON.stringify({ type: 'frame', n: frames, at: Date.now() }));
+    frames += 1;
   };
   current.source.connect(worklet);
 }
@@ -84,6 +89,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       .then(() => sendResponse({ capturing: true }))
       .catch((error) => sendResponse({ capturing: false, error: String(error) }));
     return true;
+  }
+
+  // When the page received and rendered a flag, passed on by the service worker for the latency log.
+  if (message.type === 'rendered') {
+    if (capture?.socket?.readyState === WebSocket.OPEN) {
+      capture.socket.send(JSON.stringify({ type: 'rendered', id: message.id, receivedAt: message.receivedAt, renderedAt: message.renderedAt }));
+    }
+    return false;
   }
 
   if (message.type === 'stop') {
