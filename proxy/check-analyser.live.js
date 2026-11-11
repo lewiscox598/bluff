@@ -27,12 +27,18 @@ const PRICE_OUT = 0.50;
 let inputTokens = 0;
 let outputTokens = 0;
 const real = new Anthropic();
-const client = { messages: { parse: async (params) => {
-  const response = await real.messages.parse(params);
-  inputTokens += response.usage.input_tokens;
-  outputTokens += response.usage.output_tokens;
-  console.log(`(model returned ${response.parsed_output?.flags?.length ?? 'no'} raw flags before validation and dedupe)`);
-  return response;
+const client = { messages: { stream: (params) => {
+  const stream = real.messages.stream(params);
+  return {
+    on: (...args) => stream.on(...args),
+    finalMessage: async () => {
+      const response = await stream.finalMessage();
+      inputTokens += response.usage.input_tokens;
+      outputTokens += response.usage.output_tokens;
+      console.log(`(model returned ${response.parsed_output?.flags?.length ?? 'no'} raw flags before validation and dedupe)`);
+      return response;
+    },
+  };
 } } };
 
 const seen = new Set();

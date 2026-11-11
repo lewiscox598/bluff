@@ -17,7 +17,9 @@ const flag = (overrides = {}) => ({
   confidence: 0.9,
   ...overrides,
 });
-const fakeClient = (response) => ({ messages: { parse: async () => response } });
+// A fake of the SDK's messages.stream(): respond(params) gives the final message, or throws.
+const streamClient = (respond) => ({ messages: { stream: (params) => ({ on() {}, finalMessage: async () => respond(params) }) } });
+const fakeClient = (response) => streamClient(async () => response);
 const quiet = () => {};
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -100,12 +102,14 @@ test('the already-flagged block lists the seen quotes still in the window, and i
 
 test('analyse sends the already-flagged block, caps max_tokens, and a re-listed old quote is still not repeated', async () => {
   const requests = [];
-  const client = { messages: { parse: async (params) => { requests.push(params); return { stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })] } }; } } };
+  const client = streamClient(async (params) => { requests.push(params); return { stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })] } }; });
   const seen = new Set([normaliseQuote('she failed maths at school')]);
   const flags = await analyse({ text: TEXT }, { client, seen, log: quiet });
   assert.deepEqual(flags.map((f) => f.fallacy), ['false dilemma']);
   assert.match(requests[0].messages[0].content, /^<already_flagged>\n- she failed maths at school\n<\/already_flagged>/);
   assert.equal(requests[0].max_tokens, MAX_TOKENS);
+  assert.deepEqual(requests[0].thinking, { type: 'disabled' });
+  assert.deepEqual(requests[0].system, [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }]);
   assert.ok(MAX_TOKENS < 4096);
   // On the next call both are in the block, and re-listing them gives nothing.
   assert.deepEqual(await analyse({ text: TEXT }, { client, seen, log: quiet }), []);
@@ -131,7 +135,7 @@ test('analyse returns no flags, and logs, on truncated, refused, empty or failed
     assert.deepEqual(await analyse({ text: TEXT }, { client: fakeClient(response), log }), []);
   }
   const apiError = Object.assign(Object.create(Anthropic.APIError.prototype), { status: 529, message: 'overloaded' });
-  const failing = (error) => ({ messages: { parse: async () => { throw error; } } });
+  const failing = (error) => streamClient(async () => { throw error; });
   assert.deepEqual(await analyse({ text: TEXT }, { client: failing(apiError), log }), []);
   assert.deepEqual(await analyse({ text: TEXT }, { client: failing(new SyntaxError('Unexpected token')), log }), []);
   assert.equal(logs.filter((l) => /API error 529/.test(l)).length, 1);
@@ -139,14 +143,15 @@ test('analyse returns no flags, and logs, on truncated, refused, empty or failed
   assert.equal(logs.filter((l) => /stopped with (max_tokens|refusal)/.test(l)).length, 2);
 });
 
-test('every completed call logs one line: window length, raw flags, kept flags, time and tokens', async () => {
+test('every completed call logs one line: window, raw and kept flags, timing, tokens, thinking and stop reason', async () => {
   const logs = [];
   await analyse({ text: TEXT }, {
     client: fakeClient({ stop_reason: 'end_turn', usage: { input_tokens: 7300, output_tokens: 200 }, parsed_output: { flags: [flag(), flag({ confidence: 0.5 })] } }),
     log: (l) => logs.push(l),
   });
   await analyse({ text: TEXT }, { client: fakeClient({ stop_reason: 'end_turn', parsed_output: { flags: [] } }), log: (l) => logs.push(l) });
-  assert.match(logs[0], new RegExp(`^analyser: window ${TEXT.length} chars, 2 raw flags, 1 kept, \\d+ ms, tokens 7300 in 200 out$`));
+  assert.match(logs[0], new RegExp(`^analyser: window ${TEXT.length} chars, 2 raw flags, 1 kept, \\d+ ms \\(first token -, first text -\\), `
+    + 'tokens 7300 in \\(cache read \\?, write \\?\\) 200 out \\(thinking \\?\\), stop end_turn$'));
   assert.match(logs[1], /0 raw flags, 0 kept/);
 });
 
@@ -222,11 +227,11 @@ test('the same sentence is flagged once, from the partial, and not again from th
     const shown = [];
     const sentence = 'Either we ban cars or the city chokes.';
     // The fake model flags the sentence every time it sees it, with the punctuation it was given.
-    const client = { messages: { parse: async (p) => {
+    const client = streamClient(async (p) => {
       const text = p.messages[0].content;
       const quote = text.includes('cars, or') ? 'Either we ban cars, or the city chokes.' : sentence;
       return { stop_reason: 'end_turn', parsed_output: { flags: [flag({ quote, fallacy: 'false dilemma' })] } };
-    } } };
+    });
     const a = createAnalyser({ onFlags: (f) => shown.push(...f), log: quiet, run: (input, opts) => analyse(input, { ...opts, client }) });
     a.setPartial(sentence);
     await flush();

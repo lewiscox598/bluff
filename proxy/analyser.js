@@ -125,22 +125,42 @@ export async function analyse({ text }, { seen = new Set(), client, log = consol
   const started = performance.now();
   try {
     client ??= defaultClient ??= new Anthropic();
-    const response = await client.messages.parse({
+    // Streamed only to time the first token; the result is the same parsed message.
+    // Thinking is on by default on Haiku 5.5 and can be disabled at high effort or below
+    // (https://platform.claude.com/docs/en/build-with-claude/effort). Here it added 130 to 270
+    // hidden tokens and up to a second on some calls.
+    // The fixed system prompt (about 3,400 tokens, over Haiku 5.5's 512-token minimum) is cached
+    // for 5 minutes (https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
+    const stream = client.messages.stream({
       model: MODEL,
       max_tokens: MAX_TOKENS,
+      thinking: { type: 'disabled' },
       output_config: { effort: 'low', format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
-      system: SYSTEM_PROMPT,
+      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userMessage(text, seen) }],
     });
+    let firstToken = null;
+    let firstText = null;
+    stream.on('streamEvent', (event) => {
+      if (event.type !== 'content_block_delta') return;
+      firstToken ??= performance.now() - started;
+      if (event.delta?.type === 'text_delta') firstText ??= performance.now() - started;
+    });
+    const response = await stream.finalMessage();
+    const ms = (t) => (t === null ? '-' : `${Math.round(t)} ms`);
+    const u = response.usage ?? {};
+    // One line per call, including calls that find nothing or stop early.
+    const timing = `${Math.round(performance.now() - started)} ms (first token ${ms(firstToken)}, first text ${ms(firstText)}), `
+      + `tokens ${u.input_tokens ?? '?'} in (cache read ${u.cache_read_input_tokens ?? '?'}, write ${u.cache_creation_input_tokens ?? '?'}) `
+      + `${u.output_tokens ?? '?'} out (thinking ${u.output_tokens_details?.thinking_tokens ?? '?'}), `
+      + `stop ${response.stop_reason}`;
     if (response.stop_reason !== 'end_turn') {
-      log(`analyser: no flags, the response stopped with ${response.stop_reason}`);
+      log(`analyser: no flags, the response stopped with ${response.stop_reason}; window ${text.length} chars, ${timing}`);
       return [];
     }
     const raw = response.parsed_output?.flags;
     const flags = validateFlags(raw, text, seen, log);
-    // One line per call, including calls that find nothing.
-    log(`analyser: window ${text.length} chars, ${Array.isArray(raw) ? raw.length : 0} raw flags, ${flags.length} kept, `
-      + `${Math.round(performance.now() - started)} ms, tokens ${response.usage?.input_tokens ?? '?'} in ${response.usage?.output_tokens ?? '?'} out`);
+    log(`analyser: window ${text.length} chars, ${Array.isArray(raw) ? raw.length : 0} raw flags, ${flags.length} kept, ${timing}`);
     return flags;
   } catch (error) {
     if (error instanceof Anthropic.APIConnectionError) log(`analyser: could not reach the API: ${error.message}`);
