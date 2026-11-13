@@ -133,8 +133,10 @@ export function createLatencyLog({ log = console.log, now = Date.now } = {}) {
     stable(sentence, at = now()) { stables.push({ norm: normaliseQuote(sentence), at }); trim(stables); },
     committed(text, at = now()) { commits.push({ norm: normaliseQuote(text), at }); trim(commits); },
     // Word timestamps for a committed segment.
-    words(list) {
-      words = words.concat((list ?? []).filter((w) => w.type === 'word' && typeof w.end === 'number')).slice(-2000);
+    // offsetSeconds: where this Scribe session's audio starts in the whole stream (0 unless reconnected).
+    words(list, offsetSeconds = 0) {
+      const timed = (list ?? []).filter((w) => w.type === 'word' && typeof w.end === 'number').map((w) => ({ ...w, end: w.end + offsetSeconds }));
+      words = words.concat(timed).slice(-2000);
       for (const f of [...flags.values()]) {
         if (f.wordEnd === null) f.wordEnd = quoteEnd(words, f.quote);
         check(f);

@@ -138,6 +138,32 @@ test('with a retry set, a call with no first token in time is aborted and tried 
   assert.ok(logs.includes('analyser: no first token after 20 ms, retrying once'));
 });
 
+test('a 5xx or connection error is retried once, and only once; other errors are not retried', async () => {
+  const apiError = (status) => Object.assign(Object.create(Anthropic.APIError.prototype), { status, message: `status ${status}` });
+  const run = async (errors) => {
+    let attempts = 0;
+    const logs = [];
+    const client = streamClient(async () => {
+      attempts += 1;
+      if (errors.length) throw errors.shift();
+      return { stop_reason: 'end_turn', parsed_output: { flags: [flag()] } };
+    });
+    const flags = await analyse({ text: TEXT }, { client, log: (l) => logs.push(l) });
+    return { attempts, flags, logs };
+  };
+  const once = await run([apiError(503)]);
+  assert.equal(once.attempts, 2);
+  assert.deepEqual(once.flags, [flag()]);
+  assert.ok(once.logs.includes('analyser: API error 503, retrying once'));
+  const twice = await run([apiError(503), apiError(503)]);
+  assert.equal(twice.attempts, 2, 'never more than one retry');
+  assert.deepEqual(twice.flags, []);
+  const connection = await run([Object.assign(Object.create(Anthropic.APIConnectionError.prototype), { message: 'reset' })]);
+  assert.equal(connection.attempts, 2);
+  const client400 = await run([apiError(400)]);
+  assert.equal(client400.attempts, 1, 'a 4xx is not retried');
+});
+
 test('analyse returns validated flags from a good response', async () => {
   const flags = await analyse({ text: TEXT }, {
     client: fakeClient({ stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ confidence: 0.5, quote: 'we ban cars' })] } }),
@@ -160,7 +186,8 @@ test('analyse returns no flags, and logs, on truncated, refused, empty or failed
   const failing = (error) => streamClient(async () => { throw error; });
   assert.deepEqual(await analyse({ text: TEXT }, { client: failing(apiError), log }), []);
   assert.deepEqual(await analyse({ text: TEXT }, { client: failing(new SyntaxError('Unexpected token')), log }), []);
-  assert.equal(logs.filter((l) => /API error 529/.test(l)).length, 1);
+  assert.equal(logs.filter((l) => /API error 529: /.test(l)).length, 1);
+  assert.equal(logs.filter((l) => l === 'analyser: API error 529, retrying once').length, 1);
   assert.equal(logs.filter((l) => /unusable response/.test(l)).length, 1);
   assert.equal(logs.filter((l) => /stopped with (max_tokens|refusal)/.test(l)).length, 2);
 });

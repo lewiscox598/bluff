@@ -125,7 +125,8 @@ let defaultClient = null;
 
 // One model call. Returns validated flags, or [] after logging any failure.
 // retryAfterMs: when set, a call with no first token after that long is aborted and tried once more.
-// Off by default; Lewis decides whether to use it (task P2-07d).
+// Off by default; Lewis decides whether to use it (task P2-07d). A 5xx or connection error is
+// always retried once (task P2-08a), after the SDK's own retries. Never more than one retry a call.
 export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0 } = {}) {
   const started = performance.now();
   try {
@@ -167,7 +168,16 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
         clearTimeout(timer);
       }
     };
-    let response = await attempt(retryAfterMs);
+    // At most one retry per call, for either reason, inside the same call slot, so the cap holds.
+    let response;
+    try {
+      response = await attempt(retryAfterMs);
+    } catch (error) {
+      const retryable = error instanceof Anthropic.APIConnectionError || (error instanceof Anthropic.APIError && error.status >= 500);
+      if (!retryable) throw error;
+      log(`analyser: ${error instanceof Anthropic.APIConnectionError ? 'connection error' : `API error ${error.status}`}, retrying once`);
+      response = await attempt(0);
+    }
     if (response === null) {
       log(`analyser: no first token after ${retryAfterMs} ms, retrying once`);
       response = await attempt(0);

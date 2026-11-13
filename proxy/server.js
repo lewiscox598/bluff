@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { MIN_INTERVAL_MS, analyse, createAnalyser } from './analyser.js';
 import { createReadyText } from './stable-partials.js';
+import { createScribeRelay } from './scribe-relay.js';
 import { createLatencyLog } from './latency.js';
 
 const HOST = '127.0.0.1';
@@ -35,80 +36,40 @@ function log(id, text) {
   console.log(`${new Date().toISOString()} [${id}] ${text}`);
 }
 
-// Opens the upstream session for one extension connection. Frames that arrive before the
-// session starts are held and sent once it does. Each partial's ready text (its complete sentences) and the whole partial go to onPartial,
-// committed segments to onCommitted. The latency log sees every partial, stable sentence, commit and word time.
+// The Scribe side for one extension connection (scribe-relay.js, which also reconnects). Each
+// partial's ready text (its complete sentences) and the whole partial go to onPartial, committed
+// segments to onCommitted. The latency log sees every partial, ready text, commit and word time.
 function relayToScribe(client, id, { onPartial, onCommitted, latency }) {
-  const pending = [];
   let readyText = '';
   const readiness = createReadyText({ holdMs: HOLD_MS });
-  let ready = false;
-  const upstream = new WebSocket(SCRIBE_URL, { headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY } });
-
-  const send = (frame) => upstream.send(JSON.stringify({
-    message_type: 'input_audio_chunk',
-    audio_base_64: frame.toString('base64'),
-    commit: false,
-    sample_rate: 16000,
-  }));
-
-  upstream.on('unexpected-response', (_request, response) => {
-    log(id, `Scribe refused the connection: HTTP ${response.statusCode}`);
-    upstream.terminate();
-  });
-  upstream.on('message', (data) => {
-    let message;
-    try { message = JSON.parse(data); } catch { return log(id, 'Scribe sent a message that is not JSON'); }
-    const type = message.message_type;
-    if (type === 'session_started') {
-      log(id, `Scribe session started: ${JSON.stringify(message.config)}`);
-      ready = true;
-      pending.splice(0).forEach(send);
-    } else if (type === 'partial_transcript') {
-      if (message.text) {
-        log(id, `partial: ${message.text}`);
-        latency.partial(message.text);
-        // Ready as soon as a sentence ends in . ? or ! in the latest partial (task P2-07c). Scribe may
-        // still revise it; the analyser retracts a flag whose quote later disappears.
-        const text = readiness.update(message.text);
-        if (text !== readyText) { log(id, `ready: ${text}`); latency.stable(text); }
-        readyText = text;
-        onPartial(text, message.text);
-      }
-    } else if (type === 'committed_transcript') {
-      if (message.text) {
-        log(id, `committed: ${message.text}`);
-        latency.committed(message.text);
-        readyText = '';
-        readiness.reset();
-        onCommitted(message.text);
-      }
-    } else if (type === 'committed_transcript_with_timestamps') {
-      const words = (message.words ?? []).filter((w) => w.type === 'word');
-      if (words.length) log(id, `word times: ${words.length} words, ${words[0].start.toFixed(2)} to ${words.at(-1).end.toFixed(2)} s of audio`);
-      latency.words(message.words);
-    } else if (message.error !== undefined) {
-      log(id, `Scribe error (${type}): ${message.error}`);
-    } else {
-      log(id, `Scribe message: ${type}`);
-    }
-  });
-  upstream.on('error', (error) => log(id, `Scribe connection error: ${error.message}`));
-  upstream.on('close', (code, reason) => {
-    const open = client.readyState === WebSocket.OPEN;
-    log(id, `Scribe closed: code ${code}${reason.length ? `, ${reason}` : ''}.${open ? " Closing the extension's socket." : ''}`);
-    if (open) client.close();
-  });
-
-  return {
-    push(frame) {
-      if (ready && upstream.readyState === WebSocket.OPEN) send(frame);
-      else if (upstream.readyState === WebSocket.CONNECTING) pending.push(frame);
+  return createScribeRelay({
+    url: SCRIBE_URL,
+    apiKey: process.env.ELEVENLABS_API_KEY,
+    client,
+    log: (text) => log(id, text),
+    onPartial: (partial) => {
+      log(id, `partial: ${partial}`);
+      latency.partial(partial);
+      // Ready as soon as a sentence ends in . ? or ! in the latest partial (task P2-07c). Scribe may
+      // still revise it; the analyser retracts a flag whose quote later disappears.
+      const text = readiness.update(partial);
+      if (text !== readyText) { log(id, `ready: ${text}`); latency.stable(text); }
+      readyText = text;
+      onPartial(text, partial);
     },
-    close() {
-      if (upstream.readyState === WebSocket.CONNECTING || upstream.readyState === WebSocket.OPEN) upstream.close();
+    onCommitted: (text) => {
+      log(id, `committed: ${text}`);
+      latency.committed(text);
+      readyText = '';
+      readiness.reset();
+      onCommitted(text);
     },
-  };
+    onWords: (all, offsetSeconds) => {
+      const words = all.filter((w) => w.type === 'word');
+      if (words.length) log(id, `word times: ${words.length} words, ${(words[0].start + offsetSeconds).toFixed(2)} to ${(words.at(-1).end + offsetSeconds).toFixed(2)} s of audio`);
+      latency.words(all, offsetSeconds);
+    },
+  });
 }
 
 // Any website can open a websocket to localhost, so binding to 127.0.0.1 is not enough to protect
