@@ -15,3 +15,26 @@ export function splitSentences(text) {
   }
   return sentences;
 }
+
+// Words that usually mean the speaker is carrying the argument on into the next sentence.
+export const CONNECTIVES = ['and', 'so', 'then', 'because', 'but', 'which', 'therefore', 'thus', 'hence', 'or', 'since'];
+
+// Ready text with an optional hold (task P2-07d, off by default): the newest complete sentence is
+// held back until the partial shows a word after it, so a fallacy spread over two sentences is not
+// judged on its first half alone. It is released as soon as that next word is not a connective, or
+// after holdMs at most. Checked on each partial, so the hold ends at the first partial after holdMs.
+export function createReadyText({ holdMs = 0 } = {}) {
+  let held = null; // { text, since }
+  return {
+    update(partial, now = Date.now()) {
+      const sentences = splitSentences(partial);
+      if (!holdMs || !sentences.length) { held = null; return sentences.map((s) => s.text).join(' '); }
+      const newest = sentences.at(-1);
+      if (held?.text !== newest.text) held = { text: newest.text, since: now };
+      const next = partial.slice(newest.end).trim().split(/\s+/)[0]?.toLowerCase().replace(/[^\p{L}]/gu, '');
+      const release = now - held.since >= holdMs || (next && !CONNECTIVES.includes(next));
+      return (release ? sentences : sentences.slice(0, -1)).map((s) => s.text).join(' ');
+    },
+    reset() { held = null; },
+  };
+}

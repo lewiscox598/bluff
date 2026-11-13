@@ -8,8 +8,8 @@
 
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { createAnalyser } from './analyser.js';
-import { splitSentences } from './stable-partials.js';
+import { MIN_INTERVAL_MS, analyse, createAnalyser } from './analyser.js';
+import { createReadyText } from './stable-partials.js';
 import { createLatencyLog } from './latency.js';
 
 const HOST = '127.0.0.1';
@@ -25,6 +25,12 @@ const VAD_SILENCE_SECONDS = 0.8;
 const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'
   + `?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=${VAD_SILENCE_SECONDS}&include_timestamps=true`;
 
+// Settings for measured trials (task P2-07d). Lewis owns their values; the defaults are the approved
+// design: the 4 s cap, no retry, no hold.
+const INTERVAL_MS = Number(process.env.BLUFF_ANALYSER_INTERVAL_MS) || MIN_INTERVAL_MS;
+const RETRY_AFTER_MS = Number(process.env.BLUFF_ANALYSER_RETRY_MS) || 0;
+const HOLD_MS = Number(process.env.BLUFF_READY_HOLD_MS) || 0;
+
 function log(id, text) {
   console.log(`${new Date().toISOString()} [${id}] ${text}`);
 }
@@ -35,6 +41,7 @@ function log(id, text) {
 function relayToScribe(client, id, { onPartial, onCommitted, latency }) {
   const pending = [];
   let readyText = '';
+  const readiness = createReadyText({ holdMs: HOLD_MS });
   let ready = false;
   const upstream = new WebSocket(SCRIBE_URL, { headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY } });
 
@@ -63,7 +70,7 @@ function relayToScribe(client, id, { onPartial, onCommitted, latency }) {
         latency.partial(message.text);
         // Ready as soon as a sentence ends in . ? or ! in the latest partial (task P2-07c). Scribe may
         // still revise it; the analyser retracts a flag whose quote later disappears.
-        const text = splitSentences(message.text).map((s) => s.text).join(' ');
+        const text = readiness.update(message.text);
         if (text !== readyText) { log(id, `ready: ${text}`); latency.stable(text); }
         readyText = text;
         onPartial(text, message.text);
@@ -73,6 +80,7 @@ function relayToScribe(client, id, { onPartial, onCommitted, latency }) {
         log(id, `committed: ${message.text}`);
         latency.committed(message.text);
         readyText = '';
+        readiness.reset();
         onCommitted(message.text);
       }
     } else if (type === 'committed_transcript_with_timestamps') {
@@ -224,6 +232,8 @@ sockets.on('connection', (client, request) => {
       if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'retract', id: flag.id }));
     },
     log: (text) => log(id, text),
+    intervalMs: INTERVAL_MS,
+    run: (input, options) => analyse(input, { ...options, retryAfterMs: RETRY_AFTER_MS }),
   });
   // Text from the extension carries timings: when each audio frame was sent, and when each flag
   // was received and rendered in the page.
@@ -250,5 +260,5 @@ for (const name of ['ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY']) {
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`Listening on ${HOST}:${PORT}`);
+  console.log(`Listening on ${HOST}:${PORT}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}`);
 });

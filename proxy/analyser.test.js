@@ -116,6 +116,28 @@ test('analyse sends the already-flagged block, caps max_tokens, and a re-listed 
   assert.match(requests[1].messages[0].content, /- Either we ban cars or the city chokes/);
 });
 
+test('with a retry set, a call with no first token in time is aborted and tried once more', async () => {
+  const logs = [];
+  let attempts = 0;
+  const client = { messages: { stream: () => {
+    attempts += 1;
+    const slow = attempts === 1;
+    let listener = null;
+    let rejectFirst = null;
+    return {
+      on: (_name, fn) => { listener = fn; },
+      abort: () => rejectFirst?.(Object.assign(new Error('aborted'), { name: 'APIUserAbortError' })),
+      finalMessage: () => (slow
+        ? new Promise((_resolve, reject) => { rejectFirst = reject; })
+        : Promise.resolve().then(() => { listener({ type: 'content_block_delta', delta: { type: 'text_delta' } }); return { stop_reason: 'end_turn', parsed_output: { flags: [flag()] } }; })),
+    };
+  } } };
+  const flags = await analyse({ text: TEXT }, { client, log: (l) => logs.push(l), retryAfterMs: 20 });
+  assert.equal(attempts, 2);
+  assert.deepEqual(flags, [flag()]);
+  assert.ok(logs.includes('analyser: no first token after 20 ms, retrying once'));
+});
+
 test('analyse returns validated flags from a good response', async () => {
   const flags = await analyse({ text: TEXT }, {
     client: fakeClient({ stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ confidence: 0.5, quote: 'we ban cars' })] } }),

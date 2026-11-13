@@ -19,6 +19,8 @@ export { FALLACIES };
 export const MODEL = 'claude-haiku-5-5';
 export const CONFIDENCE_FLOOR = 0.7;
 export const MIN_INTERVAL_MS = 4000; // The main brake on cost. Do not remove it.
+// Lewis owns the cap's value. The proxy may override it with BLUFF_ANALYSER_INTERVAL_MS for measured
+// trials (task P2-07d); the approved default is MIN_INTERVAL_MS.
 export const WINDOW_MS = 30000;
 
 // The definitions come from docs/FALLACIES.md, through fallacies.js.
@@ -122,7 +124,9 @@ export function userMessage(text, seen = new Map()) {
 let defaultClient = null;
 
 // One model call. Returns validated flags, or [] after logging any failure.
-export async function analyse({ text }, { seen = new Map(), client, log = console.log } = {}) {
+// retryAfterMs: when set, a call with no first token after that long is aborted and tried once more.
+// Off by default; Lewis decides whether to use it (task P2-07d).
+export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0 } = {}) {
   const started = performance.now();
   try {
     client ??= defaultClient ??= new Anthropic();
@@ -132,22 +136,42 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
     // hidden tokens and up to a second on some calls.
     // The fixed system prompt (about 3,400 tokens, over Haiku 5.5's 512-token minimum) is cached
     // for 5 minutes (https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
-    const stream = client.messages.stream({
+    const params = {
       model: MODEL,
       max_tokens: MAX_TOKENS,
       thinking: { type: 'disabled' },
       output_config: { effort: 'low', format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
       system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userMessage(text, seen) }],
-    });
+    };
     let firstToken = null;
     let firstText = null;
-    stream.on('streamEvent', (event) => {
-      if (event.type !== 'content_block_delta') return;
-      firstToken ??= performance.now() - started;
-      if (event.delta?.type === 'text_delta') firstText ??= performance.now() - started;
-    });
-    const response = await stream.finalMessage();
+    // One attempt. Resolves to null if it was aborted for having no first token in time.
+    const attempt = async (timeoutMs) => {
+      const stream = client.messages.stream(params);
+      let gotToken = false;
+      let timedOut = false;
+      stream.on('streamEvent', (event) => {
+        if (event.type !== 'content_block_delta') return;
+        gotToken = true;
+        firstToken ??= performance.now() - started;
+        if (event.delta?.type === 'text_delta') firstText ??= performance.now() - started;
+      });
+      const timer = timeoutMs ? setTimeout(() => { if (!gotToken) { timedOut = true; stream.abort(); } }, timeoutMs) : null;
+      try {
+        return await stream.finalMessage();
+      } catch (error) {
+        if (timedOut) return null;
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    let response = await attempt(retryAfterMs);
+    if (response === null) {
+      log(`analyser: no first token after ${retryAfterMs} ms, retrying once`);
+      response = await attempt(0);
+    }
     const ms = (t) => (t === null ? '-' : `${Math.round(t)} ms`);
     const u = response.usage ?? {};
     // One line per call, including calls that find nothing or stop early.
