@@ -164,6 +164,15 @@ test('a 5xx or connection error is retried once, and only once; other errors are
   assert.equal(client400.attempts, 1, 'a 4xx is not retried');
 });
 
+test('candidates below the confidence floor are logged as near misses only when asked, and never shown', () => {
+  const logs = [];
+  assert.equal(validateFlags([flag({ confidence: 0.65 })], TEXT, new Map(), (l) => logs.push(l), { logNearMisses: true }).length, 0);
+  assert.deepEqual(logs, ['analyser: below floor: {"quote":"she failed maths at school","fallacy":"ad hominem","confidence":0.65}']);
+  const quietLogs = [];
+  validateFlags([flag({ confidence: 0.65 })], TEXT, new Map(), (l) => quietLogs.push(l));
+  assert.deepEqual(quietLogs, []);
+});
+
 test('analyse returns validated flags from a good response', async () => {
   const flags = await analyse({ text: TEXT }, {
     client: fakeClient({ stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ confidence: 0.5, quote: 'we ban cars' })] } }),

@@ -32,6 +32,8 @@ const setting = (name, fallback) => (process.env[name] === undefined || process.
 const INTERVAL_MS = setting('BLUFF_ANALYSER_INTERVAL_MS', MIN_INTERVAL_MS) || MIN_INTERVAL_MS; // Never 0: the cap stays.
 const RETRY_AFTER_MS = setting('BLUFF_ANALYSER_RETRY_MS', DEFAULT_RETRY_MS);
 const HOLD_MS = setting('BLUFF_READY_HOLD_MS', 0);
+// Near-miss logging (task P2-08d): on by default for now; BLUFF_LOG_NEAR_MISSES=0 turns it off.
+const LOG_NEAR_MISSES = setting('BLUFF_LOG_NEAR_MISSES', 1) !== 0;
 
 function log(id, text) {
   console.log(`${new Date().toISOString()} [${id}] ${text}`);
@@ -195,7 +197,7 @@ sockets.on('connection', (client, request) => {
     },
     log: (text) => log(id, text),
     intervalMs: INTERVAL_MS,
-    run: (input, options) => analyse(input, { ...options, retryAfterMs: RETRY_AFTER_MS }),
+    run: (input, options) => analyse(input, { ...options, retryAfterMs: RETRY_AFTER_MS, logNearMisses: LOG_NEAR_MISSES }),
   });
   // Text from the extension carries timings: when each audio frame was sent, and when each flag
   // was received and rendered in the page.
@@ -222,5 +224,5 @@ for (const name of ['ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY']) {
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`Listening on ${HOST}:${PORT}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}`);
+  console.log(`Listening on ${HOST}:${PORT}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, near-miss logging ${LOG_NEAR_MISSES ? 'on' : 'off'}`);
 });

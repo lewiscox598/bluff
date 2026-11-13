@@ -119,7 +119,9 @@ const sameQuote = (a, b) => a.includes(b) || b.includes(a)
 
 // Keeps only flags that pass every rule, and records their quotes in `seen`: a Map from the
 // normalised quote, used for dedupe, to { quote, fallacy }, the quote as the model wrote it.
-export function validateFlags(candidates, text, seen, log = () => {}) {
+// logNearMisses: log each candidate dropped by the confidence floor, as "analyser: below floor: {...}",
+// so near misses on real speech can be reviewed (task P2-08d). Proxy log only; nothing extra is shown.
+export function validateFlags(candidates, text, seen, log = () => {}, { logNearMisses = false } = {}) {
   if (!Array.isArray(candidates)) {
     log('analyser: response had no list of flags');
     return [];
@@ -138,7 +140,10 @@ export function validateFlags(candidates, text, seen, log = () => {}) {
       log(`analyser: dropped a flag with a fallacy not on the list: ${fallacy}`);
       continue;
     }
-    if (!(confidence >= CONFIDENCE_FLOOR && confidence <= 1)) continue;
+    if (!(confidence >= CONFIDENCE_FLOOR && confidence <= 1)) {
+      if (logNearMisses && confidence < CONFIDENCE_FLOOR) log(`analyser: below floor: ${JSON.stringify({ quote, fallacy: name, confidence })}`);
+      continue;
+    }
     const key = normaliseQuote(quote);
     if (!key || !window.includes(key)) {
       log('analyser: dropped a flag whose quote is not in the transcript');
@@ -175,7 +180,7 @@ let defaultClient = null;
 // retryAfterMs: when set, a call with no first token after that long is aborted and tried once more.
 // Off by default; Lewis decides whether to use it (task P2-07d). A 5xx or connection error is
 // always retried once (task P2-08a), after the SDK's own retries. Never more than one retry a call.
-export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0 } = {}) {
+export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0, logNearMisses = false } = {}) {
   const started = performance.now();
   try {
     client ??= defaultClient ??= new Anthropic();
@@ -242,7 +247,7 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
       return [];
     }
     const raw = response.parsed_output?.flags;
-    const flags = validateFlags(raw, text, seen, log);
+    const flags = validateFlags(raw, text, seen, log, { logNearMisses });
     log(`analyser: window ${text.length} chars, ${Array.isArray(raw) ? raw.length : 0} raw flags, ${flags.length} kept, ${timing}`);
     return flags;
   } catch (error) {

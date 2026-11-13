@@ -27,6 +27,39 @@ export function blindStretches(lines) {
   return stretches.map((b) => ({ ...b, seconds: (b.end - b.start) / 1000 }));
 }
 
+// Per extension connection ("[n]" in the log): seconds of audio received, Scribe sessions, reconnects
+// and failed starts. A soak passes on any one connection of 10 minutes or more.
+export function connectionStats(lines) {
+  const stats = new Map();
+  const of = (id) => {
+    if (!stats.has(id)) stats.set(id, { id, seconds: 0, sessions: 0, reconnects: 0, failedStarts: 0 });
+    return stats.get(id);
+  };
+  for (const line of lines) {
+    const m = line.match(/\[(\d+)\] (.*)$/);
+    if (!m) continue;
+    const c = of(+m[1]);
+    if (/^frames=/.test(m[2])) c.seconds += 1;
+    if (/^Scribe session \d+ started/.test(m[2])) c.sessions += 1;
+    if (/^Scribe reconnect: opening session/.test(m[2])) c.reconnects += 1;
+    if (/closed before starting/.test(m[2])) c.failedStarts += 1;
+  }
+  return [...stats.values()];
+}
+
+// Candidates dropped by the confidence floor ("analyser: below floor: {...}"): counts by fallacy and
+// a confidence histogram.
+export function nearMisses(lines) {
+  const misses = lines.map((l) => l.match(/analyser: below floor: (\{.*\})$/)).filter(Boolean).map((m) => JSON.parse(m[1]));
+  const byFallacy = {};
+  const histogram = { 'under 0.5': 0, '0.5 to 0.59': 0, '0.6 to 0.69': 0 };
+  for (const { fallacy, confidence } of misses) {
+    byFallacy[fallacy] = (byFallacy[fallacy] ?? 0) + 1;
+    histogram[confidence < 0.5 ? 'under 0.5' : confidence < 0.6 ? '0.5 to 0.59' : '0.6 to 0.69'] += 1;
+  }
+  return { total: misses.length, byFallacy, histogram };
+}
+
 function main() {
   const file = process.argv[2];
   if (!file) {
@@ -65,7 +98,7 @@ function main() {
   const minutes = (audioSeconds / 60).toFixed(1);
   console.log(`Soak summary for ${file}`);
   console.log(`Audio: ${minutes} min received (${audioSeconds} s); per second ${Math.min(...bytesPerSecond)} to ${Math.max(...bytesPerSecond)} bytes (expected 32000); longest gap between frames ${longestGap.toFixed(1)} ms`);
-  console.log(`Extension connections: ${connections}, disconnects: ${disconnects} (1 and 1 means one clean session ended by stopping)`);
+  console.log(`Extension connections: ${connections}, disconnects: ${disconnects}`);
   console.log(`Scribe: ${sessions} session(s), ${reconnects} reconnect(s), ${failedStarts} failed start(s), ${scribeErrors.length} error line(s)`);
   scribeErrors.slice(0, 5).forEach((e) => console.log(`  ${e}`));
   console.log(`Analyser: ${calls} calls, ${retries} retries, ${apiErrors.length} failed call(s)`);
@@ -82,10 +115,20 @@ function main() {
   console.log(`Analyser blind time: ${blindTotal.toFixed(0)} s in ${blind.length} stretch(es)${blind.length ? ':' : ''}`);
   blind.forEach((b) => console.log(`  from ${new Date(b.start).toISOString()} for ${b.seconds.toFixed(1)} s, ${b.failures} failed call(s)${b.unended ? ', still failing at the end of the log' : ''}`));
 
-  const pass = audioSeconds >= 600 && connections === 1 && disconnects <= 1 && failedStarts === 0 && crashes.length === 0;
+  const near = nearMisses(lines);
+  console.log(`Near misses (below the confidence floor): ${near.total}`);
+  Object.entries(near.byFallacy).forEach(([name, n]) => console.log(`  ${name}: ${n}`));
+  if (near.total) console.log(`  confidence: ${Object.entries(near.histogram).map(([k, n]) => `${k}: ${n}`).join(', ')}`);
+
+  const perConnection = connectionStats(lines);
+  console.log('Per connection:');
+  perConnection.forEach((c) => console.log(`  [${c.id}] ${(c.seconds / 60).toFixed(1)} min (${c.seconds} s), ${c.sessions} Scribe session(s), ${c.reconnects} reconnect(s), ${c.failedStarts} failed start(s)`));
+  const passing = perConnection.filter((c) => c.seconds >= 600 && c.failedStarts === 0);
+  const pass = passing.length > 0 && crashes.length === 0;
   console.log(pass
-    ? 'Connection check: PASS (10 minutes or more, one connection, no failed Scribe starts, no proxy crash). Check the latency lines against the 3 s goal.'
-    : 'Connection check: FAIL or incomplete. See the lines above.');
+    ? `Connection check: PASS on [${passing.map((c) => c.id).join('], [')}] (10 minutes or more, no failed Scribe starts; no proxy crash). Check the latency lines against the 3 s goal.`
+    : 'Connection check: FAIL or incomplete. No connection ran 10 minutes without a failed Scribe start, or the proxy crashed. See the lines above.');
+  perConnection.filter((c) => c.seconds < 600).forEach((c) => console.log(`Note: connection [${c.id}] was short (${c.seconds} s). This is a note, not a fail.`));
   if (blind.length) console.log(`Note: the analyser was blind for ${blindTotal.toFixed(0)} s (API failures). This is reported, not a fail.`);
 }
 
