@@ -8,6 +8,7 @@ function sendToOffscreen(type, data = {}) {
 }
 
 function showBadge(tabId, isOn) {
+  chrome.action.setTitle({ tabId, title: chrome.runtime.getManifest().action.default_title }).catch(() => {});
   return chrome.action.setBadgeText({ tabId, text: isOn ? 'ON' : '' });
 }
 
@@ -101,6 +102,12 @@ chrome.runtime.onMessage.addListener((message) => {
 
   if (message.type === 'flags') {
     showFlags(message.tabId, message.flags);
+  }
+
+  // The proxy connection dropped while capturing: capture carries on, but nothing is analysed.
+  if (message.type === 'proxy-lost') {
+    chrome.action.setBadgeText({ tabId: message.tabId, text: 'OFF' }).catch(() => {});
+    chrome.action.setTitle({ tabId: message.tabId, title: 'Bluff: lost the connection to the proxy. Click to stop.' }).catch(() => {});
   }
 
   if (message.type === 'retract') {

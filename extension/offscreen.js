@@ -15,8 +15,12 @@ async function startStreaming(current) {
   const socket = new WebSocket(PROXY_URL);
   current.socket = socket;
   socket.addEventListener('error', () => console.error('Bluff: proxy connection failed.'));
-  socket.addEventListener('close', () => {
-    if (capture === current) console.error('Bluff: proxy connection closed. Not retrying.');
+  // A drop while still capturing is shown on the badge, so it can be seen without the console.
+  // The tab stays audible; only the analysis has stopped.
+  socket.addEventListener('close', ({ code, reason }) => {
+    if (capture !== current) return;
+    console.error(`Bluff: ${new Date().toISOString()} proxy connection closed (code ${code}${reason ? `, ${reason}` : ''}). Not retrying; analysis has stopped.`);
+    chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId });
   });
   // Text messages from the proxy carry flags. Pass them to the service worker for the captured tab.
   socket.addEventListener('message', ({ data }) => {
