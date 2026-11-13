@@ -22,13 +22,22 @@ The live analyser check makes two paid calls to Claude Haiku (about a tenth of a
 
 ## Soak run (task 8)
 
-Mute the Mac first. Reload the extension in `chrome://extensions` so it is the latest version. Then start the proxy with its log written to a timestamped file outside the repo (the log holds transcripts, so delete it once it has been reviewed):
+Lewis does not need the terminal. Claude Code starts the proxy for him, with its log written to a timestamped file in `~/bluff-soak-logs` (outside the repo; the log holds transcripts, so delete it once it has been reviewed), and prints the summary afterwards.
+
+What Lewis does:
+
+1. Mute the Mac.
+2. Reload Bluff in `chrome://extensions`, so it is the latest version.
+3. Once Claude Code says the proxy is running, open a live YouTube stream and click Bluff.
+4. After at least 10 minutes, click Bluff again to stop, and tell Claude Code. It stops the proxy and prints the summary.
+
+For reference, the commands it runs. Start:
 
 ```
 cd ~/Desktop/bluff/proxy && mkdir -p ~/bluff-soak-logs && L=~/bluff-soak-logs/soak-$(date +%Y%m%d-%H%M%S).log && echo "Logging to $L" && node --env-file=../.env server.js > "$L" 2>&1
 ```
 
-Click Bluff on a live YouTube stream, wait at least 10 minutes, click Bluff again to stop, then press Ctrl+C in the terminal. To print the summary of the newest log:
+Summary of the newest log (audio continuity, connections, Scribe reconnects, analyser failures and blind time, flags, retractions and latency):
 
 ```
 cd ~/Desktop/bluff/proxy && node soak-summary.js "$(ls -t ~/bluff-soak-logs/*.log | head -1)"
