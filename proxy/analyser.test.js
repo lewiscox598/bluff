@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
 import {
-  CONFIDENCE_FLOOR, FALLACIES, MAX_TOKENS, MIN_INTERVAL_MS, SYSTEM_PROMPT, analyse, createAnalyser, normaliseQuote, userMessage, validateFlags,
+  CONFIDENCE_FLOOR, FALLACIES, MAX_TOKENS, SAME_QUOTE_OVERLAP, wordOverlap, MIN_INTERVAL_MS, SYSTEM_PROMPT, analyse, createAnalyser, normaliseQuote, userMessage, validateFlags,
 } from './analyser.js';
 import { FALLACY_DEFINITIONS, parseFallacies } from './fallacies.js';
 
@@ -324,7 +324,7 @@ test('a flag from partial text is retracted, and logged, when its quote leaves a
     a.setPartial('You cannot trust her plan, she failed math in school. Either we ban cars or the city chokes.');
     await flush();
     assert.deepEqual(shown.map((f) => f.id), [1, 2]);
-    a.addCommitted('You cannot trust her plan, she failed math in school. Either we ban cars, or the city goes quiet.');
+    a.addCommitted('You cannot trust her plan, she failed math in school. Either we ban trucks, or the town goes quiet.');
     assert.deepEqual(retracted, [1, 2]);
     assert.ok(logs.some((l) => l.startsWith('analyser: retracted flag 2, its quote is not in the committed text')));
     a.close();
@@ -337,14 +337,14 @@ test('a retracted quote leaves the dedupe set, so the corrected wording can be f
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   try {
     const shown = [];
-    const run = async ({ text }, { seen }) => validateFlags([flag({ quote: text.includes('maths') ? 'she failed maths at school' : 'she failed math at school' })], text, seen);
+    const run = async ({ text }, { seen }) => validateFlags([flag({ quote: text.includes('maths') ? 'she failed maths at school' : 'she never passed a science exam' })], text, seen);
     const a = createAnalyser({ onFlags: (f) => shown.push(...f), log: quiet, run });
     a.setPartial('You cannot trust her plan, she failed maths at school.');
     await flush();
-    a.setPartial('You cannot trust her plan, she failed math at school.');
+    a.setPartial('You cannot trust her plan, she never passed a science exam.');
     mock.timers.tick(5000);
     await flush();
-    assert.deepEqual(shown.map((f) => f.quote), ['she failed maths at school', 'she failed math at school']);
+    assert.deepEqual(shown.map((f) => f.quote), ['she failed maths at school', 'she never passed a science exam']);
     a.close();
   } finally {
     mock.timers.reset();
@@ -437,4 +437,43 @@ test('flags reach onFlags, and a throwing run never escapes', async () => {
   broken.addCommitted('x');
   await flush();
   broken.close();
+});
+
+test('British and American spellings normalise to the same form, without merging different words', () => {
+  for (const [uk, us] of [['the town centre', 'the town center'], ['colour and honour', 'color and honor'], ['we organise and analyse it', 'we organize and analyze it'],
+    ['the catalogue', 'the catalog'], ['a grey programme', 'a gray program'], ['travelled to the theatre', 'traveled to the theater'], ['in defence of the licence', 'in defense of the license']]) {
+    assert.equal(normaliseQuote(uk), normaliseQuote(us), uk);
+  }
+  for (const [a, b] of [['four', 'for'], ['our', 'or'], ['hour', 'hor'], ['genre', 'gener'], ['rise', 'rize']]) {
+    assert.notEqual(normaliseQuote(a), normaliseQuote(b), a);
+  }
+});
+
+test('dedupe treats a respelling or a mostly overlapping quote as the same flag', () => {
+  const seen = new Map();
+  const text = 'He wants fewer parking spaces in the town centre, so he basically wants to ban cars. Mrs Patel opposes it, so she is clearly not a real resident.';
+  assert.equal(validateFlags([flag({ quote: 'He wants fewer parking spaces in the town centre, so he basically wants to ban cars.' })], text, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: 'He wants fewer parking spaces in the town center, so he basically wants to ban cars.' })], text, seen).length, 0, 'respelt');
+  assert.equal(validateFlags([flag({ quote: 'Mrs Patel opposes it, so she is clearly not a real resident.', fallacy: 'no true Scotsman' })], text, seen).length, 1);
+  assert.equal(SAME_QUOTE_OVERLAP, 0.8);
+  assert.ok(wordOverlap(normaliseQuote('Mrs Patella opposes it, so she is clearly not a real resident'), normaliseQuote('Mrs Patel opposes it, so she is clearly not a real resident')) >= SAME_QUOTE_OVERLAP);
+});
+
+test('a one-word revision or a respelling in a later partial does not retract a flag; a real change does', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const retracted = [];
+    const a = createAnalyser({ onFlags: quiet, onRetract: (f) => retracted.push(f.id), log: quiet,
+      run: async () => [flag({ quote: 'she basically wants to ban cars from the town centre altogether' })] });
+    a.setPartial('So she basically wants to ban cars from the town centre altogether.');
+    await flush();
+    a.setPartial('So she basically wants to ban cars from the town center altogether.');
+    a.setPartial('So she basically wants to ban all cars from the town center altogether.');
+    assert.deepEqual(retracted, []);
+    a.setPartial('So she wants fewer parking spaces near the market.');
+    assert.deepEqual(retracted, [1]);
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
 });

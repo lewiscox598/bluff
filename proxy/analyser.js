@@ -69,10 +69,51 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-// Lower case, punctuation removed, whitespace collapsed. Used for dedupe and for the quote check.
-export function normaliseQuote(text) {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+// Scribe spells the same word in British or American English from one partial to the next
+// ("centre", "center"), so both are mapped to one form. Rules for the regular patterns, applied only
+// where they cannot merge two different common words (so "four" stays apart from "for"), and a short
+// list for the rest. Both sides of every comparison go through the same mapping.
+const SPELLINGS = {
+  grey: 'gray', programme: 'program', programmes: 'programs', tyre: 'tire', tyres: 'tires', kerb: 'curb',
+  defence: 'defense', licence: 'license', offence: 'offense', pretence: 'pretense', cheque: 'check', cheques: 'checks',
+  aluminium: 'aluminum', jewellery: 'jewelry', mould: 'mold', plough: 'plow', sceptical: 'skeptical',
+  manoeuvre: 'maneuver', travelled: 'traveled', travelling: 'traveling', cancelled: 'canceled',
+  cancelling: 'canceling', labelled: 'labeled', modelled: 'modeled', fuelled: 'fueled', enrol: 'enroll',
+  fulfil: 'fulfill', judgement: 'judgment', ageing: 'aging', storey: 'story', storeys: 'stories',
+};
+function spelling(word) {
+  if (SPELLINGS[word]) return SPELLINGS[word];
+  if (word.length >= 6 && /[^aeiou]our(s|ed|ing|ite|ites|able)?$/.test(word)) return word.replace(/our(s|ed|ing|ite|ites|able)?$/, 'or$1'); // colour, honour
+  if (word.length >= 5 && /[tbg]re(s|d)?$/.test(word)) return word.replace(/re(s|d)?$/, 'er$1'); // centre, metre, fibre
+  if (word.length >= 6) {
+    const z = word.replace(/is(e|es|ed|ing|ation|ations)$/, 'iz$1').replace(/ys(e|es|ed|ing)$/, 'yz$1'); // organise, analyse
+    if (z !== word) return z;
+  }
+  if (word.length >= 7 && /ogue(s)?$/.test(word)) return word.replace(/ogue(s)?$/, 'og$1'); // catalogue, dialogue
+  return word;
 }
+
+// Lower case, punctuation removed, whitespace collapsed, British and American spelling made the same.
+// Used for dedupe, for the quote check and for retraction.
+export function normaliseQuote(text) {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean).map(spelling).join(' ');
+}
+
+// A flagged quote counts as still present, or as the same as an earlier flag, when at least this share
+// of its words appears in the other text. Scribe revises words and names ("Patel", "Patella") without
+// changing what was said, so any difference is too strict.
+export const SAME_QUOTE_OVERLAP = 0.8;
+
+// Share of the quote's words (normalised) that also occur in the text. 0 for an empty quote.
+export function wordOverlap(quote, text) {
+  const words = quote.split(' ').filter(Boolean);
+  if (!words.length) return 0;
+  const present = new Set(text.split(' '));
+  return words.filter((w) => present.has(w)).length / words.length;
+}
+
+const sameQuote = (a, b) => a.includes(b) || b.includes(a)
+  || wordOverlap(a, b) >= SAME_QUOTE_OVERLAP || wordOverlap(b, a) >= SAME_QUOTE_OVERLAP;
 
 // Keeps only flags that pass every rule, and records their quotes in `seen`: a Map from the
 // normalised quote, used for dedupe, to the quote as the model wrote it.
@@ -101,9 +142,9 @@ export function validateFlags(candidates, text, seen, log = () => {}) {
       log('analyser: dropped a flag whose quote is not in the transcript');
       continue;
     }
-    // Already flagged if it matches, contains or sits inside a quote flagged before: the model may
-    // quote a clause one time and the whole sentence the next.
-    if ([...seen.keys()].some((s) => s.includes(key) || key.includes(s))) continue;
+    // Already flagged if it matches, contains, sits inside or mostly overlaps a quote flagged before:
+    // the model may quote a clause one time and the whole sentence the next, and Scribe may respell it.
+    if ([...seen.keys()].some((s) => sameQuote(s, key))) continue;
     seen.set(key, quote);
     flags.push({ quote, fallacy: name, explanation, confidence });
   }
@@ -253,7 +294,7 @@ export function createAnalyser({
       const committed = committedText();
       for (const flag of flags) {
         const key = normaliseQuote(flag.quote);
-        if (!committed.includes(key)) pending.push({ flag, key });
+        if (wordOverlap(key, committed) < SAME_QUOTE_OVERLAP) pending.push({ flag, key });
       }
       if (flags.length) onFlags(flags, { callStart, callEnd });
     } catch (error) {
@@ -291,7 +332,7 @@ export function createAnalyser({
       if (closed) return;
       const current = normaliseQuote(whole ?? '');
       for (const entry of [...pending]) {
-        if (!current.includes(entry.key)) retract(entry, 'the latest partial');
+        if (wordOverlap(entry.key, current) < SAME_QUOTE_OVERLAP) retract(entry, 'the latest partial');
       }
       const next = (text ?? '').trim();
       if (next === partial) return;
@@ -311,7 +352,7 @@ export function createAnalyser({
       segments.push({ text: text.trim(), at: Date.now() });
       const all = committedText();
       for (const entry of [...pending]) {
-        if (!all.includes(entry.key)) retract(entry, 'the committed text');
+        if (wordOverlap(entry.key, all) < SAME_QUOTE_OVERLAP) retract(entry, 'the committed text');
       }
       pending = [];
       if (isNew) {
