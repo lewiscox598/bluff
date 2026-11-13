@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
 import {
-  CONFIDENCE_FLOOR, FALLACIES, MAX_TOKENS, SAME_QUOTE_OVERLAP, wordOverlap, MIN_INTERVAL_MS, SYSTEM_PROMPT, analyse, createAnalyser, normaliseQuote, userMessage, validateFlags,
+  CONFIDENCE_FLOOR, DEFAULT_RETRY_MS, FALLACIES, MAX_TOKENS, SAME_QUOTE_OVERLAP, wordOverlap, MIN_INTERVAL_MS, SYSTEM_PROMPT, analyse, createAnalyser, normaliseQuote, userMessage, validateFlags,
 } from './analyser.js';
 import { FALLACY_DEFINITIONS, parseFallacies } from './fallacies.js';
 
@@ -96,14 +96,14 @@ test('dedupe also catches a longer or shorter span of a quote already flagged', 
 
 test('the already-flagged block lists the seen quotes still in the window, and is left out when there are none', () => {
   assert.equal(userMessage(TEXT, new Map()), `<transcript>\n${TEXT}\n</transcript>`);
-  const seen = new Map([[normaliseQuote('She failed maths at school.'), 'She failed maths at school.'], ['a quote that has left the window', 'A quote that has left the window.']]);
+  const seen = new Map([[normaliseQuote('She failed maths at school.'), { quote: 'She failed maths at school.', fallacy: 'ad hominem' }], ['a quote that has left the window', { quote: 'A quote that has left the window.', fallacy: 'ad hominem' }]]);
   assert.equal(userMessage(TEXT, seen), `<already_flagged>\n- She failed maths at school.\n</already_flagged>\n<transcript>\n${TEXT}\n</transcript>`);
 });
 
 test('analyse sends the already-flagged block, caps max_tokens, and a re-listed old quote is still not repeated', async () => {
   const requests = [];
   const client = streamClient(async (params) => { requests.push(params); return { stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })] } }; });
-  const seen = new Map([[normaliseQuote('she failed maths at school'), 'she failed maths at school']]);
+  const seen = new Map([[normaliseQuote('she failed maths at school'), { quote: 'she failed maths at school', fallacy: 'ad hominem' }]]);
   const flags = await analyse({ text: TEXT }, { client, seen, log: quiet });
   assert.deepEqual(flags.map((f) => f.fallacy), ['false dilemma']);
   assert.match(requests[0].messages[0].content, /^<already_flagged>\n- she failed maths at school\n<\/already_flagged>/);
@@ -353,7 +353,7 @@ test('a retracted quote leaves the dedupe set, so the corrected wording can be f
 
 // Rate limiter and rolling window
 
-test('rate limit: at most one call every 4 s, and only when there is new text', async () => {
+test('rate limit: at most one call every 2 s (Lewis, 2026-11-13), and only when there is new text', async () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   try {
     const calls = [];
@@ -361,20 +361,21 @@ test('rate limit: at most one call every 4 s, and only when there is new text', 
     analyser.addCommitted('one.');
     await flush();
     assert.equal(calls.length, 1);
-    assert.equal(MIN_INTERVAL_MS, 4000);
+    assert.equal(MIN_INTERVAL_MS, 2000);
+    assert.equal(DEFAULT_RETRY_MS, 2500);
 
-    mock.timers.tick(1000);
+    mock.timers.tick(500);
     analyser.addCommitted('two.');
     analyser.addCommitted('three.');
     await flush();
-    assert.equal(calls.length, 1, 'no call before 4 s');
-    mock.timers.tick(2999);
+    assert.equal(calls.length, 1, 'no call before 2 s');
+    mock.timers.tick(1499);
     await flush();
     assert.equal(calls.length, 1);
     mock.timers.tick(1);
     await flush();
     assert.equal(calls.length, 2);
-    assert.deepEqual(calls[1], { at: 4000, text: 'one. two. three.' });
+    assert.deepEqual(calls[1], { at: 2000, text: 'one. two. three.' });
 
     mock.timers.tick(20000);
     await flush();
@@ -476,4 +477,34 @@ test('a one-word revision or a respelling in a later partial does not retract a 
   } finally {
     mock.timers.reset();
   }
+});
+
+test('the prompt allows two consecutive sentences when the fallacy needs both', () => {
+  assert.ok(SYSTEM_PROMPT.includes('it may be two consecutive sentences when the fallacy needs both'));
+  assert.ok(!SYSTEM_PROMPT.includes('one sentence or less'));
+});
+
+test('a two-sentence flag and a flag on either of its sentences, or on the next sentence for the same fallacy, show once', () => {
+  const text = 'My opponent wants fewer parking spaces, so she wants to ban cars. A town without cars strands the elderly, so her plan must go. The bridge needs repairs.';
+  const first = 'My opponent wants fewer parking spaces, so she wants to ban cars.';
+  const second = 'A town without cars strands the elderly, so her plan must go.';
+  // Early trigger: the first sentence alone, then the two together.
+  let seen = new Map();
+  assert.equal(validateFlags([flag({ quote: first, fallacy: 'straw man' })], text, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: `${first} ${second}`, fallacy: 'straw man' })], text, seen).length, 0);
+  // The first sentence alone, then the second sentence alone, as the same fallacy.
+  seen = new Map();
+  assert.equal(validateFlags([flag({ quote: first, fallacy: 'straw man' })], text, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: second, fallacy: 'straw man' })], text, seen).length, 0);
+  // Both at once, then one sentence of it.
+  seen = new Map();
+  assert.equal(validateFlags([flag({ quote: `${first} ${second}`, fallacy: 'straw man' })], text, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: second, fallacy: 'straw man' })], text, seen).length, 0);
+  // A different fallacy in the next sentence still counts, and so does the same fallacy further away.
+  seen = new Map();
+  assert.equal(validateFlags([flag({ quote: first, fallacy: 'straw man' })], text, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: second, fallacy: 'ad hominem' })], text, seen).length, 1);
+  seen = new Map();
+  assert.equal(validateFlags([flag({ quote: first, fallacy: 'straw man' })], text, seen).length, 1);
+  assert.equal(validateFlags([flag({ quote: 'The bridge needs repairs.', fallacy: 'straw man' })], text, seen).length, 1);
 });

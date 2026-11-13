@@ -8,7 +8,7 @@
 
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { MIN_INTERVAL_MS, analyse, createAnalyser } from './analyser.js';
+import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS, analyse, createAnalyser } from './analyser.js';
 import { createReadyText } from './stable-partials.js';
 import { createScribeRelay } from './scribe-relay.js';
 import { createLatencyLog } from './latency.js';
@@ -26,11 +26,12 @@ const VAD_SILENCE_SECONDS = 0.8;
 const SCRIBE_URL = 'wss://api.elevenlabs.io/v1/speech-to-text/realtime'
   + `?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad&vad_silence_threshold_secs=${VAD_SILENCE_SECONDS}&include_timestamps=true`;
 
-// Settings for measured trials (task P2-07d). Lewis owns their values; the defaults are the approved
-// design: the 4 s cap, no retry, no hold.
-const INTERVAL_MS = Number(process.env.BLUFF_ANALYSER_INTERVAL_MS) || MIN_INTERVAL_MS;
-const RETRY_AFTER_MS = Number(process.env.BLUFF_ANALYSER_RETRY_MS) || 0;
-const HOLD_MS = Number(process.env.BLUFF_READY_HOLD_MS) || 0;
+// Settings (task P2-07d). Lewis owns their values; the defaults are the approved design, as of
+// 2026-11-13: the 2 s cap, the retry after 2.5 s with no first token, no hold.
+const setting = (name, fallback) => (process.env[name] === undefined || process.env[name] === '' ? fallback : Number(process.env[name]));
+const INTERVAL_MS = setting('BLUFF_ANALYSER_INTERVAL_MS', MIN_INTERVAL_MS) || MIN_INTERVAL_MS; // Never 0: the cap stays.
+const RETRY_AFTER_MS = setting('BLUFF_ANALYSER_RETRY_MS', DEFAULT_RETRY_MS);
+const HOLD_MS = setting('BLUFF_READY_HOLD_MS', 0);
 
 function log(id, text) {
   console.log(`${new Date().toISOString()} [${id}] ${text}`);

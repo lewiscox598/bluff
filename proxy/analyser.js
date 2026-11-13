@@ -18,9 +18,11 @@ import { FALLACIES, definitionsForPrompt } from './fallacies.js';
 export { FALLACIES };
 export const MODEL = 'claude-haiku-5-5';
 export const CONFIDENCE_FLOOR = 0.7;
-export const MIN_INTERVAL_MS = 4000; // The main brake on cost. Do not remove it.
-// Lewis owns the cap's value. The proxy may override it with BLUFF_ANALYSER_INTERVAL_MS for measured
-// trials (task P2-07d); the approved default is MIN_INTERVAL_MS.
+export const MIN_INTERVAL_MS = 2000; // The main brake on cost. Do not remove it.
+// Lewis sets the cap's value: 2 s since 2026-11-13 (was 4 s). The proxy may override it with
+// BLUFF_ANALYSER_INTERVAL_MS for measured trials.
+// The no-first-token retry, approved by Lewis on 2026-11-13. BLUFF_ANALYSER_RETRY_MS overrides it; 0 turns it off.
+export const DEFAULT_RETRY_MS = 2500;
 export const WINDOW_MS = 30000;
 
 // The definitions come from docs/FALLACIES.md, through fallacies.js.
@@ -35,7 +37,7 @@ Definitions:
 ${definitionsForPrompt()}
 
 For each flag:
-- quote: the exact words from the transcript, copied without changes. Use the shortest span that shows the fallacy, one sentence or less.
+- quote: the exact words from the transcript, copied without changes. Use the shortest span that shows the fallacy. That is usually one sentence, but it may be two consecutive sentences when the fallacy needs both, for example a straw man's distortion and its rebuttal, or a premise and the conclusion drawn from it.
 - fallacy: one name from the definitions, written exactly as given.
 - explanation: one plain sentence that names the condition the passage meets, in plain words, and why.
 - confidence: from 0 to 1, how clearly the passage meets every condition. Use 0.9 or above only for textbook cases.
@@ -116,7 +118,7 @@ const sameQuote = (a, b) => a.includes(b) || b.includes(a)
   || wordOverlap(a, b) >= SAME_QUOTE_OVERLAP || wordOverlap(b, a) >= SAME_QUOTE_OVERLAP;
 
 // Keeps only flags that pass every rule, and records their quotes in `seen`: a Map from the
-// normalised quote, used for dedupe, to the quote as the model wrote it.
+// normalised quote, used for dedupe, to { quote, fallacy }, the quote as the model wrote it.
 export function validateFlags(candidates, text, seen, log = () => {}) {
   if (!Array.isArray(candidates)) {
     log('analyser: response had no list of flags');
@@ -144,8 +146,13 @@ export function validateFlags(candidates, text, seen, log = () => {}) {
     }
     // Already flagged if it matches, contains, sits inside or mostly overlaps a quote flagged before:
     // the model may quote a clause one time and the whole sentence the next, and Scribe may respell it.
-    if ([...seen.keys()].some((s) => sameQuote(s, key))) continue;
-    seen.set(key, quote);
+    // A two-sentence flag therefore counts as the same as a flag on either of its sentences. With
+    // sentences analysed as soon as they end, the first sentence of a two-sentence fallacy can be
+    // flagged alone before the second is spoken; a later flag of the same fallacy on the sentence
+    // right after (or before) it also counts as the same, so the fallacy shows once.
+    const adjacent = (s, fallacyOf) => fallacyOf === name && (window.includes(`${s} ${key}`) || window.includes(`${key} ${s}`));
+    if ([...seen].some(([s, prior]) => sameQuote(s, key) || adjacent(s, prior.fallacy))) continue;
+    seen.set(key, { quote, fallacy: name });
     flags.push({ quote, fallacy: name, explanation, confidence });
   }
   return flags;
@@ -155,7 +162,7 @@ export function validateFlags(candidates, text, seen, log = () => {}) {
 // model quoted them, then the transcript.
 export function userMessage(text, seen = new Map()) {
   const window = normaliseQuote(text);
-  const flagged = [...seen].filter(([key]) => window.includes(key)).map(([, quote]) => quote);
+  const flagged = [...seen].filter(([key]) => window.includes(key)).map(([, prior]) => prior.quote);
   const block = flagged.length
     ? `<already_flagged>\n${flagged.map((quote) => `- ${quote}`).join('\n')}\n</already_flagged>\n`
     : '';
