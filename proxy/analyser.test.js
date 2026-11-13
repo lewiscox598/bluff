@@ -50,7 +50,7 @@ test('a section missing its conditions is refused, not silently skipped', () => 
 
 test('confidence threshold: under the floor, over 1 or not a number is dropped', () => {
   assert.equal(CONFIDENCE_FLOOR, 0.7);
-  const keep = (confidence) => validateFlags([flag({ confidence })], TEXT, new Set()).length === 1;
+  const keep = (confidence) => validateFlags([flag({ confidence })], TEXT, new Map()).length === 1;
   assert.equal(keep(0.69), false);
   assert.equal(keep(0.7), true);
   assert.equal(keep(1), true);
@@ -59,7 +59,7 @@ test('confidence threshold: under the floor, over 1 or not a number is dropped',
 });
 
 test('fixed list: names off the list are rejected, and case is normalised', () => {
-  const seen = new Set();
+  const seen = new Map();
   assert.equal(validateFlags([flag({ fallacy: 'appeal to popularity' })], TEXT, seen, quiet).length, 0);
   assert.equal(validateFlags([flag({ fallacy: 'genetic fallacy' })], TEXT, seen, quiet).length, 0);
   const [kept] = validateFlags([flag({ fallacy: 'Ad Hominem' })], TEXT, seen, quiet);
@@ -67,25 +67,25 @@ test('fixed list: names off the list are rejected, and case is normalised', () =
 });
 
 test('quote must appear in the input; case, punctuation and spacing are ignored', () => {
-  assert.equal(validateFlags([flag({ quote: 'she never studied at all' })], TEXT, new Set(), quiet).length, 0);
-  assert.equal(validateFlags([flag({ quote: '' })], TEXT, new Set(), quiet).length, 0);
-  assert.equal(validateFlags([flag({ quote: 'Either we ban cars, or the city  chokes!' , fallacy: 'false dilemma' })], TEXT, new Set(), quiet).length, 1);
+  assert.equal(validateFlags([flag({ quote: 'she never studied at all' })], TEXT, new Map(), quiet).length, 0);
+  assert.equal(validateFlags([flag({ quote: '' })], TEXT, new Map(), quiet).length, 0);
+  assert.equal(validateFlags([flag({ quote: 'Either we ban cars, or the city  chokes!' , fallacy: 'false dilemma' })], TEXT, new Map(), quiet).length, 1);
   assert.equal(normaliseQuote('  Either we ban CARS, or... '), 'either we ban cars or');
 });
 
 test('malformed flags and a missing list produce no flags', () => {
-  assert.equal(validateFlags([{ quote: 'she failed maths at school' }, null, 'text'], TEXT, new Set(), quiet).length, 0);
-  assert.equal(validateFlags(undefined, TEXT, new Set(), quiet).length, 0);
+  assert.equal(validateFlags([{ quote: 'she failed maths at school' }, null, 'text'], TEXT, new Map(), quiet).length, 0);
+  assert.equal(validateFlags(undefined, TEXT, new Map(), quiet).length, 0);
 });
 
 test('dedupe by normalised quote, within a call and across calls', () => {
-  const seen = new Set();
+  const seen = new Map();
   assert.equal(validateFlags([flag(), flag({ quote: 'She failed maths at school.' })], TEXT, seen).length, 1);
   assert.equal(validateFlags([flag()], TEXT, seen).length, 0);
 });
 
 test('dedupe also catches a longer or shorter span of a quote already flagged', () => {
-  const seen = new Set();
+  const seen = new Map();
   assert.equal(validateFlags([flag()], TEXT, seen).length, 1);
   assert.equal(validateFlags([flag({ quote: 'You cannot trust her plan, she failed maths at school.' })], TEXT, seen).length, 0, 'longer span');
   assert.equal(validateFlags([flag({ quote: 'failed maths' })], TEXT, seen).length, 0, 'shorter span');
@@ -95,15 +95,15 @@ test('dedupe also catches a longer or shorter span of a quote already flagged', 
 // analyse() with a fake client
 
 test('the already-flagged block lists the seen quotes still in the window, and is left out when there are none', () => {
-  assert.equal(userMessage(TEXT, new Set()), `<transcript>\n${TEXT}\n</transcript>`);
-  const seen = new Set([normaliseQuote('She failed maths at school.'), 'a quote that has left the window']);
-  assert.equal(userMessage(TEXT, seen), `<already_flagged>\n- she failed maths at school\n</already_flagged>\n<transcript>\n${TEXT}\n</transcript>`);
+  assert.equal(userMessage(TEXT, new Map()), `<transcript>\n${TEXT}\n</transcript>`);
+  const seen = new Map([[normaliseQuote('She failed maths at school.'), 'She failed maths at school.'], ['a quote that has left the window', 'A quote that has left the window.']]);
+  assert.equal(userMessage(TEXT, seen), `<already_flagged>\n- She failed maths at school.\n</already_flagged>\n<transcript>\n${TEXT}\n</transcript>`);
 });
 
 test('analyse sends the already-flagged block, caps max_tokens, and a re-listed old quote is still not repeated', async () => {
   const requests = [];
   const client = streamClient(async (params) => { requests.push(params); return { stop_reason: 'end_turn', parsed_output: { flags: [flag(), flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })] } }; });
-  const seen = new Set([normaliseQuote('she failed maths at school')]);
+  const seen = new Map([[normaliseQuote('she failed maths at school'), 'she failed maths at school']]);
   const flags = await analyse({ text: TEXT }, { client, seen, log: quiet });
   assert.deepEqual(flags.map((f) => f.fallacy), ['false dilemma']);
   assert.match(requests[0].messages[0].content, /^<already_flagged>\n- she failed maths at school\n<\/already_flagged>/);
@@ -113,7 +113,7 @@ test('analyse sends the already-flagged block, caps max_tokens, and a re-listed 
   assert.ok(MAX_TOKENS < 4096);
   // On the next call both are in the block, and re-listing them gives nothing.
   assert.deepEqual(await analyse({ text: TEXT }, { client, seen, log: quiet }), []);
-  assert.match(requests[1].messages[0].content, /- either we ban cars or the city chokes/);
+  assert.match(requests[1].messages[0].content, /- Either we ban cars or the city chokes/);
 });
 
 test('analyse returns validated flags from a good response', async () => {
@@ -247,25 +247,55 @@ test('the same sentence is flagged once, from the partial, and not again from th
   }
 });
 
-test('a flagged partial quote missing from the committed text is logged, not retracted', async () => {
+test('a flag from partial text is retracted, and logged, when its quote leaves a later partial or the commit', async () => {
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
   try {
     const logs = [];
     const shown = [];
-    let first = true;
-    const run = async ({ text }) => {
-      if (!first) return [];
-      first = false;
-      return [flag({ quote: 'she failed maths at school', explanation: text })];
+    const retracted = [];
+    let calls = 0;
+    const run = async () => {
+      calls += 1;
+      if (calls === 1) return [flag({ quote: 'she failed maths at school' })];
+      if (calls === 2) return [flag({ quote: 'Either we ban cars or the city chokes', fallacy: 'false dilemma' })];
+      return [];
     };
-    const a = createAnalyser({ onFlags: (f) => shown.push(...f), log: (l) => logs.push(l), run });
+    const a = createAnalyser({ onFlags: (f) => shown.push(...f), onRetract: (f) => retracted.push(f.id), log: (l) => logs.push(l), run });
     a.setPartial('You cannot trust her plan, she failed maths at school.');
     await flush();
+    assert.deepEqual(shown.map((f) => f.id), [1]);
+    // The quote is still in the next partial, which carries on past it: no retraction.
+    a.setPartial('You cannot trust her plan, she failed maths at school.', 'You cannot trust her plan, she failed maths at school. And');
+    assert.deepEqual(retracted, []);
+    // Scribe revises the words: the flag is withdrawn at once.
+    a.setPartial('You cannot trust her plan, she failed math in school.');
+    assert.deepEqual(retracted, [1]);
+    assert.ok(logs.includes('analyser: retracted flag 1, its quote is not in the latest partial: "she failed maths at school"'));
     mock.timers.tick(5000);
-    a.addCommitted('You cannot trust her plan, she failed math in school.'); // Scribe revised the words.
+    a.setPartial('You cannot trust her plan, she failed math in school. Either we ban cars or the city chokes.');
     await flush();
-    assert.equal(shown.length, 1, 'the shown flag stays');
-    assert.deepEqual(logs.filter((l) => l.includes('not in the committed text')), ['analyser: flagged quote not in the committed text: "she failed maths at school"']);
+    assert.deepEqual(shown.map((f) => f.id), [1, 2]);
+    a.addCommitted('You cannot trust her plan, she failed math in school. Either we ban cars, or the city goes quiet.');
+    assert.deepEqual(retracted, [1, 2]);
+    assert.ok(logs.some((l) => l.startsWith('analyser: retracted flag 2, its quote is not in the committed text')));
+    a.close();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('a retracted quote leaves the dedupe set, so the corrected wording can be flagged again', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  try {
+    const shown = [];
+    const run = async ({ text }, { seen }) => validateFlags([flag({ quote: text.includes('maths') ? 'she failed maths at school' : 'she failed math at school' })], text, seen);
+    const a = createAnalyser({ onFlags: (f) => shown.push(...f), log: quiet, run });
+    a.setPartial('You cannot trust her plan, she failed maths at school.');
+    await flush();
+    a.setPartial('You cannot trust her plan, she failed math at school.');
+    mock.timers.tick(5000);
+    await flush();
+    assert.deepEqual(shown.map((f) => f.quote), ['she failed maths at school', 'she failed math at school']);
     a.close();
   } finally {
     mock.timers.reset();

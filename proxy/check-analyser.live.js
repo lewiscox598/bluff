@@ -41,7 +41,7 @@ const client = { messages: { stream: (params) => {
   };
 } } };
 
-const seen = new Set();
+const seen = new Map();
 const first = await analyse({ text }, { seen, client });
 console.log(`Model ${MODEL}. Run 1 flags:`);
 console.log(JSON.stringify(first, null, 2));

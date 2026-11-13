@@ -191,7 +191,7 @@
   function add(flag) {
     if (!host) create();
     const { el, dismiss } = build(flag);
-    const c = { el, timer: null, remaining: timeoutMs, startedAt: 0, hovered: false, focused: false };
+    const c = { id: flag.id, el, timer: null, remaining: timeoutMs, startedAt: 0, hovered: false, focused: false };
     el.addEventListener('mouseenter', () => { c.hovered = true; pause(c); });
     el.addEventListener('mouseleave', () => { c.hovered = false; resume(c); });
     el.addEventListener('focusin', () => { c.focused = true; pause(c); });
@@ -222,6 +222,11 @@
     if (message.type === 'flags' && Array.isArray(message.flags)) {
       const receivedAt = Date.now();
       message.flags.filter(isFlag).forEach((flag) => { add(flag); reportRendered(flag, receivedAt); });
+    }
+    // A withdrawn flag's callout is removed quietly, if it is still showing.
+    if (message.type === 'retract') {
+      const c = callouts.find((x) => x.id === message.id);
+      if (c) remove(c);
     }
     if (message.type === 'clear') destroy();
   });

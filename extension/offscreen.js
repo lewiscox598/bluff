@@ -26,6 +26,10 @@ async function startStreaming(current) {
     if (message.type === 'flags' && Array.isArray(message.flags)) {
       chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags: message.flags });
     }
+    // A flag the analyser withdrew because the transcript changed.
+    if (message.type === 'retract' && typeof message.id === 'number') {
+      chrome.runtime.sendMessage({ target: 'background', type: 'retract', tabId: current.tabId, id: message.id });
+    }
   });
 
   await current.context.audioWorklet.addModule('pcm-worklet.js');

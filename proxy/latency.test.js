@@ -35,13 +35,14 @@ test('a flag from a stable partial gets a full timeline once rendered and commit
   assert.equal(lines.length, 1);
   const speechEnd = 1_000_005 + 20 * 100 - 70;
   assert.match(lines[0], new RegExp(`total ${((1_003_830 - speechEnd) / 1000).toFixed(2)} s`));
-  assert.match(lines[0], /frame sent \+0\.07 \| frame received \+0\.00 \| first partial \+0\.39 \| stable \+0\.50/);
+  assert.match(lines[0], /frame sent \+0\.07 \| frame received \+0\.00 \| first partial \+0\.39 \| ready \+0\.50/);
   assert.match(lines[0], /committed \(after the flag/);
   assert.match(lines[0], /analyser start \+0\.10 \| analyser end \+0\.80 \| flag sent \+0\.00 \| content received \+0\.01 \| rendered \+0\.02/);
 
   log.close();
   const total = ((1_003_830 - speechEnd) / 1000).toFixed(2);
-  assert.equal(lines[1].startsWith(`latency summary: 1 flags, speech end to render median ${total} s, p90 ${total} s, worst ${total} s`), true);
+  assert.equal(lines[1], 'latency summary: 0 of 1 flags retracted');
+  assert.equal(lines[2].startsWith(`latency summary: 1 flags, speech end to render median ${total} s, p90 ${total} s, worst ${total} s`), true);
   assert.ok(lines.some((l) => /analyser end: median 0\.80 s/.test(l)));
 });
 
@@ -52,5 +53,6 @@ test('a flag that never renders is logged as incomplete at close and left out of
   log.flagSent({ id: 7, quote: 'either this or that', fallacy: 'false dilemma' }, { callStart: 1, callEnd: 2, flagSent: 3 });
   log.close();
   assert.match(lines[0], /latency: flag 7 INCOMPLETE "false dilemma" total - s \| speech end not found/);
-  assert.equal(lines[1], 'latency summary: no complete flag timelines');
+  assert.equal(lines[1], 'latency summary: 0 of 1 flags retracted');
+  assert.equal(lines[2], 'latency summary: no complete flag timelines');
 });

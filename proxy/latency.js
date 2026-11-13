@@ -21,7 +21,7 @@ export const STAGES = [
   ['frameSent', 'frame sent'],
   ['frameReceived', 'frame received'],
   ['firstPartial', 'first partial'],
-  ['stable', 'stable'],
+  ['stable', 'ready'],
   ['committed', 'committed'],
   ['callStart', 'analyser start'],
   ['callEnd', 'analyser end'],
@@ -62,6 +62,8 @@ export function createLatencyLog({ log = console.log, now = Date.now } = {}) {
   let words = [];
   const flags = new Map();
   const totals = [];
+  let shown = 0;
+  let retracted = 0;
   const stageTimes = Object.fromEntries(STAGES.map(([key]) => [key, []]));
 
   const trim = (list) => {
@@ -144,6 +146,12 @@ export function createLatencyLog({ log = console.log, now = Date.now } = {}) {
         callStart, callEnd, flagSent, receivedAt: null, renderedAt: null, wordEnd: quoteEnd(words, flag.quote),
       };
       flags.set(f.id, f);
+      shown += 1;
+    },
+    // A shown flag withdrawn by the analyser. It drops out of the timelines.
+    retracted(id) {
+      retracted += 1;
+      if (flags.delete(id)) log(`latency: flag ${id} retracted before its timeline completed`);
     },
     rendered(id, receivedAt, renderedAt) {
       const f = flags.get(id);
@@ -154,6 +162,7 @@ export function createLatencyLog({ log = console.log, now = Date.now } = {}) {
     },
     close() {
       for (const f of [...flags.values()]) finish(f, false);
+      log(`latency summary: ${retracted} of ${shown} flags retracted`);
       if (!totals.length) {
         log('latency summary: no complete flag timelines');
         return;

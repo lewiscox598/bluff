@@ -9,7 +9,7 @@
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createAnalyser } from './analyser.js';
-import { createPartialTracker } from './stable-partials.js';
+import { splitSentences } from './stable-partials.js';
 import { createLatencyLog } from './latency.js';
 
 const HOST = '127.0.0.1';
@@ -30,11 +30,11 @@ function log(id, text) {
 }
 
 // Opens the upstream session for one extension connection. Frames that arrive before the
-// session starts are held and sent once it does. Stable sentences from partials go to onStable,
+// session starts are held and sent once it does. Each partial's ready text (its complete sentences) and the whole partial go to onPartial,
 // committed segments to onCommitted. The latency log sees every partial, stable sentence, commit and word time.
-function relayToScribe(client, id, { onStable, onCommitted, latency }) {
+function relayToScribe(client, id, { onPartial, onCommitted, latency }) {
   const pending = [];
-  const tracker = createPartialTracker();
+  let readyText = '';
   let ready = false;
   const upstream = new WebSocket(SCRIBE_URL, { headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY } });
 
@@ -55,24 +55,24 @@ function relayToScribe(client, id, { onStable, onCommitted, latency }) {
     const type = message.message_type;
     if (type === 'session_started') {
       log(id, `Scribe session started: ${JSON.stringify(message.config)}`);
-      tracker.setRecomputeTokens(message.config?.max_tokens_to_recompute);
       ready = true;
       pending.splice(0).forEach(send);
     } else if (type === 'partial_transcript') {
       if (message.text) {
         log(id, `partial: ${message.text}`);
         latency.partial(message.text);
-        const { text, added } = tracker.update(message.text);
-        added.forEach((sentence) => log(id, `stable: ${sentence}`));
-        // All the stable text so far, so a quote that spans two sentences is found too.
-        if (added.length) latency.stable(text);
-        onStable(text);
+        // Ready as soon as a sentence ends in . ? or ! in the latest partial (task P2-07c). Scribe may
+        // still revise it; the analyser retracts a flag whose quote later disappears.
+        const text = splitSentences(message.text).map((s) => s.text).join(' ');
+        if (text !== readyText) { log(id, `ready: ${text}`); latency.stable(text); }
+        readyText = text;
+        onPartial(text, message.text);
       }
     } else if (type === 'committed_transcript') {
       if (message.text) {
         log(id, `committed: ${message.text}`);
         latency.committed(message.text);
-        tracker.reset();
+        readyText = '';
         onCommitted(message.text);
       }
     } else if (type === 'committed_transcript_with_timestamps') {
@@ -208,17 +208,20 @@ sockets.on('connection', (client, request) => {
   nextConnectionId += 1;
   console.log(`[${id}] Connected: ${request.headers.origin}`);
   const latency = createLatencyLog({ log: (text) => log(id, text) });
-  let nextFlagId = 1;
   // Flags are logged and sent to the extension as JSON text, alongside the binary audio frames.
-  // Each carries an id, so the extension can report back when it rendered.
+  // Each carries an id, so the extension can report back when it rendered, and remove it if the
+  // analyser retracts it.
   const analyser = createAnalyser({
-    onFlags: (found, { callStart, callEnd }) => {
-      const flags = found.map((flag) => ({ id: nextFlagId++, ...flag }));
+    onFlags: (flags, { callStart, callEnd }) => {
       flags.forEach((flag) => log(id, `flag: ${JSON.stringify(flag)}`));
       if (client.readyState !== WebSocket.OPEN) return;
       client.send(JSON.stringify({ type: 'flags', flags }));
       const flagSent = Date.now();
       flags.forEach((flag) => latency.flagSent(flag, { callStart, callEnd, flagSent }));
+    },
+    onRetract: (flag) => {
+      latency.retracted(flag.id);
+      if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'retract', id: flag.id }));
     },
     log: (text) => log(id, text),
   });
@@ -233,7 +236,7 @@ sockets.on('connection', (client, request) => {
   });
   client.on('close', () => { analyser.close(); latency.close(); });
   watchFrames(client, id, relayToScribe(client, id, {
-    onStable: (text) => analyser.setPartial(text),
+    onPartial: (text, whole) => analyser.setPartial(text, whole),
     onCommitted: (text) => analyser.addCommitted(text),
     latency,
   }), latency);

@@ -103,6 +103,10 @@ chrome.runtime.onMessage.addListener((message) => {
     showFlags(message.tabId, message.flags);
   }
 
+  if (message.type === 'retract') {
+    sendToContent(message.tabId, 'retract', { id: message.id }).catch(() => {});
+  }
+
   // Render timings from the content script go back to the proxy through the offscreen document.
   if (message.type === 'rendered') {
     sendToOffscreen('rendered', { id: message.id, receivedAt: message.receivedAt, renderedAt: message.renderedAt }).catch(() => {});
