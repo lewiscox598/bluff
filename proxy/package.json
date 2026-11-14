@@ -13,6 +13,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
     "jose": "6.2.14",
+    "pg": "8.23.1",
     "ws": "^8.22.1"
   }
 }

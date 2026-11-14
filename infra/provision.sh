@@ -5,8 +5,8 @@
 # Creates, in resource group rg-bluff (the group and Key Vault in Sweden Central; the database and the
 # apps in Denmark East, where Azure had capacity):
 #   - Key Vault (RBAC mode), with Lewis as Key Vault Secrets Officer so the script can store secrets;
-#   - two generated secrets, stored straight into Key Vault: the database admin password and the
-#     test pass (plan task 5). Nobody types or sees either;
+#   - generated secrets, stored straight into Key Vault: the database admin password, the test pass
+#     (plan task 5) and the two database role passwords (plan task 4). Nobody types or sees any of them;
 #   - PostgreSQL flexible server, Burstable B1ms, 32 GB, with databases bluff and bluff_test, in Denmark
 #     East (PG_LOCATION), reachable only from Azure services and this Mac's current IP address;
 #   - an App Service plan, Basic B1 Linux, in Denmark East (APP_LOCATION), with two apps (site and api): Always On, WebSockets,
@@ -141,6 +141,15 @@ else
   store_secret bluff-test-pass "$(openssl rand -hex 32)" # 32 random bytes
   echo "   bluff-test-pass: stored"
 fi
+# The database roles' passwords (plan task 4). infra/db.sh sets them on the roles.
+for name in bluff-app-db-password bluff-billing-db-password; do
+  if secret_exists "$name"; then
+    echo "   $name: kept"
+  else
+    store_secret "$name" "$(openssl rand -hex 24)"
+    echo "   $name: stored"
+  fi
+done
 
 echo "== PostgreSQL $PG_SERVER in $PG_LOCATION (Burstable B1ms, 32 GB; creation takes 5 to 15 minutes)"
 server_url="https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.DBforPostgreSQL/flexibleServers/$PG_SERVER?api-version=2024-08-01"

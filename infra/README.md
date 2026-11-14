@@ -195,6 +195,22 @@ It also makes two secrets: the database's admin password, and the test pass Bluf
 
 It is safe to run again: anything that already exists is kept, and the secrets are never replaced. If Azure refuses the database, the script stops within a minute or so with Azure's reason. If it stops with a "STOP:" line or an error, paste the whole message back to Claude Code.
 
+Spend shows as 0 while the student credit covers it, so check the remaining credit in the Azure portal: **Subscriptions > Azure for Students > Overview**, or the Azure Education Hub. No command-line check for it was found.
+
+## Step 4: set up the database (changes the database only, no cost)
+
+`infra/db.sh` creates Bluff's tables and access rules in the database, and tests them.
+- **How it handles the passwords.** It reads them from Key Vault into one program's memory for the few seconds it runs. They never appear on screen, on disk or in a command.
+- **The firewall.** If this Mac's internet address has changed since last time, it also updates the database firewall to let this Mac in, and says so.
+
+Run these in order, from `~/Desktop/bluff`:
+1. `bash infra/provision.sh`, once. It adds the two database role passwords to Key Vault and keeps everything else.
+2. `bash infra/db.sh migrate bluff_test`, to set up the test database.
+3. `bash infra/db.sh test bluff_test`, to run the security tests against the test database. They should all pass.
+4. `bash infra/db.sh migrate bluff`, to set up the real database the same way.
+
+Paste back what each prints. If any stops with "STOP:", paste the whole message.
+
 ## Later steps
 
 Deploying (`deploy.sh`) and putting the test pass into your extension come in later tasks. Each will be added here with its own instructions.
