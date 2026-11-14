@@ -9,6 +9,9 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-14: Phase 2 gate passed with the confidence floor kept at 0.7. Evidence: two clean live runs of 10 minutes or more (Sky News, and PMQs at 12.4 min with 0 reconnects, 0 analyser errors and 0 s blind time); replay latency median about 2.1 to 3.0 s; the overlay verified on the real YouTube player. No callout came from real live speech: 89 candidates across both runs were all below the floor (highest 0.55, mostly personal jibes at PMQs). Lewis accepts that Bluff flags rarely on live political speech. Phase 3 starts with `docs/PHASE3_PLAN.md` for his approval.
+- 2026-11-14: Bluff asks ElevenLabs not to keep transcribed audio (logging off), if the live docs confirm Lewis's Creator plan allows it. If they don't, stop and report.
+- 2026-11-14: the two soak logs in `~/bluff-soak-logs` (which held transcripts) were moved to the Bin after their figures were recorded here.
 - 2026-11-07: bluff-50 is the orchestrator and bluff-3d is the builder.
 - 2026-11-07: HANDOFF.md and WORKFLOW.md are saved verbatim to the repo root by the orchestrator, as Lewis pasted them.
 - 2026-11-07: the repo root is `Desktop/bluff`, with the HANDOFF.md layout inside it, instead of a `fallacy-detector/` folder. Project-scoped tools only load from the folder a session starts in.
