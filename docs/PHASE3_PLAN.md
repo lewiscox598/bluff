@@ -44,7 +44,7 @@ These are the choices only you can make. Each has a recommendation, but nothing 
 No part of the decided stack is replaced.
 
 - **Stack:**
-  - Azure, in Sweden Central (the student subscription does not allow UK South; see Region).
+  - Azure, in Sweden Central and Denmark East (the student subscription does not allow UK South, and capacity decided the rest; see Region).
   - Entra External ID for sign-up and sign-in.
   - Azure Database for PostgreSQL flexible server, with row-level security.
   - Next.js with shadcn/ui, built from the Phase 1 mockups and `design/tokens.css`.
@@ -83,8 +83,9 @@ Key Vault: every secret, read by the site and the API through managed identity
     - Belgium Central, with "RegionalAllocationFailed".
 
     The server was created in Denmark East (DECISIONS.md, 2026-11-14).
-    - The apps and Key Vault stay in Sweden Central.
-    - Every database call from the API crosses between the two regions, which adds roughly 10 to 20 ms per round trip (an estimate, not measured). The audio path doesn't touch the database. Only connection setup, the entitlement check and the 60-second usage update do, so it shouldn't affect flag latency.
+  - **The App Service plan and both apps are in Denmark East too.** Sweden Central refused the B1 Linux plan with "No available instances to satisfy this request" (DECISIONS.md, 2026-11-14).
+    - Denmark East offers B1 Linux at $0.01802 an hour (Retail Prices API), next to the database. The API and the database are therefore in the same region, with no cross-region hop.
+    - Only the resource group and Key Vault stay in Sweden Central. The apps read their secrets from Key Vault at start-up and on rotation, not per request, so the distance doesn't matter there.
     - Both regions are in the EU.
 - **Resource providers.** `provision.sh` registers the ones Bluff uses that are not yet registered on the subscription.
   - `check.sh` showed Microsoft.Web and Microsoft.DBforPostgreSQL already registered, and Microsoft.KeyVault and Microsoft.App not registered.
@@ -137,22 +138,22 @@ Key Vault: every secret, read by the site and the API through managed identity
 
 ## Cost
 
-Azure prices are list prices for Sweden Central, pay as you go, in US dollars before VAT, from Microsoft's public Retail Prices API on 2026-11-14. Monthly figures use 730 hours.
+Azure prices are list prices for the region each item is in (the database and apps in Denmark East, Key Vault in Sweden Central), pay as you go, in US dollars before VAT, from Microsoft's public Retail Prices API on 2026-11-14. Monthly figures use 730 hours.
 
 | Fixed monthly item | Choice | Cost |
 |---|---|---|
-| App Service plan (site and API on one plan) | Basic B1, Linux, $0.018 an hour | $13.14 |
-| PostgreSQL flexible server | Burstable B1ms, $0.0199 an hour | $14.53 |
-| PostgreSQL storage | 32 GiB minimum, $0.1369 per GiB-month; backup up to the storage size is free | $4.38 |
+| App Service plan (site and API on one plan) | Basic B1, Linux, $0.01802 an hour (Denmark East) | $13.15 |
+| PostgreSQL flexible server | Burstable B1ms, $0.0199 an hour (Denmark East) | $14.53 |
+| PostgreSQL storage | 32 GiB minimum, $0.137 per GiB-month (Denmark East); backup up to the storage size is free | $4.38 |
 | Key Vault | Standard, $0.03 per 10,000 operations | under $0.10 |
 | Entra External ID | free for the first 50,000 monthly active users | $0 |
-| **Azure baseline** | | **about $32.15 a month** |
+| **Azure baseline** | | **about $32.16 a month** |
 | ElevenLabs Creator (already paid) | $22 a month | $22 |
 | Chrome Web Store | one-off registration fee (amount not shown on the page read) | one-off |
 | Domain | depends on the name | Lewis |
 
 - **Student credit runway.** Azure for Students gives "$100 in Azure credits" that are "valid for one year", and "If you exhaust your available credits, your Azure subscription will be disabled" (sources at the end). The credit is shared with blade-viewer, whose own README estimates its database at about $15 to $20 a month.
-  - At the full baseline, Bluff alone uses $100 in about 3.1 months ($100 / $32.15).
+  - At the full baseline, Bluff alone uses $100 in about 3.1 months ($100 / $32.16).
   - With blade-viewer's database alongside, the credit lasts about 2 months. That is an estimate; Cost Management in the portal gives the real figure.
 - **Cheaper while building (options for Lewis, not decisions).** Lewis is the only user until launch.
   - **Free App Service tier (F1) for both apps.** Saves $13.14 a month. Linux F1 allows 5 WebSocket connections, 60 CPU minutes a day and no Always On (Microsoft's limits table), which is enough for one tester. The plan moves to B1 before anyone else uses it.
@@ -162,7 +163,7 @@ Azure prices are list prices for Sweden Central, pay as you go, in US dollars be
   - **Free database hours.** The student page lists "750 hours of Flexible Server: Burstable B1MS" a month for 12 months, for new customers. That covers one always-on server, and blade-viewer's database probably already uses it, so the plan counts it as not available to Bluff. The alternative, a second database on blade-viewer's existing server, would mix the two projects; it is listed only as an option.
   - **Container Apps or Flex Consumption.** Not used while their WebSocket behaviour is unconfirmed (see Hosting).
   - **With F1 and the database stopped when idle:** about $8 a month ($3.45 + $4.38 + Key Vault), so the credit would last the rest of its 12 months even alongside blade-viewer.
-- **Upgrade option.** General Purpose PostgreSQL (1 vCore Ddsv5, $0.0935 an hour) is about $68 a month for compute.
+- **Upgrade option.** General Purpose PostgreSQL (1 vCore Ddsv5, $0.0935 an hour, the Sweden Central price; Denmark East not checked) is about $68 a month for compute.
 - **Not counted.** Azure Monitor and Application Insights are not in the baseline, and the free allowance was not confirmed. The plan uses the built-in App Service logs only.
 - **Per user, running.** $0.51 per listening hour, measured in Phase 2 (Claude Haiku $0.115 to $0.125 an hour at the 2 s cap, plus Scribe at $0.39 an hour, the price on ElevenLabs' page when it was measured).
   - On 2026-11-14 the page shows $0.22 an hour for Scribe realtime, which would make it about $0.34. The first month's bill settles which applies.
@@ -228,7 +229,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
    - Key Vault in RBAC mode. Lewis gets Key Vault Secrets Officer on it so the script can store secrets.
    - PostgreSQL flexible server B1ms (32 GB, version 16) with databases `bluff` and `bluff_test`, in Denmark East (see Region). Its firewall allows only Azure services and Lewis's current IP address.
    - If Azure refuses the database, the script stops with Azure's reason. It polls the server, and if the server vanishes it reads the failure from the activity log. A re-run then reuses the stored password, and never makes a second one.
-   - The App Service plan (B1 Linux) with two apps, `site` and `api`, per decision 10. Both have Always On, WebSockets, HTTPS only, TLS 1.2 at least and FTP off. Each has a system-assigned identity with Key Vault Secrets User on the vault.
+   - The App Service plan (B1 Linux), in Denmark East (see Region), with two apps, `site` and `api`, per decision 10. If Azure refuses the plan for capacity, the script stops with az's message, and nothing is left half-made: the plan create either succeeds or creates nothing. Both have Always On, WebSockets, HTTPS only, TLS 1.2 at least and FTP off. Each has a system-assigned identity with Key Vault Secrets User on the vault.
    - Two secrets: the database admin password and the test pass (task 5).
 
    **Secrets.** The script generates both secrets itself (`openssl rand`), so nobody types or sees them. This is stronger than a typed value at a hidden prompt.
@@ -323,7 +324,8 @@ Read on 2026-11-14.
 
 **Azure:**
 - Azure Retail Prices API, https://prices.azure.com/api/retail/prices, filtered to `swedencentral` (UK South figures were used before the region changed; they were within a few per cent):
-  - PostgreSQL B1MS $0.0199 an hour; storage $0.1369 per GB-month; Ddsv5 1 vCore $0.0935 an hour.
+  - PostgreSQL B1MS $0.0199 an hour and storage $0.137 per GB-month in `denmarkeast` ($0.1369 in `swedencentral`); Ddsv5 1 vCore $0.0935 an hour in `swedencentral`.
+  - App Service Basic B1 Linux $0.01802 an hour in `denmarkeast`.
   - App Service Basic B1 Linux $0.018 an hour.
   - Key Vault $0.03 per 10K operations.
   - Container Apps meters.

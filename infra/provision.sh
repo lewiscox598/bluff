@@ -2,13 +2,14 @@
 # Create Bluff's Azure resources (plan task 3, full spec per decision 10). Lewis reads and runs this
 # himself, signed in as himself. Claude Code never runs it.
 #
-# Creates, in resource group rg-bluff (Sweden Central, except the database):
+# Creates, in resource group rg-bluff (the group and Key Vault in Sweden Central; the database and the
+# apps in Denmark East, where Azure had capacity):
 #   - Key Vault (RBAC mode), with Lewis as Key Vault Secrets Officer so the script can store secrets;
 #   - two generated secrets, stored straight into Key Vault: the database admin password and the
 #     test pass (plan task 5). Nobody types or sees either;
 #   - PostgreSQL flexible server, Burstable B1ms, 32 GB, with databases bluff and bluff_test, in Denmark
 #     East (PG_LOCATION), reachable only from Azure services and this Mac's current IP address;
-#   - an App Service plan, Basic B1 Linux, with two apps (site and api): Always On, WebSockets,
+#   - an App Service plan, Basic B1 Linux, in Denmark East (APP_LOCATION), with two apps (site and api): Always On, WebSockets,
 #     HTTPS only, TLS 1.2 at least, FTP off, each with its own identity and Key Vault Secrets User.
 #
 # Secrets never appear on screen, on disk, in shell history or on a command line. They are held in
@@ -25,6 +26,9 @@ RESOURCE_GROUP="rg-bluff"
 # polandcentral (SkuNotAvailable) and belgiumcentral (RegionalAllocationFailed); denmarkeast worked
 # (DECISIONS.md, 2026-11-14). Override with PG_LOCATION=...
 PG_LOCATION="${PG_LOCATION:-denmarkeast}"
+# The App Service plan (and so both apps) sits next to the database. swedencentral refused the B1 plan with
+# "No available instances to satisfy this request" (DECISIONS.md, 2026-11-14). Override with APP_LOCATION=...
+APP_LOCATION="${APP_LOCATION:-denmarkeast}"
 PG_ADMIN="bluffadmin"
 PG_VERSION="16"
 NODE_RUNTIME="NODE:22-lts"
@@ -196,9 +200,17 @@ my_ip=$(curl -fsS https://api.ipify.org)
 az postgres flexible-server firewall-rule create --server-name "$PG_SERVER" --resource-group "$RESOURCE_GROUP" \
   --name lewis-mac --start-ip-address "$my_ip" --end-ip-address "$my_ip" --output none
 
-echo "== App Service plan $PLAN (Basic B1, Linux)"
-if ! az appservice plan show --name "$PLAN" --resource-group "$RESOURCE_GROUP" --output none 2>/dev/null; then
-  az appservice plan create --name "$PLAN" --resource-group "$RESOURCE_GROUP" --location "$LOCATION" \
+echo "== App Service plan $PLAN in $APP_LOCATION (Basic B1, Linux)"
+if plan_location=$(az appservice plan show --name "$PLAN" --resource-group "$RESOURCE_GROUP" --query location -o tsv 2>/dev/null); then
+  # Azure reports a display name ("Denmark East"); compare without spaces or case.
+  if [[ "$(tr -d ' ' <<<"$plan_location" | tr '[:upper:]' '[:lower:]')" != "$APP_LOCATION" ]]; then
+    echo "STOP: $PLAN already exists in $plan_location, not $APP_LOCATION. Nothing else was changed. Paste this back to Claude Code."
+    exit 1
+  fi
+else
+  # A capacity refusal ("No available instances ...") stops the script here with az's message, and
+  # creates nothing, so a re-run starts this step again cleanly.
+  az appservice plan create --name "$PLAN" --resource-group "$RESOURCE_GROUP" --location "$APP_LOCATION" \
     --sku B1 --is-linux --output none
 fi
 
@@ -216,9 +228,9 @@ for app in "$SITE_APP" "$API_APP"; do
 done
 
 echo
-echo "Done. Created or kept, in $RESOURCE_GROUP ($LOCATION):"
-echo "  Key Vault        $VAULT"
-echo "  PostgreSQL       $PG_SERVER (Standard_B1ms, databases bluff and bluff_test)"
-echo "  App Service plan $PLAN (B1 Linux)"
-echo "  Web apps         $SITE_APP, $API_APP"
+echo "Done. Created or kept, in $RESOURCE_GROUP:"
+echo "  Key Vault        $VAULT ($LOCATION)"
+echo "  PostgreSQL       $PG_SERVER (Standard_B1ms, databases bluff and bluff_test; $PG_LOCATION)"
+echo "  App Service plan $PLAN (B1 Linux; $APP_LOCATION)"
+echo "  Web apps         $SITE_APP, $API_APP (on the plan, so $APP_LOCATION)"
 echo "Now run 'bash infra/check.sh' and paste its output back to Claude Code."
