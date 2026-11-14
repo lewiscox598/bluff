@@ -9,6 +9,7 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-14: plan task 4 is complete (afd1738). The orchestrator ran provision.sh, which stored the bluff_app and bluff_billing role passwords, then migrated bluff_test, ran the live row-level security tests on bluff_test (5 of 5 pass: schema RLS enabled and forced; user A cannot read, change, delete or write B's rows; no user set means no rows; billing is limited to subscriptions and stripe_events; the test user exists), then migrated bluff. Offline npm test passes 65 of 65, and the key scan found 0 hits. Accepted deviations: bluff_billing has SELECT on subscriptions so it can find rows by Stripe ID; user lookup from a sign-in subject waits for the provider decision.
 - 2026-11-14: plan task 3 is complete (the orchestrator ran provision.sh with Lewis's sign-in, and check.sh confirms it). The resources:
   - plan-bluff, B1 Linux, in denmarkeast.
   - bluff-site-3e5ed6 and bluff-api-3e5ed6: Running, HTTPS only, Always On, WebSockets, TLS 1.2, FTP off, Node 22.
