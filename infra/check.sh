@@ -77,5 +77,55 @@ for ns in "${PROVIDERS[@]}"; do
   echo "$ns: $(az provider show --namespace "$ns" --output json | jq -r '.registrationState')"
 done
 
+RG="rg-bluff"
+if [[ "$(az group exists --name "$RG" --output tsv)" == "true" ]]; then
+  echo
+  echo "== Bluff's resources in $RG"
+  az resource list --resource-group "$RG" --output json | jq -r '.[] | "\(.type)  \(.name)  \(.location)  \(.sku.name // "")"'
+
+  echo
+  echo "== Web apps"
+  for app in $(az webapp list --resource-group "$RG" --query '[].name' -o tsv); do
+    az webapp show --name "$app" --resource-group "$RG" --output json | jq -r '"\(.name): state \(.state), HTTPS only \(.httpsOnly), identity \(if .identity.principalId then "yes" else "no" end)"'
+    az webapp config show --name "$app" --resource-group "$RG" --output json \
+      | jq -r '"  Always On \(.alwaysOn), WebSockets \(.webSocketsEnabled), minimum TLS \(.minTlsVersion), FTP \(.ftpsState), runtime \(.linuxFxVersion)"'
+  done
+
+  echo
+  echo "== PostgreSQL"
+  for pg in $(az postgres flexible-server list --resource-group "$RG" --query '[].name' -o tsv); do
+    az postgres flexible-server show --name "$pg" --resource-group "$RG" --output json \
+      | jq -r '"\(.name): \(.sku.name), version \(.version), \(.storage.storageSizeGb) GB, state \(.state), public access \(.network.publicNetworkAccess)"'
+    base="https://management.azure.com$(az postgres flexible-server show --name "$pg" --resource-group "$RG" --query id -o tsv)"
+    echo "  databases: $(az rest --method get --url "$base/databases?api-version=2024-08-01" --output json | jq -r '[.value[].name] | join(" ")')"
+    # Rule names and whether the Mac's IP is covered. The IP itself is not printed.
+    my_ip=$(curl -fsS https://api.ipify.org || echo unknown)
+    az rest --method get --url "$base/firewallRules?api-version=2024-08-01" --output json \
+      | jq -r --arg ip "$my_ip" '.value[] | .properties + {name} | "  firewall rule \(.name): \(if .startIpAddress == "0.0.0.0" then "Azure services" elif .startIpAddress == $ip then "this Mac (current IP)" else "another address (not this Mac now)" end)"'
+  done
+
+  echo
+  echo "== Key Vault"
+  for kv in $(az keyvault list --resource-group "$RG" --query '[].name' -o tsv); do
+    az keyvault show --name "$kv" --resource-group "$RG" --output json | jq -r '"\(.name): RBAC mode \(.properties.enableRbacAuthorization)"'
+    # Names only. Listing never returns secret values.
+    echo "  secret names: $(az keyvault secret list --vault-name "$kv" --query '[].name' -o tsv 2>/dev/null | tr '\n' ' ' || echo '(not visible to this account)')"
+    az role assignment list --scope "$(az keyvault show --name "$kv" --resource-group "$RG" --query id -o tsv)" --output json \
+      | jq -r '.[] | "  role: \(.roleDefinitionName) for a \(.principalType)"'
+  done
+fi
+
+echo
+echo "== Spend"
+# Usage details for the current billing period, read with a GET. The student credit balance itself has no
+# read command that Claude Code could find; the portal's Cost Management shows it.
+if usage=$(az consumption usage list --output json 2>/dev/null); then
+  jq -r --arg rg "$RG" '
+    def total(f): [.[] | select(f) | (.pretaxCost // "0" | tonumber)] | add // 0 | . * 100 | round / 100;
+    "This billing period so far: $\(total(true)) in total, of which rg-bluff $\(total(.instanceId // "" | ascii_downcase | contains("/resourcegroups/" + $rg + "/")))"' <<<"$usage"
+else
+  echo "Spend to date is not available from the command line for this subscription. See Cost Management in the portal."
+fi
+
 echo
 echo "Done. Nothing was changed. Copy everything above and paste it back to Claude Code."

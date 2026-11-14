@@ -44,6 +44,8 @@ It shows your account name, the subscription's name and ID, any region rule, you
 
 ## Step 2: the sign-in tenant and its app registrations
 
+**On hold (2026-11-14).** Newcastle University blocks creating tenants, so 2b could not be done, and nothing was created. 2a is done. The rest is kept for when the sign-in provider is decided (plan task 2). Go on to step 3.
+
 This step sets up the sign-in service that Bluff's customers will use, Microsoft Entra External ID.
 - **A separate directory.** It is a new directory of Bluff's own, separate from the Newcastle University directory, and only linked to your student subscription for billing. Nothing is created inside the university directory.
 - **Cost.** It is free for the first 50,000 monthly users.
@@ -170,6 +172,29 @@ Claude Code will tell you when this is ready.
    It prints PASS or FAIL and a few non-secret details, never the token. Paste that back.
 6. **Clear the clipboard.** Copy any other text, so the token is no longer on it.
 
+## Step 3: create Bluff's resources (creates things, costs about $32 a month)
+
+This creates everything Bluff runs on, in `rg-bluff`, Sweden Central:
+- **Key Vault**, for the secrets.
+- **The database**, PostgreSQL B1ms, with the databases `bluff` and `bluff_test`.
+- **The website plan**, App Service B1, with two apps: the site and the API.
+
+From then on it uses the shared student credit, about $32 a month, so the credit lasts about 3 months alongside blade-viewer's spend.
+
+It also makes two secrets: the database's admin password, and the test pass Bluff uses until real sign-in exists.
+- **Nobody types or sees them.** The script makes them itself and stores them straight into Key Vault.
+- **Never on screen, on disk or on a command line.**
+
+1. Read `infra/provision.sh`, then run it:
+   ```
+   cd ~/Desktop/bluff
+   bash infra/provision.sh
+   ```
+   It takes about 15 to 25 minutes, mostly creating the database. You may see "waiting for Key Vault access to apply" a few times near the start, which is normal.
+2. Run `bash infra/check.sh` and paste its output back. It lists the resources and their settings, and the secret names but never their values.
+
+It is safe to run again: anything that already exists is kept, and the secrets are never replaced. If it stops with a "STOP:" line or an error, paste the whole message back to Claude Code.
+
 ## Later steps
 
-Creating the rest of Bluff's resources (more of `provision.sh`) and deploying (`deploy.sh`) come in later tasks. Each will be added here with its own instructions and what it costs.
+Deploying (`deploy.sh`) and putting the test pass into your extension come in later tasks. Each will be added here with its own instructions.
