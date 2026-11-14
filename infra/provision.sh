@@ -19,6 +19,9 @@
 # Safe to re-run: anything that exists is kept, and existing secrets are reused, never regenerated.
 # Costs about $32 a month while it all exists (docs/PHASE3_PLAN.md, Cost).
 set -euo pipefail
+# Any failing command that set -e catches says so on the way out, so a stop is never silent. (No -E: the trap
+# must not fire inside the command substitutions whose failure is expected and handled.)
+trap 'echo "STOP: the step on line $LINENO failed (see the error above). Nothing after it ran. Paste this back to Claude Code." >&2' ERR
 
 LOCATION="swedencentral" # the student subscription does not allow uksouth (DECISIONS.md, 2026-11-14)
 RESOURCE_GROUP="rg-bluff"
@@ -66,17 +69,39 @@ store_secret() {
   exit 1
 }
 
+# A command substitution inside [[ ]], an `if` condition or a `for` list does not stop the script under
+# set -e when az fails, and nor does anything inside a function called from an `if`. That is how the first
+# real run printed "Done" after a failed role assignment. So every az result is assigned to a variable,
+# and a failure where set -e cannot see it stops the script explicitly.
 secret_exists() {
-  [[ "$(az keyvault secret list --vault-name "$VAULT" --query "length([?name=='$1'])" -o tsv)" != "0" ]]
+  local count
+  if ! count=$(az keyvault secret list --vault-name "$VAULT" --query "length([?name=='$1'])" -o tsv); then
+    echo "STOP: could not check Key Vault for $1 (see the error above). Nothing after it ran. Paste this back to Claude Code."
+    exit 1
+  fi
+  [[ "$count" != "0" ]]
 }
 
-# Grants a role at a scope once. Re-runs find it and do nothing.
+# Grants a role at a scope once; re-runs find it and do nothing. A just-created app identity can take a
+# minute or two to reach Microsoft Graph ("Cannot find user or service principal in graph database"), so
+# this retries for about 2 minutes, then stops. The lookup uses the object ID, which needs no Graph search.
 grant() {
-  local principal=$1 type=$2 role=$3 scope=$4
-  if [[ "$(az role assignment list --assignee "$principal" --role "$role" --scope "$scope" --query 'length(@)' -o tsv)" == "0" ]]; then
-    az role assignment create --assignee-object-id "$principal" --assignee-principal-type "$type" \
-      --role "$role" --scope "$scope" --output none
-  fi
+  local principal=$1 type=$2 role=$3 scope=$4 count
+  for attempt in $(seq 1 12); do
+    if count=$(az role assignment list --assignee-object-id "$principal" --role "$role" --scope "$scope" \
+      --query 'length(@)' -o tsv 2>/dev/null) && [[ "$count" != "0" ]]; then
+      return 0
+    fi
+    if az role assignment create --assignee-object-id "$principal" --assignee-principal-type "$type" \
+      --role "$role" --scope "$scope" --output none 2>/dev/null; then
+      return 0
+    fi
+    echo "   waiting for the identity to reach Microsoft Graph before granting $role (attempt $attempt of 12)"
+    sleep 10
+  done
+  echo "STOP: could not grant $role to $principal after 2 minutes. Run the script again in a few minutes;"
+  echo "if it stops here again, paste this back to Claude Code."
+  exit 1
 }
 
 echo "== Resource group $RESOURCE_GROUP in $LOCATION"
