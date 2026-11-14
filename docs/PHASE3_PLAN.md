@@ -13,7 +13,7 @@ These are the choices only you can make. Each has a recommendation, but nothing 
    - B. 20 hours a month (recommended to start). Worst case: $10.20.
    - C. 40 hours a month. Worst case: $20.40.
 
-   The price must cover the worst case, plus Stripe's fee (1.5% + 20p on a standard UK card), plus a share of the fixed running cost (about $31 a month, see Cost). You also decide what happens at the cap: listening stops until next month (recommended), or you sell top-ups later.
+   The price must cover the worst case, plus Stripe's fee (1.5% + 20p on a standard UK card), plus a share of the fixed running cost (about $32 a month, see Cost). You also decide what happens at the cap: listening stops until next month (recommended), or you sell top-ups later.
 2. **Name.** "Bluff" is a working name. The real name is needed before buying a domain, branding the sign-in page and listing on the Chrome Web Store. Trademark and domain checks are yours.
 3. **How the confidence figure is shown.** The callout mockup shows "Confidence 86%". Options: keep the percentage (recommended, it is already designed and tested for contrast); show words only ("Possible" or "Likely"); or show nothing.
 4. **How people sign in.** Microsoft's sign-in service offers email and password (with a self-service password reset) or a one-time code sent by email each time. Recommended: email and password, because the extension renews its sign-in quietly and a code every hour would be tiresome.
@@ -26,8 +26,8 @@ These are the choices only you can make. Each has a recommendation, but nothing 
    - Any secret a script needs is typed by you at a hidden prompt and goes straight into Key Vault. It is never shown, saved in the repo, or pasted back.
 7. **Deleting an account.** Deleting someone's Microsoft sign-in account automatically appears to need a paid Microsoft add-on (the docs call it "M2M Premium"; this is our reading, and task 2 confirms it in the tenant). Recommended: the account page deletes everything we hold straight away and cancels the subscription, and you remove the sign-in account by hand within the month the law allows. Or pay for the add-on.
 8. **New software the build needs.** HANDOFF.md says to ask before adding dependencies. The plan needs these, each from its vendor: `pg` (database), `jose` (checking sign-in tokens), `stripe` (payments), and for the site `next`, `react`, `react-dom`, the shadcn components and `@azure/msal-node` (Microsoft's sign-in library for the site). It also needs PostgreSQL on this Mac for local tests (Homebrew, a few hundred MB, and disk space is low), or a separate test database on Azure instead (recommended, nothing installed locally).
-9. **Database size.** The cheapest Azure database tier ("Burstable", about $18 a month with storage) is described by Microsoft as "not recommended for production workloads". The next tier up is about $75 a month for compute alone. Recommended: start on Burstable while there are few users, and move up before launch traffic grows.
-10. **Making the student credit last while building (options, not decided).** The student subscription has $100 of credit for 12 months, shared with blade-viewer, and is switched off when the credit runs out. At the full baseline (about $31 a month) Bluff alone would use it in about 3 months, and sooner alongside blade-viewer. Ways to stretch it are set out under Cost: the free App Service tier while only you are testing, and stopping the database when not in use. Moving to a paid subscription before launch is a launch-gate item.
+9. **Database size.** The cheapest Azure database tier ("Burstable", about $19 a month with storage) is described by Microsoft as "not recommended for production workloads". The next tier up is about $68 a month for compute alone. Recommended: start on Burstable while there are few users, and move up before launch traffic grows.
+10. **Making the student credit last while building.** Decided: full spec from the start (App Service B1 with Always On, the database always on), see DECISIONS.md. The student subscription has $100 of credit for 12 months, shared with blade-viewer, and is switched off when the credit runs out. At the full baseline (about $32 a month) Bluff alone uses it in about 3 months, and sooner alongside blade-viewer. The cheaper options under Cost were not chosen. Moving to a paid subscription before launch is a launch-gate item.
 
 **Legal items to flag (for your sign-off, not decided here).** Claude Code drafts, you decide or take advice:
 - **Third parties' speech.** Bluff sends the audio of people on screen, who have not agreed to it, to transcription and analysis. You choose the lawful basis under UK GDPR (likely legitimate interests, which needs a written assessment).
@@ -44,7 +44,7 @@ These are the choices only you can make. Each has a recommendation, but nothing 
 No part of the decided stack is replaced.
 
 - **Stack:**
-  - Azure, in UK South.
+  - Azure, in Sweden Central (the student subscription does not allow UK South; see Region).
   - Entra External ID for sign-up and sign-in.
   - Azure Database for PostgreSQL flexible server, with row-level security.
   - Next.js with shadcn/ui, built from the Phase 1 mockups and `design/tokens.css`.
@@ -74,9 +74,14 @@ Key Vault: every secret, read by the site and the API through managed identity
   - Microsoft's limits table confirms B1 supports Always On and about 50,000 WebSocket connections per Linux instance. The Free F1 tier allows 5 and has no Always On.
   - Container Apps also supports WebSockets and costs nothing when idle. Its ingress lists a 240-second request timeout, and the docs don't say whether that applies to WebSockets, which a 1-hour listening session would hit. Not chosen for that reason. Container Apps could be revisited if usage turns out to be bursty.
   - Azure Functions Flex Consumption (used by blade-viewer) has no documented WebSocket support, so it is not used for the API.
-- **Region.** UK South, as planned, unless the student subscription forbids it.
-  - Lewis's blade-viewer scripts note that the student subscription "only allows five EU regions", and blade-viewer runs in Sweden Central. Microsoft's student pages don't list allowed regions.
-  - Task 3 starts with a listing script that shows the subscription's allowed-locations policy. If UK South is not allowed, the builder stops and reports, because the choice of region (and where users' data is processed) is Lewis's.
+- **Region.** Sweden Central (`swedencentral`), chosen by Lewis on 2026-11-14 (DECISIONS.md).
+  - The plan first said UK South. Lewis's `infra/check.sh` run showed the student subscription's "Allowed resource deployment regions" policy permits only swedencentral, polandcentral, denmarkeast, austriaeast and belgiumcentral.
+  - Sweden Central is already in use for blade-viewer.
+  - User data is therefore processed in the EU, not the UK. The privacy policy says so (security item 7), and it is one of the legal items for Lewis.
+- **Resource providers.** `provision.sh` registers the ones Bluff uses that are not yet registered on the subscription.
+  - `check.sh` showed Microsoft.Web and Microsoft.DBforPostgreSQL already registered, and Microsoft.KeyVault and Microsoft.App not registered.
+  - `provision.sh` registers Microsoft.KeyVault.
+  - Microsoft.App (Container Apps) is not used, so it is left unregistered.
 - **The Phase 2 proxy becomes the API.** `server.js`, `scribe-relay.js`, `analyser.js` and `stable-partials.js` move over unchanged in behaviour. What changes:
   - It listens on the App Service port instead of 127.0.0.1:8787.
   - It accepts websocket upgrades only from the published extension's `chrome-extension://<id>` origin.
@@ -124,32 +129,32 @@ Key Vault: every secret, read by the site and the API through managed identity
 
 ## Cost
 
-Azure prices are list prices for UK South, pay as you go, in US dollars before VAT, from Microsoft's public Retail Prices API on 2026-11-14. Monthly figures use 730 hours.
+Azure prices are list prices for Sweden Central, pay as you go, in US dollars before VAT, from Microsoft's public Retail Prices API on 2026-11-14. Monthly figures use 730 hours.
 
 | Fixed monthly item | Choice | Cost |
 |---|---|---|
 | App Service plan (site and API on one plan) | Basic B1, Linux, $0.018 an hour | $13.14 |
-| PostgreSQL flexible server | Burstable B1ms, $0.019 an hour | $13.87 |
-| PostgreSQL storage | 32 GiB minimum, $0.133 per GiB-month; backup up to the storage size is free | $4.26 |
+| PostgreSQL flexible server | Burstable B1ms, $0.0199 an hour | $14.53 |
+| PostgreSQL storage | 32 GiB minimum, $0.1369 per GiB-month; backup up to the storage size is free | $4.38 |
 | Key Vault | Standard, $0.03 per 10,000 operations | under $0.10 |
 | Entra External ID | free for the first 50,000 monthly active users | $0 |
-| **Azure baseline** | | **about $31.30 a month** |
+| **Azure baseline** | | **about $32.15 a month** |
 | ElevenLabs Creator (already paid) | $22 a month | $22 |
 | Chrome Web Store | one-off registration fee (amount not shown on the page read) | one-off |
 | Domain | depends on the name | Lewis |
 
 - **Student credit runway.** Azure for Students gives "$100 in Azure credits" that are "valid for one year", and "If you exhaust your available credits, your Azure subscription will be disabled" (sources at the end). The credit is shared with blade-viewer, whose own README estimates its database at about $15 to $20 a month.
-  - At the full baseline, Bluff alone uses $100 in about 3.2 months ($100 / $31.30).
+  - At the full baseline, Bluff alone uses $100 in about 3.1 months ($100 / $32.15).
   - With blade-viewer's database alongside, the credit lasts about 2 months. That is an estimate; Cost Management in the portal gives the real figure.
 - **Cheaper while building (options for Lewis, not decisions).** Lewis is the only user until launch.
   - **Free App Service tier (F1) for both apps.** Saves $13.14 a month. Linux F1 allows 5 WebSocket connections, 60 CPU minutes a day and no Always On (Microsoft's limits table), which is enough for one tester. The plan moves to B1 before anyone else uses it.
-  - **Stop the database when not in use.** Compute is charged by the hour, so 40 hours a week of running time costs about $3.30 a month instead of $13.87. Storage ($4.26) is still charged.
+  - **Stop the database when not in use.** Compute is charged by the hour, so 40 hours a week of running time costs about $3.45 a month instead of $14.53. Storage ($4.38) is still charged.
     - Lewis's blade-viewer notes say Azure restarts a stopped server by itself after 7 days. Microsoft's page on stopping a server was not found, so this is not confirmed.
     - A `infra/db-stop.sh` and `infra/db-start.sh` pair would make this one command each.
   - **Free database hours.** The student page lists "750 hours of Flexible Server: Burstable B1MS" a month for 12 months, for new customers. That covers one always-on server, and blade-viewer's database probably already uses it, so the plan counts it as not available to Bluff. The alternative, a second database on blade-viewer's existing server, would mix the two projects; it is listed only as an option.
   - **Container Apps or Flex Consumption.** Not used while their WebSocket behaviour is unconfirmed (see Hosting).
-  - **With F1 and the database stopped when idle:** about $8 a month ($3.30 + $4.26 + Key Vault), so the credit would last the rest of its 12 months even alongside blade-viewer.
-- **Upgrade option.** General Purpose PostgreSQL (1 vCore Ddsv5, $0.103 an hour) is about $75 a month for compute.
+  - **With F1 and the database stopped when idle:** about $8 a month ($3.45 + $4.38 + Key Vault), so the credit would last the rest of its 12 months even alongside blade-viewer.
+- **Upgrade option.** General Purpose PostgreSQL (1 vCore Ddsv5, $0.0935 an hour) is about $68 a month for compute.
 - **Not counted.** Azure Monitor and Application Insights are not in the baseline, and the free allowance was not confirmed. The plan uses the built-in App Service logs only.
 - **Per user, running.** $0.51 per listening hour, measured in Phase 2 (Claude Haiku $0.115 to $0.125 an hour at the 2 s cap, plus Scribe at $0.39 an hour, the price on ElevenLabs' page when it was measured).
   - On 2026-11-14 the page shows $0.22 an hour for Scribe realtime, which would make it about $0.34. The first month's bill settles which applies.
@@ -169,7 +174,7 @@ Azure prices are list prices for UK South, pay as you go, in US dollars before V
     - Reading and running each `infra/` script, and pasting back the listing output.
     - Typing secrets at hidden prompts.
   - **Ongoing upkeep:** database version upgrades, App Service runtime updates and certificate renewal for the custom domain.
-  - **Fixed cost:** about $31 a month from day one, even with no users.
+  - **Fixed cost:** about $32 a month from day one, even with no users.
 
 ## Constraints the plan handles
 
@@ -194,7 +199,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
    - the allowed-locations policy, if any;
    - the resource groups.
 
-   Lewis reads it, runs it and pastes the output back. Check: the output shows the Azure for Students subscription as the active one, and whether UK South is allowed. The script makes no change, and the builder runs no `az` command.
+   Lewis reads it, runs it and pastes the output back. Check: the output shows the Azure for Students subscription as the active one, and whether UK South is allowed. The script makes no change, and the builder runs no `az` command. Done 2026-11-14: UK South is not allowed, and Lewis chose Sweden Central.
 2. **Sign-in proof.** Lewis creates the External ID tenant and the three app registrations from written steps, and signs in by hand when asked (the builder never types credentials on Microsoft's sign-in page). The builder adds `identity` and the flow to a branch of the extension, and a small local token check. Check: a real access token is obtained through `launchWebAuthFlow` with PKCE, is validated locally (signature, issuer, audience, scope, expiry), and is renewed silently with `interactive: false`. If it fails, stop and report the error.
    - **Risk: the university may block tenant creation.** Microsoft's docs say creating an external tenant needs "An Azure subscription" and "at least the Tenant Creator role scoped to the subscription or to a resource group within the subscription".
    - A directory admin can also turn on "Restrict non-admin users from creating tenants", which "restricts creation of Microsoft Entra tenants to anyone assigned at least the Tenant Creator role". Newcastle University's directory may have that turned on.
@@ -202,8 +207,8 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
    - If creation is blocked, or the steps would need anything from the university's IT team, the builder stops and reports to Lewis. It does not try a different directory, a trial tenant or another sign-in provider.
    - The docs also offer a 30-day trial tenant without a subscription. It is not used, because it expires.
 3. **Azure resources.** The builder writes `infra/provision.sh`, which is safe to re-run and creates:
-   - The resource group `rg-bluff`, in UK South or the region Lewis chose after task 1.
-   - The App Service plan with two apps: F1 or B1, per decision 10.
+   - The resource group `rg-bluff`, in Sweden Central. Task 2's first step already creates the group and registers Microsoft.KeyVault, because the tenant is linked to that group.
+   - The App Service plan (B1, Always On) with two apps, per decision 10.
    - PostgreSQL B1ms, plus a test database.
    - Key Vault.
    - The managed identities and their Key Vault roles.
@@ -278,8 +283,8 @@ Read on 2026-11-14.
 - Branding, https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-customize-branding-customers.
 
 **Azure:**
-- Azure Retail Prices API, https://prices.azure.com/api/retail/prices, filtered to `uksouth`:
-  - PostgreSQL B1MS $0.019 an hour; storage $0.133 per GB-month; Ddsv5 1 vCore $0.103 an hour.
+- Azure Retail Prices API, https://prices.azure.com/api/retail/prices, filtered to `swedencentral` (UK South figures were used before the region changed; they were within a few per cent):
+  - PostgreSQL B1MS $0.0199 an hour; storage $0.1369 per GB-month; Ddsv5 1 vCore $0.0935 an hour.
   - App Service Basic B1 Linux $0.018 an hour.
   - Key Vault $0.03 per 10K operations.
   - Container Apps meters.
