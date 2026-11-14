@@ -78,6 +78,11 @@ Key Vault: every secret, read by the site and the API through managed identity
   - The plan first said UK South. Lewis's `infra/check.sh` run showed the student subscription's "Allowed resource deployment regions" policy permits only swedencentral, polandcentral, denmarkeast, austriaeast and belgiumcentral.
   - Sweden Central is already in use for blade-viewer.
   - User data is therefore processed in the EU, not the UK. The privacy policy says so (security item 7), and it is one of the legal items for Lewis.
+  - **The database is in Poland Central (`polandcentral`).** The first `provision.sh` run had its B1ms server refused in Sweden Central with "SkuNotAvailable: Specified SKU is not supported in this region". That is a capacity limit on this subscription: B1ms is still listed for the region, and blade-viewer hit the same thing.
+    - Lewis chose Poland Central, where blade-viewer's B1ms server runs, at the same list price ($0.0199 an hour; storage $0.137 per GB-month).
+    - The apps and Key Vault stay in Sweden Central.
+    - Every database call from the API crosses between the two regions, which adds roughly 20 ms per round trip (an estimate, not measured). The audio path doesn't touch the database. Only connection setup, the entitlement check and the 60-second usage update do, so it shouldn't affect flag latency.
+    - Both regions are in the EU.
 - **Resource providers.** `provision.sh` registers the ones Bluff uses that are not yet registered on the subscription.
   - `check.sh` showed Microsoft.Web and Microsoft.DBforPostgreSQL already registered, and Microsoft.KeyVault and Microsoft.App not registered.
   - `provision.sh` registers Microsoft.KeyVault.
@@ -218,7 +223,8 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
 3. **Azure resources.** The builder writes `infra/provision.sh`, which is safe to re-run and creates:
    - The resource group `rg-bluff`, in Sweden Central (already created by the first part of the script).
    - Key Vault in RBAC mode. Lewis gets Key Vault Secrets Officer on it so the script can store secrets.
-   - PostgreSQL flexible server B1ms (32 GB, version 16) with databases `bluff` and `bluff_test`. Its firewall allows only Azure services and Lewis's current IP address.
+   - PostgreSQL flexible server B1ms (32 GB, version 16) with databases `bluff` and `bluff_test`, in Poland Central (see Region). Its firewall allows only Azure services and Lewis's current IP address.
+   - If Azure refuses the database, the script stops with Azure's reason. It polls the server, and if the server vanishes it reads the failure from the activity log. A re-run then reuses the stored password, and never makes a second one.
    - The App Service plan (B1 Linux) with two apps, `site` and `api`, per decision 10. Both have Always On, WebSockets, HTTPS only, TLS 1.2 at least and FTP off. Each has a system-assigned identity with Key Vault Secrets User on the vault.
    - Two secrets: the database admin password and the test pass (task 5).
 

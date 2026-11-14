@@ -174,10 +174,10 @@ Claude Code will tell you when this is ready.
 
 ## Step 3: create Bluff's resources (creates things, costs about $32 a month)
 
-This creates everything Bluff runs on, in `rg-bluff`, Sweden Central:
-- **Key Vault**, for the secrets.
-- **The database**, PostgreSQL B1ms, with the databases `bluff` and `bluff_test`.
-- **The website plan**, App Service B1, with two apps: the site and the API.
+This creates everything Bluff runs on, in `rg-bluff`:
+- **Key Vault**, for the secrets, in Sweden Central.
+- **The database**, PostgreSQL B1ms, with the databases `bluff` and `bluff_test`, in **Poland Central**. Sweden Central refused it for lack of capacity on this subscription, as it did for blade-viewer.
+- **The website plan**, App Service B1, with two apps: the site and the API, in Sweden Central.
 
 From then on it uses the shared student credit, about $32 a month, so the credit lasts about 3 months alongside blade-viewer's spend.
 
@@ -193,7 +193,7 @@ It also makes two secrets: the database's admin password, and the test pass Bluf
    It takes about 15 to 25 minutes, mostly creating the database. You may see "waiting for Key Vault access to apply" a few times near the start, which is normal.
 2. Run `bash infra/check.sh` and paste its output back. It lists the resources and their settings, and the secret names but never their values.
 
-It is safe to run again: anything that already exists is kept, and the secrets are never replaced. If it stops with a "STOP:" line or an error, paste the whole message back to Claude Code.
+It is safe to run again: anything that already exists is kept, and the secrets are never replaced. If Azure refuses the database, the script stops within a minute or so with Azure's reason. If it stops with a "STOP:" line or an error, paste the whole message back to Claude Code.
 
 ## Later steps
 

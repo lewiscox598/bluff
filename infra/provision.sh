@@ -2,12 +2,12 @@
 # Create Bluff's Azure resources (plan task 3, full spec per decision 10). Lewis reads and runs this
 # himself, signed in as himself. Claude Code never runs it.
 #
-# Creates, in resource group rg-bluff in Sweden Central:
+# Creates, in resource group rg-bluff (Sweden Central, except the database):
 #   - Key Vault (RBAC mode), with Lewis as Key Vault Secrets Officer so the script can store secrets;
 #   - two generated secrets, stored straight into Key Vault: the database admin password and the
 #     test pass (plan task 5). Nobody types or sees either;
-#   - PostgreSQL flexible server, Burstable B1ms, 32 GB, with databases bluff and bluff_test,
-#     reachable only from Azure services and this Mac's current IP address;
+#   - PostgreSQL flexible server, Burstable B1ms, 32 GB, with databases bluff and bluff_test, in Poland
+#     Central (PG_LOCATION), reachable only from Azure services and this Mac's current IP address;
 #   - an App Service plan, Basic B1 Linux, with two apps (site and api): Always On, WebSockets,
 #     HTTPS only, TLS 1.2 at least, FTP off, each with its own identity and Key Vault Secrets User.
 #
@@ -21,6 +21,9 @@ set -euo pipefail
 
 LOCATION="swedencentral" # the student subscription does not allow uksouth (DECISIONS.md, 2026-11-14)
 RESOURCE_GROUP="rg-bluff"
+# The database only goes elsewhere: B1ms was refused in swedencentral with SkuNotAvailable, a capacity limit
+# on this subscription that blade-viewer also hit (DECISIONS.md, 2026-11-14). Override with PG_LOCATION=...
+PG_LOCATION="${PG_LOCATION:-polandcentral}"
 PG_ADMIN="bluffadmin"
 PG_VERSION="16"
 NODE_RUNTIME="NODE:22-lts"
@@ -37,7 +40,7 @@ fi
 # Names that must be unique across Azure get a short suffix from the subscription ID.
 SUFFIX=$(printf '%s' "$sub_id" | shasum | cut -c1-6)
 VAULT="kv-bluff-$SUFFIX"
-PG_SERVER="bluff-db-$SUFFIX"
+PG_SERVER="bluff-db-$PG_LOCATION-$SUFFIX" # region in the name: a failed attempt can hold its name for a while
 PLAN="plan-bluff"
 SITE_APP="bluff-site-$SUFFIX"
 API_APP="bluff-api-$SUFFIX"
@@ -93,11 +96,13 @@ for attempt in $(seq 1 18); do
 done
 
 echo "== Secrets (generated here, stored straight into Key Vault, never shown)"
+pg_password_new=""
 if secret_exists pg-admin-password; then
   echo "   pg-admin-password: kept"
 else
   pg_password="$(openssl rand -hex 24)Aa1-" # hex, plus the upper-case and symbol classes Azure's password rule asks for
   store_secret pg-admin-password "$pg_password"
+  pg_password_new=1
   echo "   pg-admin-password: stored"
 fi
 if secret_exists bluff-test-pass; then
@@ -107,15 +112,25 @@ else
   echo "   bluff-test-pass: stored"
 fi
 
-echo "== PostgreSQL $PG_SERVER (Burstable B1ms, 32 GB; creation takes 5 to 15 minutes)"
-if ! az postgres flexible-server show --name "$PG_SERVER" --resource-group "$RESOURCE_GROUP" --output none 2>/dev/null; then
-  if [[ -z "${pg_password:-}" ]]; then
-    echo "STOP: the server does not exist but a password was already stored. Paste this back to Claude Code."
+echo "== PostgreSQL $PG_SERVER in $PG_LOCATION (Burstable B1ms, 32 GB; creation takes 5 to 15 minutes)"
+server_url="https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.DBforPostgreSQL/flexibleServers/$PG_SERVER?api-version=2024-08-01"
+if az postgres flexible-server show --name "$PG_SERVER" --resource-group "$RESOURCE_GROUP" --output none 2>/dev/null; then
+  if [[ -n "$pg_password_new" ]]; then
+    echo "STOP: the server exists, but its password was not in Key Vault, so the one just stored cannot be"
+    echo "confirmed to match. Nothing else was changed. Paste this back to Claude Code."
     exit 1
+  fi
+  echo "   kept"
+else
+  if [[ -z "$pg_password_new" ]]; then
+    # A re-run after a failed create: reuse the stored password. It goes from az's output straight into
+    # a variable, never onto the screen or a command line.
+    pg_password=$(az keyvault secret show --vault-name "$VAULT" --name pg-admin-password --query value -o tsv)
+    echo "   reusing the stored pg-admin-password"
   fi
   # Created through the REST API so the password travels in a request body read from a pipe,
   # not as a command-line argument.
-  body=$(jq -n --arg loc "$LOCATION" --arg user "$PG_ADMIN" --rawfile pass <(printf '%s' "$pg_password") --arg ver "$PG_VERSION" '{
+  body=$(jq -n --arg loc "$PG_LOCATION" --arg user "$PG_ADMIN" --rawfile pass <(printf '%s' "$pg_password") --arg ver "$PG_VERSION" '{
     location: $loc,
     sku: { name: "Standard_B1ms", tier: "Burstable" },
     properties: {
@@ -127,14 +142,38 @@ if ! az postgres flexible-server show --name "$PG_SERVER" --resource-group "$RES
       authConfig: { passwordAuth: "Enabled", activeDirectoryAuth: "Disabled" }
     }
   }')
-  az rest --method put \
-    --url "https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.DBforPostgreSQL/flexibleServers/$PG_SERVER?api-version=2024-08-01" \
-    --body @<(printf '%s' "$body") --output none
+  az rest --method put --url "$server_url" --body @<(printf '%s' "$body") --output none
   unset body
-  for _ in $(seq 1 90); do
-    state=$(az postgres flexible-server show --name "$PG_SERVER" --resource-group "$RESOURCE_GROUP" --query state -o tsv 2>/dev/null || true)
-    [[ "$state" == "Ready" ]] && break
+  # Poll the server itself. A server that has vanished means the create failed: read Azure's reason from
+  # the activity log and stop. Every poll prints what it saw.
+  missing=0
+  state=""
+  for poll in $(seq 1 90); do
     sleep 20
+    if server=$(az rest --method get --url "$server_url" --output json 2>/dev/null); then
+      state=$(jq -r '.properties.state // "unknown"' <<<"$server")
+      echo "   poll $poll: $state"
+      [[ "$state" == "Ready" ]] && break
+      if [[ "$state" == "Failed" || "$state" == "Disabled" || "$state" == "Dropping" ]]; then
+        echo "STOP: the database server went to $state. Paste this back to Claude Code."
+        exit 1
+      fi
+    else
+      missing=$((missing + 1))
+      reason=$(az monitor activity-log list --resource-group "$RESOURCE_GROUP" --offset 2h --output json \
+        | jq -r --arg s "$PG_SERVER" '[.[] | select((.resourceId // "" | ascii_downcase | contains($s)) and .status.value == "Failed")
+            | (.properties.statusMessage // "") | (fromjson? // .) | if type == "object" then "\(.error.code // .code // ""): \(.error.message // .message // "")" else tostring end][0] // empty')
+      if [[ -n "$reason" ]]; then
+        echo "STOP: Azure refused the database server: ${reason:0:400}"
+        echo "Nothing is left of it. Paste this back to Claude Code."
+        exit 1
+      fi
+      echo "   poll $poll: server not visible yet ($missing of 6)"
+      if [[ $missing -ge 6 ]]; then
+        echo "STOP: the database server has not appeared after 2 minutes and Azure records no reason yet. Paste this back to Claude Code."
+        exit 1
+      fi
+    fi
   done
   if [[ "$state" != "Ready" ]]; then
     echo "STOP: the database server is not ready after 30 minutes (state: ${state:-unknown}). Paste this back to Claude Code."
