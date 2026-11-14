@@ -53,7 +53,8 @@ export function quoteEnd(words, quote) {
   return null;
 }
 
-export function createLatencyLog({ log = console.log, now = Date.now } = {}) {
+// showText: include quote text in log lines. Off in production (task P3-05), where logs hold no transcript.
+export function createLatencyLog({ log = console.log, now = Date.now, showText = true } = {}) {
   const sent = [];
   const received = [];
   const partials = [];
@@ -119,7 +120,7 @@ export function createLatencyLog({ log = console.log, now = Date.now } = {}) {
         ? `speech end unknown: no send time for the frame at ${f.wordEnd.toFixed(2)} s of audio`
         : `speech end ${new Date(t.speechEnd).toISOString()} (word end ${f.wordEnd.toFixed(2)} s of audio)`;
     }
-    log(`latency: flag ${f.id} ${complete ? '' : 'INCOMPLETE '}"${f.fallacy}" total ${seconds(total)} s | ${where} | ${parts.join(' | ')} | quote "${f.quote}"`);
+    log(`latency: flag ${f.id} ${complete ? '' : 'INCOMPLETE '}"${f.fallacy}" total ${seconds(total)} s | ${where} | ${parts.join(' | ')}${showText ? ` | quote "${f.quote}"` : ''}`);
   }
 
   function check(f) {

@@ -1,5 +1,6 @@
 // Offscreen document. Holds the tab's audio stream, plays it back to the user, and streams it
-// to the local proxy. Playback is connected first and nothing in the streaming path feeds back
+// to the Bluff API. The first message on the socket is the test pass (plan task 5); audio follows only
+// after the API answers {type:'ready'}. The pass is held in memory here and never logged. Playback is connected first and nothing in the streaming path feeds back
 // into it, so a closed proxy or a failed worklet leaves the tab audible.
 
 const PROXY_URL = 'ws://127.0.0.1:8787';
@@ -11,22 +12,25 @@ function connectPlayback(context, source) {
   source.connect(context.destination);
 }
 
-async function startStreaming(current) {
+async function startStreaming(current, testPass) {
   const socket = new WebSocket(PROXY_URL);
   current.socket = socket;
+  current.ready = false;
+  socket.addEventListener('open', () => socket.send(JSON.stringify({ type: 'auth', pass: testPass })));
   socket.addEventListener('error', () => console.error('Bluff: proxy connection failed.'));
   // A drop while still capturing is shown on the badge, so it can be seen without the console.
   // The tab stays audible; only the analysis has stopped.
   socket.addEventListener('close', ({ code, reason }) => {
     if (capture !== current) return;
     console.error(`Bluff: ${new Date().toISOString()} proxy connection closed (code ${code}${reason ? `, ${reason}` : ''}). Not retrying; analysis has stopped.`);
-    chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId });
+    chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId, code });
   });
   // Text messages from the proxy carry flags. Pass them to the service worker for the captured tab.
   socket.addEventListener('message', ({ data }) => {
     if (typeof data !== 'string' || capture !== current) return;
     let message;
     try { message = JSON.parse(data); } catch { return console.error('Bluff: the proxy sent a message that is not JSON.'); }
+    if (message.type === 'ready') current.ready = true;
     if (message.type === 'flags' && Array.isArray(message.flags)) {
       chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags: message.flags });
     }
@@ -44,7 +48,8 @@ async function startStreaming(current) {
   const worklet = new AudioWorkletNode(current.context, 'pcm-worklet', { numberOfOutputs: 0 });
   let frames = 0;
   worklet.port.onmessage = ({ data }) => {
-    if (socket.readyState !== WebSocket.OPEN) return;
+    // Nothing is sent before the API has accepted the pass and checked the subscription.
+    if (socket.readyState !== WebSocket.OPEN || !current.ready) return;
     socket.send(data);
     socket.send(JSON.stringify({ type: 'frame', n: frames, at: Date.now() }));
     frames += 1;
@@ -52,7 +57,7 @@ async function startStreaming(current) {
   current.source.connect(worklet);
 }
 
-async function startCapture(tabId, streamId) {
+async function startCapture(tabId, streamId, testPass) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       mandatory: {
@@ -72,7 +77,7 @@ async function startCapture(tabId, streamId) {
     chrome.runtime.sendMessage({ target: 'background', type: 'capture-ended', tabId });
   });
 
-  startStreaming(capture).catch((error) => console.error('Bluff: streaming did not start.', error));
+  startStreaming(capture, testPass).catch((error) => console.error('Bluff: streaming did not start.', error));
 }
 
 async function stopCapture() {
@@ -93,7 +98,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'start') {
-    startCapture(message.tabId, message.streamId)
+    startCapture(message.tabId, message.streamId, message.testPass)
       .then(() => sendResponse({ capturing: true }))
       .catch((error) => sendResponse({ capturing: false, error: String(error) }));
     return true;

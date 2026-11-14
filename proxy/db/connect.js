@@ -31,3 +31,34 @@ export async function withUser(db, userId, fn) {
     throw error;
   }
 }
+
+// A pool of bluff_app connections for the API.
+export function appPool() {
+  for (const name of ['PGHOST', 'PGDATABASE', 'BLUFF_APP_DB_PASSWORD']) {
+    if (!process.env[name]) throw new Error(`${name} is not set.`);
+  }
+  const pool = new pg.Pool({
+    host: process.env.PGHOST,
+    database: process.env.PGDATABASE,
+    user: 'bluff_app',
+    password: process.env.BLUFF_APP_DB_PASSWORD,
+    ssl: { rejectUnauthorized: true },
+    max: 5,
+  });
+  // An idle connection that drops raises an error on the pool; unhandled, it would end the process.
+  pool.on('error', (error) => console.log(`database pool: ${error.message}`));
+  return pool;
+}
+
+// Entitlement is read only from the database, which only the billing role (driven by Stripe webhooks, or
+// for the test user the explicit db.sh entitle-test-user form) can change. The client never decides it.
+export const ENTITLED_STATUSES = ['active', 'trialing'];
+export async function isEntitled(pool, userId) {
+  const db = await pool.connect();
+  try {
+    const { rows } = await withUser(db, userId, (tx) => tx.query('SELECT status FROM subscriptions WHERE user_id = $1', [userId]));
+    return rows.length === 1 && ENTITLED_STATUSES.includes(rows[0].status);
+  } finally {
+    db.release();
+  }
+}

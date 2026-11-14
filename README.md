@@ -2,21 +2,15 @@
 
 Bluff is a working name. This is the Stage 1 proof of concept: a Chrome extension and a local proxy that flag possible logical fallacies in the audio of the current tab. For now, clicking the extension's toolbar button captures the current tab and plays it back, with ON on the badge, and streams it to the proxy as 16 kHz mono PCM16. Clicking again stops. The proxy logs how the frames arrive, relays them to ElevenLabs Scribe realtime (`scribe_v2_realtime`, VAD commits) and logs the partial and committed transcript with timestamps. Each sentence feeds the fallacy analyser (Claude Haiku, `claude-haiku-5-5`) as soon as it ends in the partial transcript, at most once every 4 seconds, and its flags are logged and sent back to the extension, which shows them as callouts over the tab's video player (or the top right of the page if there is no video). Stopping capture clears them. The proxy never writes audio to disk and never logs a key. Scribe realtime is billed for every second of audio sent, silence included.
 
-## Run the proxy
+## Run the API locally
 
-Needs Node 20 or later.
+Since Phase 3 task 5 the proxy is the Bluff API, and it needs the database and the test pass, which live in Azure. Start it with `bash infra/api-local.sh`, signed in to Azure, from the repo root.
+- **Secrets.** It reads the test pass and the database password from Key Vault into the API's own environment, and the two vendor keys from `.env`.
+- **What it accepts.** It listens on 127.0.0.1:8787 and accepts only the Bluff extension (its fixed ID), and only after the extension sends the test pass as its first message and the test user's subscription is active. Refusals close the connection with a reason, which shows on the badge's tooltip.
+- **Logs.** They hold no transcript or quote text. For local debugging only, `BLUFF_DEBUG_TRANSCRIPTS=1 bash infra/api-local.sh` turns the Phase 2 text logging back on. The soak summary needs this mode, because it reads the flag lines.
+- **Scribe sessions.** If ElevenLabs closes the session while the extension is connected, the API opens a new session without dropping the extension. After three sessions in a row that fail to start, it closes the extension's socket.
 
-```
-cd proxy
-npm install
-npm start
-```
-
-`npm start` runs `node --env-file=../.env server.js`, so `ELEVENLABS_API_KEY` must be set in `.env` (see Keys). It listens on 127.0.0.1:8787 and only accepts websocket connections from a `chrome-extension://` origin. If ElevenLabs closes the session while the extension is connected, the proxy logs it and opens a new session without dropping the extension; after three sessions in a row that fail to start, it closes the extension's socket. If the extension loses the proxy, the badge shows OFF.
-
-`npm start` needs both `ELEVENLABS_API_KEY` and `ANTHROPIC_API_KEY` in `.env`.
-
-Run the tests with `npm test`. They are silent and make no network calls.
+Run the offline tests with `npm test` in `proxy/`. They are silent and make no network calls. The live database tests run through `bash infra/db.sh test bluff_test` (see `infra/README.md`).
 
 The live analyser check makes two paid calls to Claude Haiku (about a tenth of a cent): `node --env-file=../.env check-analyser.live.js`.
 

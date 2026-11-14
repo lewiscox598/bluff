@@ -3,8 +3,10 @@
 # or by Lewis. Claude Code never runs it.
 #
 #   bash infra/db.sh migrate bluff_test   apply the migrations to the test database
-#   bash infra/db.sh test bluff_test      run the live row-level security tests (bluff_test only)
+#   bash infra/db.sh test bluff_test      run the live tests: row-level security and the API (bluff_test only)
 #   bash infra/db.sh migrate bluff        apply the migrations to the real database
+#   bash infra/db.sh entitle-test-user bluff   set the fixed test user's subscription to active (one row,
+#                                         as the billing role; the test pass then streams)
 #
 # Secrets: the passwords are read from Key Vault into shell variables (az's output goes straight into a
 # command substitution, never to the screen), then exported only inside a subshell that becomes the one
@@ -19,49 +21,20 @@
 set -euo pipefail
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
-RESOURCE_GROUP="rg-bluff"
 action=${1:-}
 database=${2:-}
 case "$action $database" in
-  "migrate bluff"|"migrate bluff_test"|"test bluff_test") ;;
+  "migrate bluff"|"migrate bluff_test"|"test bluff_test"|"entitle-test-user bluff"|"entitle-test-user bluff_test") ;;
   *)
-    echo "Usage: bash infra/db.sh migrate bluff_test | test bluff_test | migrate bluff"
+    echo "Usage: bash infra/db.sh migrate bluff_test | test bluff_test | migrate bluff | entitle-test-user bluff | entitle-test-user bluff_test"
     echo "(The live tests run only against bluff_test.)"
     exit 1 ;;
 esac
 
-sub_id=$(az account show --query id -o tsv)
-quota=$(az rest --method get --url "https://management.azure.com/subscriptions/$sub_id?api-version=2022-12-01" \
-  --query subscriptionPolicies.quotaId -o tsv)
-if [[ "$quota" != AzureForStudents* ]]; then
-  echo "STOP: the active subscription is not Azure for Students. Nothing was changed."
-  exit 2
-fi
-SUFFIX=$(printf '%s' "$sub_id" | shasum | cut -c1-6)
-VAULT="kv-bluff-$SUFFIX"
-
-servers=$(az postgres flexible-server list --resource-group "$RESOURCE_GROUP" --query '[].name' -o tsv)
-if [[ $(wc -w <<<"$servers") -ne 1 ]]; then
-  echo "STOP: expected exactly one database server in $RESOURCE_GROUP, found: ${servers:-none}. Paste this back to Claude Code."
-  exit 1
-fi
-server=$servers
-host=$(az postgres flexible-server show --name "$server" --resource-group "$RESOURCE_GROUP" --query fullyQualifiedDomainName -o tsv)
+# Finds the server and vault, refreshes the firewall rule, and defines read_secret.
+source "$(dirname "$0")/common.sh"
 echo "== $action $database on $server"
 
-# The firewall admits this Mac by IP address, which changes between networks.
-my_ip=$(curl -fsS https://api.ipify.org)
-rule_ip=$(az rest --method get --output tsv --query properties.startIpAddress \
-  --url "https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.DBforPostgreSQL/flexibleServers/$server/firewallRules/lewis-mac?api-version=2024-08-01")
-if [[ "$rule_ip" != "$my_ip" ]]; then
-  echo "   this Mac's IP address has changed: updating the firewall rule lewis-mac (no cost)"
-  az postgres flexible-server firewall-rule create --server-name "$server" --resource-group "$RESOURCE_GROUP" \
-    --name lewis-mac --start-ip-address "$my_ip" --end-ip-address "$my_ip" --output none
-fi
-
-read_secret() {
-  az keyvault secret show --vault-name "$VAULT" --name "$1" --query value -o tsv
-}
 app_password=$(read_secret bluff-app-db-password)
 billing_password=$(read_secret bluff-billing-db-password)
 
@@ -78,13 +51,21 @@ if [[ "$action" == migrate ]]; then
     exit 1
   fi
   unset admin_password
-else
+elif [[ "$action" == test ]]; then
   if ! (
     export PGHOST="$host" PGDATABASE="$database"
     export BLUFF_APP_DB_PASSWORD="$app_password" BLUFF_BILLING_DB_PASSWORD="$billing_password"
-    exec node --test db/rls.live.js
+    exec node --test db/rls.live.js db/api.live.js
   ); then
     echo "STOP: the live tests on $database failed (see above). Paste this back to Claude Code."
+    exit 1
+  fi
+else
+  if ! (
+    export PGHOST="$host" PGDATABASE="$database" BLUFF_BILLING_DB_PASSWORD="$billing_password"
+    exec node db/entitle-test-user.js
+  ); then
+    echo "STOP: setting the test user's subscription in $database failed (see above). Paste this back to Claude Code."
     exit 1
   fi
 fi

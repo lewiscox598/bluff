@@ -1,0 +1,147 @@
+// Offline tests for the API's front door (plan task 5; security items 4, 5 and 7 as they apply here).
+// A real websocket server on 127.0.0.1 with Scribe and Claude replaced by a fake session, and the
+// database by a fake entitlement check. Every refusal must happen before any session starts.
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import { EXTENSION_ORIGIN, MAX_MESSAGE_BYTES, TEST_USER_ID, createApi, createRateLimiter, passMatches } from './api.js';
+
+const PASS = 'a'.repeat(64);
+let entitled = true;
+let checkFails = false;
+const sessions = [];
+const checked = [];
+
+function makeServer(overrides = {}) {
+  return createApi({
+    testPass: PASS,
+    isEntitled: async (userId) => { checked.push(userId); if (checkFails) throw new Error('database down'); return entitled; },
+    startSession: () => {
+      const s = { audio: [], text: [], closed: false };
+      sessions.push(s);
+      return { onAudio: (f) => s.audio.push(f.length), onText: (m) => s.text.push(m.type), close: () => { s.closed = true; } };
+    },
+    log: () => {},
+    authTimeoutMs: 150,
+    limiter: createRateLimiter({ max: 3 }),
+    ...overrides,
+  });
+}
+
+async function listen(server) {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return `ws://127.0.0.1:${server.address().port}`;
+}
+
+// Opens a socket, sends the given messages once open, and resolves with how it ended.
+function attempt(url, { origin = EXTENSION_ORIGIN, send = [], path = '' } = {}) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(url + path, { origin });
+    const received = [];
+    ws.on('open', () => send.forEach((m) => ws.send(m)));
+    ws.on('message', (data) => {
+      received.push(String(data));
+      if (String(data).includes('"ready"')) setTimeout(() => ws.close(1000), 50);
+    });
+    ws.on('unexpected-response', (_req, res) => resolve({ http: res.statusCode }));
+    ws.on('close', (code, reason) => resolve({ code, reason: String(reason), received }));
+    ws.on('error', () => {});
+  });
+}
+
+let server;
+let url;
+before(async () => { server = makeServer(); url = await listen(server); });
+after(() => server.close());
+
+const auth = (pass) => JSON.stringify({ type: 'auth', pass });
+
+test('the pass comparison is exact and fails closed', () => {
+  assert.equal(passMatches(PASS, PASS), true);
+  for (const candidate of [PASS.slice(1), `${PASS}a`, 'b'.repeat(64), '', undefined, null, 42]) assert.equal(passMatches(PASS, candidate), false, String(candidate));
+  assert.equal(passMatches('', ''), false);
+  assert.equal(passMatches(undefined, undefined), false);
+});
+
+test('every refusal closes before any session starts', async () => {
+  const cases = [
+    ['wrong origin', { origin: 'https://evil.example' }, { http: 403 }],
+    ['another extension', { origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' }, { http: 403 }],
+    ['no auth message (late)', {}, { code: 4401 }],
+    ['pass only in the URL', { path: `/?pass=${PASS}` }, { code: 4401 }],
+    ['audio before auth', { send: [Buffer.alloc(3200)] }, { code: 4401 }],
+    ['another message type first', { send: [JSON.stringify({ type: 'frame', n: 0, at: 1 })] }, { code: 4401 }],
+    ['not JSON first', { send: ['hello'] }, { code: 4401 }],
+    ['wrong pass', { send: [auth('b'.repeat(64))] }, { code: 4403 }],
+    ['oversized message before auth', { send: [Buffer.alloc(MAX_MESSAGE_BYTES + 1)] }, { code: 1009 }],
+  ];
+  for (const [name, options, expected] of cases) {
+    const before = sessions.length;
+    const result = await attempt(url, options);
+    if (expected.http) assert.equal(result.http, expected.http, name);
+    else assert.equal(result.code, expected.code, `${name}: ${JSON.stringify(result)}`);
+    assert.equal(sessions.length, before, `${name}: a session started`);
+  }
+});
+
+test('no subscription, or a failed check, refuses after the pass and before any session', async () => {
+  entitled = false;
+  const refused = await attempt(url, { send: [auth(PASS)] });
+  entitled = true;
+  checkFails = true;
+  const failed = await attempt(url, { send: [auth(PASS)] });
+  checkFails = false;
+  assert.deepEqual([refused.code, refused.reason, failed.code], [4402, 'no active subscription', 4500]);
+  assert.equal(checked.at(-1), TEST_USER_ID);
+  assert.equal(sessions.length, 0);
+});
+
+test('a valid pass with a subscription streams; bad or unknown messages after it are refused', async () => {
+  const ok = await attempt(url, { send: [auth(PASS)] });
+  assert.ok(ok.received.includes('{"type":"ready"}'));
+  assert.equal(sessions.length, 1);
+
+  // After ready: audio and the two known text types reach the session; then each bad message closes it.
+  const live = (extra) => new Promise((resolve) => {
+    const ws = new WebSocket(url, { origin: EXTENSION_ORIGIN });
+    ws.on('open', () => ws.send(auth(PASS)));
+    ws.on('message', (data) => {
+      if (!String(data).includes('"ready"')) return;
+      ws.send(Buffer.alloc(3200));
+      ws.send(JSON.stringify({ type: 'frame', n: 0, at: 1 }));
+      ws.send(JSON.stringify({ type: 'rendered', id: 1, receivedAt: 1, renderedAt: 2 }));
+      ws.send(extra);
+    });
+    ws.on('close', (code) => resolve(code));
+    ws.on('error', () => {});
+  });
+  const outcomes = [
+    [JSON.stringify({ type: 'transcript', text: 'x' }), 4400],
+    [Buffer.alloc(3201), 4400], // not whole 16-bit samples
+    [Buffer.alloc(MAX_MESSAGE_BYTES + 1), 1009],
+  ];
+  for (const [extra, code] of outcomes) assert.equal(await live(extra), code);
+  await new Promise((resolve) => setTimeout(resolve, 100)); // the server sees each close just after the client
+  assert.equal(sessions.length, 4);
+  for (const s of sessions.slice(1)) {
+    assert.deepEqual(s.audio, [3200]);
+    assert.deepEqual(s.text, ['frame', 'rendered']);
+    assert.equal(s.closed, true);
+  }
+});
+
+test('repeated wrong passes are rate-limited per address, and no configured pass refuses everything', async () => {
+  const limited = makeServer();
+  const limitedUrl = await listen(limited);
+  const codes = [];
+  for (let i = 0; i < 4; i += 1) codes.push((await attempt(limitedUrl, { send: [auth('wrong')] })).code);
+  codes.push((await attempt(limitedUrl, { send: [auth(PASS)] })).code); // even the right pass, while blocked
+  limited.close();
+  assert.deepEqual(codes, [4403, 4403, 4429, 4429, 4429]);
+
+  const unconfigured = makeServer({ testPass: '' });
+  const unconfiguredUrl = await listen(unconfigured);
+  const result = await attempt(unconfiguredUrl, { send: [auth('')] });
+  unconfigured.close();
+  assert.equal(result.code, 4503);
+});

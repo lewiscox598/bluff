@@ -211,6 +211,24 @@ Run these in order, from `~/Desktop/bluff`:
 
 Paste back what each prints. If any stops with "STOP:", paste the whole message.
 
+## Step 5: use Bluff locally with the test pass (muted listening check)
+
+The API runs on this Mac against the real database. The extension connects to it with the test pass, which you put into the extension once.
+
+1. **Make the test user active.** Run `bash infra/db.sh entitle-test-user bluff`. This changes one row: the test user's subscription status, which becomes active.
+2. **Start the API.** Run `bash infra/api-local.sh`. Leave it running; it prints "Listening on 127.0.0.1:8787 ... test pass configured".
+3. **Reload the extension.** In `chrome://extensions`, remove the old unpacked Bluff if its ID is not `ijmnaofgeenpabmhgglmpcibjnepacgf`, then choose **Load unpacked** and pick the `extension` folder. Its ID must read `ijmnaofgeenpabmhgglmpcibjnepacgf`, or the API refuses it.
+4. **Put the test pass in.**
+   1. Right-click the Bluff button and choose **Options**.
+   2. In Terminal, run `bash infra/copy-test-pass.sh`. It puts the pass on the clipboard without showing it.
+   3. Paste it into the options page's box and choose **Save**. The page should say "A test pass is saved."
+   4. Back in Terminal, press Enter to clear the clipboard.
+5. **Mute the Mac.**
+6. **Listen.** Open a YouTube video with speech, click Bluff (the badge shows ON), listen for about 2 minutes, then click Bluff again to stop.
+7. **Stop the API** with Ctrl-C in its Terminal window, and paste back what it printed.
+
+If the badge shows OFF instead, hover over the Bluff button: the tooltip says why, for example that the pass was not accepted.
+
 ## Later steps
 
 Deploying (`deploy.sh`) and putting the test pass into your extension come in later tasks. Each will be added here with its own instructions.

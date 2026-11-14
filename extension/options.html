@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <title>Bluff options</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+    input { font: inherit; width: 100%; box-sizing: border-box; padding: 0.4rem; }
+    button { font: inherit; margin: 0.6rem 0.5rem 0 0; padding: 0.4rem 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>Bluff options</h1>
+  <p>Test pass, for development only. It lets this copy of Bluff use the API until real sign-in exists.
+    It is stored in this browser only and is never shown again.</p>
+  <label for="pass">Paste the test pass</label>
+  <input id="pass" type="password" autocomplete="off" spellcheck="false">
+  <button id="save">Save</button>
+  <button id="forget">Forget the saved pass</button>
+  <p id="status" role="status"></p>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

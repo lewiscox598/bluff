@@ -10,7 +10,8 @@
     "offscreen",
     "activeTab",
     "scripting",
-    "identity"
+    "identity",
+    "storage"
   ],
   "background": {
     "service_worker": "background.js",
@@ -18,5 +19,6 @@
   },
   "action": {
     "default_title": "Bluff: start or stop listening to this tab"
-  }
+  },
+  "options_page": "options.html"
 }

@@ -60,7 +60,32 @@ async function showFlags(tabId, flags) {
   }
 }
 
+// Why the API closed the connection, in words for the badge's tooltip (plan task 5). The codes come from
+// proxy/api.js; 1009 is the websocket code for a message that was too large.
+const REFUSALS = {
+  4401: 'the API did not receive the test pass in time.',
+  4403: 'the API did not accept the test pass. Check it in Bluff\'s options.',
+  4429: 'too many wrong test passes. Wait 10 minutes and try again.',
+  4402: 'the test user has no active subscription.',
+  4503: 'the API has no test pass set up.',
+  4500: 'the API could not check the subscription. Try again shortly.',
+  4400: 'the API received a message it did not expect.',
+  1009: 'the API received a message that was too large.',
+};
+
+function showProblem(tabId, text) {
+  chrome.action.setBadgeText({ tabId, text: 'OFF' }).catch(() => {});
+  chrome.action.setTitle({ tabId, title: `Bluff: ${text}` }).catch(() => {});
+}
+
 async function startCapture(tabId) {
+  // The test pass lives in chrome.storage.local, which the offscreen document cannot read, so it is handed
+  // over in the start message. It is never logged.
+  const { testPass } = await chrome.storage.local.get('testPass');
+  if (!testPass) {
+    showProblem(tabId, 'no test pass is saved. Open Bluff\'s options (right-click the Bluff button, then Options) and paste it.');
+    return;
+  }
   const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
   await chrome.offscreen.createDocument({
     url: 'offscreen.html',
@@ -68,7 +93,7 @@ async function startCapture(tabId) {
     justification: 'Capture the audio of the current tab and play it back to the user.',
   });
 
-  const result = await sendToOffscreen('start', { tabId, streamId });
+  const result = await sendToOffscreen('start', { tabId, streamId, testPass });
   if (!result.capturing) {
     console.error('Bluff: capture did not start.', result.error);
     await chrome.offscreen.closeDocument();
@@ -104,10 +129,11 @@ chrome.runtime.onMessage.addListener((message) => {
     showFlags(message.tabId, message.flags);
   }
 
-  // The proxy connection dropped while capturing: capture carries on, but nothing is analysed.
+  // The API connection closed while capturing: capture carries on, but nothing is analysed. A refusal
+  // says why; anything else is a lost connection.
   if (message.type === 'proxy-lost') {
-    chrome.action.setBadgeText({ tabId: message.tabId, text: 'OFF' }).catch(() => {});
-    chrome.action.setTitle({ tabId: message.tabId, title: 'Bluff: lost the connection to the proxy. Click to stop.' }).catch(() => {});
+    const why = REFUSALS[message.code] ?? 'lost the connection to the API.';
+    showProblem(message.tabId, `${why} Click to stop.`);
   }
 
   if (message.type === 'retract') {
