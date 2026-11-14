@@ -176,7 +176,7 @@ Claude Code will tell you when this is ready.
 
 This creates everything Bluff runs on, in `rg-bluff`:
 - **Key Vault**, for the secrets, in Sweden Central.
-- **The database**, PostgreSQL B1ms, with the databases `bluff` and `bluff_test`, in **Poland Central**. Sweden Central refused it for lack of capacity on this subscription, as it did for blade-viewer.
+- **The database**, PostgreSQL B1ms, with the databases `bluff` and `bluff_test`, in **Denmark East**. Sweden Central, Poland Central and Belgium Central all refused it for lack of capacity on this subscription.
 - **The website plan**, App Service B1, with two apps: the site and the API, in Sweden Central.
 
 From then on it uses the shared student credit, about $32 a month, so the credit lasts about 3 months alongside blade-viewer's spend.

@@ -6,8 +6,8 @@
 #   - Key Vault (RBAC mode), with Lewis as Key Vault Secrets Officer so the script can store secrets;
 #   - two generated secrets, stored straight into Key Vault: the database admin password and the
 #     test pass (plan task 5). Nobody types or sees either;
-#   - PostgreSQL flexible server, Burstable B1ms, 32 GB, with databases bluff and bluff_test, in Poland
-#     Central (PG_LOCATION), reachable only from Azure services and this Mac's current IP address;
+#   - PostgreSQL flexible server, Burstable B1ms, 32 GB, with databases bluff and bluff_test, in Denmark
+#     East (PG_LOCATION), reachable only from Azure services and this Mac's current IP address;
 #   - an App Service plan, Basic B1 Linux, with two apps (site and api): Always On, WebSockets,
 #     HTTPS only, TLS 1.2 at least, FTP off, each with its own identity and Key Vault Secrets User.
 #
@@ -21,9 +21,10 @@ set -euo pipefail
 
 LOCATION="swedencentral" # the student subscription does not allow uksouth (DECISIONS.md, 2026-11-14)
 RESOURCE_GROUP="rg-bluff"
-# The database only goes elsewhere: B1ms was refused in swedencentral with SkuNotAvailable, a capacity limit
-# on this subscription that blade-viewer also hit (DECISIONS.md, 2026-11-14). Override with PG_LOCATION=...
-PG_LOCATION="${PG_LOCATION:-polandcentral}"
+# The database only goes elsewhere. B1ms was refused for capacity on this subscription in swedencentral and
+# polandcentral (SkuNotAvailable) and belgiumcentral (RegionalAllocationFailed); denmarkeast worked
+# (DECISIONS.md, 2026-11-14). Override with PG_LOCATION=...
+PG_LOCATION="${PG_LOCATION:-denmarkeast}"
 PG_ADMIN="bluffadmin"
 PG_VERSION="16"
 NODE_RUNTIME="NODE:22-lts"
@@ -183,9 +184,9 @@ fi
 unset pg_password
 for db in bluff bluff_test; do
   if ! az postgres flexible-server db show --server-name "$PG_SERVER" --resource-group "$RESOURCE_GROUP" \
-    --database-name "$db" --output none 2>/dev/null; then
+    --name "$db" --output none 2>/dev/null; then
     az postgres flexible-server db create --server-name "$PG_SERVER" --resource-group "$RESOURCE_GROUP" \
-      --database-name "$db" --output none
+      --name "$db" --output none
   fi
 done
 echo "   firewall: Azure services, and this Mac's current IP address"
