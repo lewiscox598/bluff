@@ -42,6 +42,134 @@ It shows your account name, the subscription's name and ID, any region rule, you
 - **"This needs 'jq'":** tell Claude Code. macOS normally includes `jq`.
 - **Any other error:** paste the whole message back to Claude Code.
 
+## Step 2: the sign-in tenant and its app registrations
+
+This step sets up the sign-in service that Bluff's customers will use, Microsoft Entra External ID.
+- **A separate directory.** It is a new directory of Bluff's own, separate from the Newcastle University directory, and only linked to your student subscription for billing. Nothing is created inside the university directory.
+- **Cost.** It is free for the first 50,000 monthly users.
+- **Time.** Allow about an hour, most of it waiting for the tenant to be created.
+
+You will copy back only IDs and addresses, which are not secrets. No step creates a password or secret for an app.
+
+### 2a. Create the resource group (creates something, no running cost)
+
+The tenant has to be linked to a resource group, so create Bluff's first.
+
+1. Read `infra/provision.sh`, then run it:
+   ```
+   cd ~/Desktop/bluff
+   bash infra/provision.sh
+   ```
+   It creates the empty resource group `rg-bluff` in Sweden Central and switches on Key Vault for the subscription. Neither costs anything on its own.
+2. Run `bash infra/check.sh` again and paste the output back. It should list `rg-bluff  swedencentral` and `Microsoft.KeyVault: Registered`.
+
+### 2b. Create the tenant
+
+1. Open https://entra.microsoft.com, signed in as yourself.
+2. Go to **Entra ID > Overview > Manage tenants**, choose **Create**, then **External**, then **Continue**.
+3. If it offers a 30-day free trial, do **not** choose it: the trial expires. Choose the option that uses your Azure subscription.
+4. On **Basics**, fill in:
+   - **Tenant Name:** `Bluff customers`.
+   - **Domain Name:** a short unique name such as `bluffcustomers`. It becomes part of the sign-in address, `<name>.ciamlogin.com`. If it is taken, try another and note which one you used.
+   - **Country/Region:** **Sweden**. Microsoft stores the tenant's data in the region for that country. For Sweden that should be Microsoft's "Europe, Middle East, and Africa" region, though its docs don't name Sweden. This cannot be changed later.
+5. On **Add a subscription**, fill in:
+   - **Subscription:** Azure for Students.
+   - **Resource group:** `rg-bluff`.
+   - **Resource group location**, if asked: **Sweden Central**.
+6. Choose **Review + create**, then **Create**. Creation can take up to 30 minutes. Progress shows under the bell icon at the top.
+
+**If creation is refused**, for example a message saying you are not allowed to create tenants or need the Tenant Creator role, stop there:
+- Copy the exact message and paste it back to Claude Code.
+- Do not ask the university for permission, and do not try another directory or the trial.
+
+### 2c. Switch into the new tenant
+
+Choose the **Settings** cog at the top right, then **Directories + subscriptions**. Find **Bluff customers** in the list and choose **Switch**. Everything from here on happens inside Bluff customers. Check its name shows at the top right before you go on.
+
+### 2d. The sign-up and sign-in flow
+
+1. Go to **Entra ID > External Identities > User flows**, and choose **New user flow**.
+2. Fill in:
+   - **Name:** `SignUpSignIn`.
+   - **Identity providers:** tick **Email Accounts** and choose **Email with password**.
+3. Choose **Create**.
+
+### 2e. Register the API
+
+1. Go to **Entra ID > App registrations > New registration**.
+2. Fill in:
+   - **Name:** `Bluff API`.
+   - **Supported account types:** the single-tenant option.
+   - **Redirect URI:** leave empty.
+3. Choose **Register**.
+4. Open **Expose an API**. Next to **Application ID URI**, choose **Add**, keep the suggested `api://<a long ID>`, and choose **Save**.
+5. Choose **Add a scope** and fill in:
+   - **Scope name:** `audio.stream`.
+   - **Who can consent:** Admins only.
+   - **Admin consent display name:** `Stream tab audio to Bluff`.
+   - **Admin consent description:** `Lets the Bluff extension send tab audio for analysis.`
+   - **State:** Enabled.
+
+   Then choose **Add scope**.
+6. Open **Manifest**. Find `"requestedAccessTokenVersion"`, change its value to `2` (no quotes), and choose **Save**. This makes the sign-in tokens use the current format.
+7. Open **Owners** and check your account is listed. If not, add yourself.
+
+### 2f. Register the extension
+
+1. Go to **App registrations > New registration**.
+2. Fill in:
+   - **Name:** `Bluff extension`.
+   - **Supported account types:** the single-tenant option.
+   - **Redirect URI:** platform **Single-page application (SPA)**, address exactly:
+     ```
+     https://ijmnaofgeenpabmhgglmpcibjnepacgf.chromiumapp.org/
+     ```
+3. Choose **Register**.
+4. Open **API permissions > Add a permission**, then the tab for your own APIs (**My APIs** or **APIs my organization uses**). Choose **Bluff API**, tick **audio.stream** under delegated permissions, and choose **Add permissions**.
+5. Choose **Grant admin consent for Bluff customers**, then **Yes**. Choose **Refresh**: the status should say **Granted**.
+6. Do not create anything under **Certificates & secrets**. The extension must not have a secret.
+
+### 2g. Register the site
+
+1. Go to **App registrations > New registration**.
+2. Fill in:
+   - **Name:** `Bluff site`.
+   - **Supported account types:** the single-tenant option.
+   - **Redirect URI:** platform **Web**, address `http://localhost:3000/auth/callback`. It is for building the site on this Mac; the real address is added in a later task.
+3. Choose **Register**.
+
+Do not create a secret now. The site's secret is made in a later task and goes straight into Key Vault.
+
+### 2h. Connect the apps to the sign-in flow
+
+1. Go to **Entra ID > External Identities > User flows**, and open **SignUpSignIn**.
+2. Open **Applications**, choose **Add application**, tick **Bluff extension** and **Bluff site**, then choose **Select**.
+
+### 2i. Paste back
+
+None of these are secrets. Copy them into Claude Code:
+- **Tenant ID:** the **Tenant ID** on **Entra ID > Overview**.
+- **Domain Name:** the one you chose in 2b.
+- **Metadata address:** go to **App registrations** and choose **Endpoints** at the top, then copy the **OpenID Connect metadata document** address. If it is not shown, say so.
+- **Client IDs:** the **Application (client) ID** of Bluff API, Bluff extension and Bluff site, labelled.
+- **Scope:** the full scope, shown in Bluff API's **Expose an API**, which looks like `api://<ID>/audio.stream`.
+
+### 2j. The sign-in test (after Claude Code has filled in the IDs)
+
+Claude Code will tell you when this is ready.
+
+1. **Reload the extension.** In `chrome://extensions`, remove the old unpacked Bluff, then **Load unpacked** the `extension` folder again. Its ID is now fixed, and should read `ijmnaofgeenpabmhgglmpcibjnepacgf`.
+2. **Sign in.** Open `chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf/signin-test.html` and choose **Sign in**. Sign up with your own email address the first time. This creates a customer account in Bluff customers, not in the university.
+3. **Renew silently.** Choose **Renew silently**. It should succeed without showing a window.
+4. **Paste back** the text the page shows. It shows no token or password.
+5. **Check the token.** Choose **Copy access token**, then in Terminal run the check below, with the values from 2i:
+   ```
+   cd ~/Desktop/bluff/proxy
+   pbpaste | node check-token.js '<metadata address>' <Bluff API client ID>
+   ```
+   It prints PASS or FAIL and a few non-secret details, never the token. Paste that back.
+6. **Clear the clipboard.** Copy any other text, so the token is no longer on it.
+
 ## Later steps
 
-Creating Bluff's resources (`provision.sh`) and deploying (`deploy.sh`) come in later tasks. Each will be added here with its own instructions and what it costs.
+Creating the rest of Bluff's resources (more of `provision.sh`) and deploying (`deploy.sh`) come in later tasks. Each will be added here with its own instructions and what it costs.

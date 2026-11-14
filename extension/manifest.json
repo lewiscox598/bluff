@@ -3,8 +3,15 @@
   "name": "Bluff",
   "version": "0.0.1",
   "description": "Flags possible logical fallacies in the audio of the current tab.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtlyzKl5RJmw+oT77mqI1c98uN+8EAmymRb1r90mZHydO+XDQr3JCWeRC8lZHbWykQ0y3z/QupPoLyRPQz/zApeCcgQx3GWPrgfKxKjJ3vA3zfdVdYmHe2Qpn2jbpSe74Xn0TOhq6f9Bk5TsFkVQhzK12rozEgxjacHNV88ahPCma17PwH0ynMEgQcTl3IjewZZYCMR6zDu7hLq2hPSCpCC2lGJHbqnYdCOysBpUEZUZXXj3t7xTSgFjvmuGqIOy9NmWAaTjqgdh8+JQuNfck4fVsIDMvqlixrGL3nLJtD7IRCtVk+i5BnTjaWBJfo90++fcaqb7sQ72aYrWnfH+NXQIDAQAB",
   "minimum_chrome_version": "116",
-  "permissions": ["tabCapture", "offscreen", "activeTab", "scripting"],
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "activeTab",
+    "scripting",
+    "identity"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"

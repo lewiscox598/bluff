@@ -1,0 +1,58 @@
+// Authorisation code with PKCE for chrome.identity.launchWebAuthFlow (plan task 2).
+// Pure functions only, so they can be unit tested without Chrome or the network.
+
+function base64url(bytes) {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// 32 random bytes give a 43-character verifier, within PKCE's 43 to 128 (RFC 7636).
+export function randomString(byteLength = 32) {
+  return base64url(crypto.getRandomValues(new Uint8Array(byteLength)));
+}
+
+export async function challengeFor(verifier) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return base64url(new Uint8Array(digest));
+}
+
+export function authorizeUrl({ authorizationEndpoint, clientId, scope, redirectUri, challenge, state, prompt }) {
+  const url = new URL(authorizationEndpoint);
+  url.search = new URLSearchParams({
+    client_id: clientId,
+    response_type: 'code',
+    redirect_uri: redirectUri,
+    response_mode: 'query',
+    scope,
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    ...(prompt ? { prompt } : {}),
+  }).toString();
+  return url.toString();
+}
+
+// The URL Chrome hands back when the provider redirects to https://<id>.chromiumapp.org/.
+// Returns the code, or throws with the provider's error. A state mismatch is always refused.
+export function codeFromRedirect(redirectUrl, expectedState, redirectUri) {
+  const url = new URL(redirectUrl);
+  if (`${url.origin}${url.pathname}` !== redirectUri) throw new Error('Sign-in returned to an unexpected address.');
+  const params = url.searchParams;
+  if (params.get('state') !== expectedState) throw new Error('Sign-in state did not match, so the response was refused.');
+  if (params.has('error')) throw new Error(`Sign-in failed: ${params.get('error')}: ${params.get('error_description') ?? ''}`.trim());
+  const code = params.get('code');
+  if (!code) throw new Error('Sign-in returned no code.');
+  return code;
+}
+
+export function tokenRequestBody({ clientId, scope, redirectUri, code, verifier }) {
+  return new URLSearchParams({
+    client_id: clientId,
+    grant_type: 'authorization_code',
+    scope,
+    code,
+    redirect_uri: redirectUri,
+    code_verifier: verifier,
+  });
+}
