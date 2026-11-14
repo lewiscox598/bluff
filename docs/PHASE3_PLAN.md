@@ -1,6 +1,6 @@
 # Phase 3 plan: site, accounts, payments, security, extension sign-in
 
-Status: draft for Lewis's approval. No Phase 3 code is written until he approves it (HANDOFF.md, WORKFLOW.md).
+Status: approved by Lewis on 2026-11-14 with every recommendation (DECISIONS.md). Revised the same day for his Azure for Students subscription, which changed decision 6, tasks 1 and 3, the cost runway and the launch gate. No Phase 3 code is written until a task message says so (HANDOFF.md, WORKFLOW.md).
 
 Written by the builder on 2026-11-14 from HANDOFF.md, WORKFLOW.md, DECISIONS.md, `design/BRIEF.md`, the Phase 1 mockups and the Phase 2 code. Vendor facts come from live docs read on 2026-11-14; the sources are listed at the end, and anything the docs did not confirm is marked "not confirmed".
 
@@ -18,10 +18,16 @@ These are the choices only you can make. Each has a recommendation, but nothing 
 3. **How the confidence figure is shown.** The callout mockup shows "Confidence 86%". Options: keep the percentage (recommended, it is already designed and tested for contrast); show words only ("Possible" or "Likely"); or show nothing.
 4. **How people sign in.** Microsoft's sign-in service offers email and password (with a self-service password reset) or a one-time code sent by email each time. Recommended: email and password, because the extension renews its sign-in quietly and a code every hour would be tiresome.
 5. **Where the "you're signed in" message appears.** Chrome closes the sign-in window by itself when sign-in finishes, so the site's confirmation page from the mockups would never be seen there. Recommended: show the confirmation in the extension's own popup (the "signed in" popup state already designed), and turn the site's page into the "you've installed Bluff, now click its button" page.
-6. **How Claude Code may look at Azure.** Recommended: keep the Azure plugin off, and add the same Microsoft tool separately in a mode that can only read, not change, signed in with an identity that can only read. You create the Azure resources yourself from written steps, or approve each command one by one.
+6. **How Azure work is done.** As in your blade-viewer project:
+   - Claude Code writes scripts in `infra/`, and you read and run them yourself, signed in as yourself.
+   - Some scripts only list what exists and change nothing. You paste their output back, so Claude Code can check the result.
+   - Claude Code runs no Azure commands, the Azure plugin stays off, and no Azure tool is added to Claude Code.
+   - No users or app registrations are created in the Newcastle University directory.
+   - Any secret a script needs is typed by you at a hidden prompt and goes straight into Key Vault. It is never shown, saved in the repo, or pasted back.
 7. **Deleting an account.** Deleting someone's Microsoft sign-in account automatically appears to need a paid Microsoft add-on (the docs call it "M2M Premium"; this is our reading, and task 2 confirms it in the tenant). Recommended: the account page deletes everything we hold straight away and cancels the subscription, and you remove the sign-in account by hand within the month the law allows. Or pay for the add-on.
 8. **New software the build needs.** HANDOFF.md says to ask before adding dependencies. The plan needs these, each from its vendor: `pg` (database), `jose` (checking sign-in tokens), `stripe` (payments), and for the site `next`, `react`, `react-dom`, the shadcn components and `@azure/msal-node` (Microsoft's sign-in library for the site). It also needs PostgreSQL on this Mac for local tests (Homebrew, a few hundred MB, and disk space is low), or a separate test database on Azure instead (recommended, nothing installed locally).
 9. **Database size.** The cheapest Azure database tier ("Burstable", about $18 a month with storage) is described by Microsoft as "not recommended for production workloads". The next tier up is about $75 a month for compute alone. Recommended: start on Burstable while there are few users, and move up before launch traffic grows.
+10. **Making the student credit last while building (options, not decided).** The student subscription has $100 of credit for 12 months, shared with blade-viewer, and is switched off when the credit runs out. At the full baseline (about $31 a month) Bluff alone would use it in about 3 months, and sooner alongside blade-viewer. Ways to stretch it are set out under Cost: the free App Service tier while only you are testing, and stopping the database when not in use. Moving to a paid subscription before launch is a launch-gate item.
 
 **Legal items to flag (for your sign-off, not decided here).** Claude Code drafts, you decide or take advice:
 - **Third parties' speech.** Bluff sends the audio of people on screen, who have not agreed to it, to transcription and analysis. You choose the lawful basis under UK GDPR (likely legitimate interests, which needs a written assessment).
@@ -65,8 +71,12 @@ Key Vault: every secret, read by the site and the API through managed identity
 ```
 
 - **Hosting.** Azure App Service, one Linux Basic B1 plan holding two apps: the site and the API. App Service supports WebSockets. One fixed-price plan gives predictable cost, and it doesn't scale to zero, so the first listener of the day doesn't wait for a cold start.
+  - Microsoft's limits table confirms B1 supports Always On and about 50,000 WebSocket connections per Linux instance. The Free F1 tier allows 5 and has no Always On.
   - Container Apps also supports WebSockets and costs nothing when idle. Its ingress lists a 240-second request timeout, and the docs don't say whether that applies to WebSockets, which a 1-hour listening session would hit. Not chosen for that reason. Container Apps could be revisited if usage turns out to be bursty.
-  - Not confirmed: whether B1 offers "Always On", and the WebSocket limits per tier (the limits page returned 404). Task 3 checks both in the portal before anything is deployed.
+  - Azure Functions Flex Consumption (used by blade-viewer) has no documented WebSocket support, so it is not used for the API.
+- **Region.** UK South, as planned, unless the student subscription forbids it.
+  - Lewis's blade-viewer scripts note that the student subscription "only allows five EU regions", and blade-viewer runs in Sweden Central. Microsoft's student pages don't list allowed regions.
+  - Task 3 starts with a listing script that shows the subscription's allowed-locations policy. If UK South is not allowed, the builder stops and reports, because the choice of region (and where users' data is processed) is Lewis's.
 - **The Phase 2 proxy becomes the API.** `server.js`, `scribe-relay.js`, `analyser.js` and `stable-partials.js` move over unchanged in behaviour. What changes:
   - It listens on the App Service port instead of 127.0.0.1:8787.
   - It accepts websocket upgrades only from the published extension's `chrome-extension://<id>` origin.
@@ -128,6 +138,17 @@ Azure prices are list prices for UK South, pay as you go, in US dollars before V
 | Chrome Web Store | one-off registration fee (amount not shown on the page read) | one-off |
 | Domain | depends on the name | Lewis |
 
+- **Student credit runway.** Azure for Students gives "$100 in Azure credits" that are "valid for one year", and "If you exhaust your available credits, your Azure subscription will be disabled" (sources at the end). The credit is shared with blade-viewer, whose own README estimates its database at about $15 to $20 a month.
+  - At the full baseline, Bluff alone uses $100 in about 3.2 months ($100 / $31.30).
+  - With blade-viewer's database alongside, the credit lasts about 2 months. That is an estimate; Cost Management in the portal gives the real figure.
+- **Cheaper while building (options for Lewis, not decisions).** Lewis is the only user until launch.
+  - **Free App Service tier (F1) for both apps.** Saves $13.14 a month. Linux F1 allows 5 WebSocket connections, 60 CPU minutes a day and no Always On (Microsoft's limits table), which is enough for one tester. The plan moves to B1 before anyone else uses it.
+  - **Stop the database when not in use.** Compute is charged by the hour, so 40 hours a week of running time costs about $3.30 a month instead of $13.87. Storage ($4.26) is still charged.
+    - Lewis's blade-viewer notes say Azure restarts a stopped server by itself after 7 days. Microsoft's page on stopping a server was not found, so this is not confirmed.
+    - A `infra/db-stop.sh` and `infra/db-start.sh` pair would make this one command each.
+  - **Free database hours.** The student page lists "750 hours of Flexible Server: Burstable B1MS" a month for 12 months, for new customers. That covers one always-on server, and blade-viewer's database probably already uses it, so the plan counts it as not available to Bluff. The alternative, a second database on blade-viewer's existing server, would mix the two projects; it is listed only as an option.
+  - **Container Apps or Flex Consumption.** Not used while their WebSocket behaviour is unconfirmed (see Hosting).
+  - **With F1 and the database stopped when idle:** about $8 a month ($3.30 + $4.26 + Key Vault), so the credit would last the rest of its 12 months even alongside blade-viewer.
 - **Upgrade option.** General Purpose PostgreSQL (1 vCore Ddsv5, $0.103 an hour) is about $75 a month for compute.
 - **Not counted.** Azure Monitor and Application Insights are not in the baseline, and the free allowance was not confirmed. The plan uses the built-in App Service logs only.
 - **Per user, running.** $0.51 per listening hour, measured in Phase 2 (Claude Haiku $0.115 to $0.125 an hour at the 2 s cap, plus Scribe at $0.39 an hour, the price on ElevenLabs' page when it was measured).
@@ -142,11 +163,11 @@ Azure prices are list prices for UK South, pay as you go, in US dollars before V
     - Validating tokens in the API.
     - Wiring Key Vault and managed identity.
     - Writing the deploy steps.
-  - **Lewis's time in the portal:**
+  - **Lewis's time:**
     - Creating the tenant and app registrations.
     - Branding the sign-in page.
-    - Creating resources, or approving each command.
-    - Granting roles.
+    - Reading and running each `infra/` script, and pasting back the listing output.
+    - Typing secrets at hidden prompts.
   - **Ongoing upkeep:** database version upgrades, App Service runtime updates and certificate renewal for the custom domain.
   - **Fixed cost:** about $31 a month from day one, even with no users.
 
@@ -154,12 +175,11 @@ Azure prices are list prices for UK South, pay as you go, in US dollars before V
 
 - **ElevenLabs keeps audio on Creator.** It is named in the privacy policy, the consent screen and the processor list (security item 7), and flagged as a legal item.
 - **15 Scribe sessions at once on Creator.** The API enforces it and tells the 16th user (Architecture, item 8).
-- **Azure plugin disabled.** Recommended read-only approach, for Lewis to approve (decision 6):
-  - Keep `azure@claude-plugins-official` disabled. Its `.mcp.json` fixes the arguments, so `--read-only` can't be added (TOOLS.md).
-  - Add a project MCP entry for `@azure/mcp` pinned to a specific version, started with `server start --read-only`, the flag recorded in TOOLS.md in Phase 0. The live README fetched today did not show the flag in the part that was readable, so task 1 checks it in the pinned version's own `--help` before use.
-  - Sign the server in as an identity with the Reader role only, so that even if the flag failed, it could not write.
-  - Telemetry stays off.
-  - Until then, the builder runs no Azure commands.
+- **Azure plugin disabled.** It stays disabled, and no Azure MCP server is added (decision 6). All Azure work goes through scripts in `infra/` that Lewis reads and runs himself, signed in as himself. Claude Code runs no `az` commands at all. It checks results only from listing output that Lewis pastes back. Listing scripts print names, regions, sizes and states only, never keys, connection strings or secret values.
+- **Azure for Students.**
+  - The subscription is in the Newcastle University directory, so nothing is created in that directory (no users, no app registrations). The site's and extension's app registrations live in the separate External ID tenant.
+  - The $100 credit is shared with blade-viewer, and the subscription is disabled when it runs out (see Cost).
+  - The region may be restricted (see Region).
 - **The sign-in confirmation page.** Decision 5. Recommended: confirm in the popup.
 - **Stripe test mode, restricted keys only.** No live keys until Lewis says so. The Stripe plugin's hook passes `STRIPE_API_KEY` on the command line if that variable is set (TOOLS.md), so the key is never set as that variable in a session.
 - **GitHub token and Stripe sign-in deferred.** Neither is needed until the tasks that use them, so they stay deferred: Stripe sign-in at task 8, GitHub only if Lewis wants CI.
@@ -168,32 +188,50 @@ Azure prices are list prices for UK South, pay as you go, in US dollars before V
 
 One task at a time, each with its own acceptance check. "Lewis" means he must act before or during the task.
 
-1. **Azure read-only access.** Lewis approves decision 6 and creates a Reader-only identity. The builder adds the pinned read-only MCP entry. Check: the server lists resources, and a write tool call is refused.
+1. **Azure working method.** The builder writes `infra/README.md`, headed "Lewis runs every step here", in the blade-viewer pattern. It also writes `infra/check.sh`, a listing script that changes nothing, which prints:
+   - the signed-in account's name;
+   - the subscription's name and state;
+   - the allowed-locations policy, if any;
+   - the resource groups.
+
+   Lewis reads it, runs it and pastes the output back. Check: the output shows the Azure for Students subscription as the active one, and whether UK South is allowed. The script makes no change, and the builder runs no `az` command.
 2. **Sign-in proof.** Lewis creates the External ID tenant and the three app registrations from written steps, and signs in by hand when asked (the builder never types credentials on Microsoft's sign-in page). The builder adds `identity` and the flow to a branch of the extension, and a small local token check. Check: a real access token is obtained through `launchWebAuthFlow` with PKCE, is validated locally (signature, issuer, audience, scope, expiry), and is renewed silently with `interactive: false`. If it fails, stop and report the error.
-3. **Azure resources.** Lewis creates the resources, or approves each step:
-   - Resource group in UK South.
-   - App Service B1 plan with two apps.
+   - **Risk: the university may block tenant creation.** Microsoft's docs say creating an external tenant needs "An Azure subscription" and "at least the Tenant Creator role scoped to the subscription or to a resource group within the subscription".
+   - A directory admin can also turn on "Restrict non-admin users from creating tenants", which "restricts creation of Microsoft Entra tenants to anyone assigned at least the Tenant Creator role". Newcastle University's directory may have that turned on.
+   - The tenant would be a new, separate directory, linked to the student subscription. It is not created inside the university directory.
+   - If creation is blocked, or the steps would need anything from the university's IT team, the builder stops and reports to Lewis. It does not try a different directory, a trial tenant or another sign-in provider.
+   - The docs also offer a 30-day trial tenant without a subscription. It is not used, because it expires.
+3. **Azure resources.** The builder writes `infra/provision.sh`, which is safe to re-run and creates:
+   - The resource group `rg-bluff`, in UK South or the region Lewis chose after task 1.
+   - The App Service plan with two apps: F1 or B1, per decision 10.
    - PostgreSQL B1ms, plus a test database.
    - Key Vault.
-   - Managed identities and roles.
+   - The managed identities and their Key Vault roles.
 
-   Check: the read-only server shows each resource. Always On and the WebSocket setting are confirmed on B1.
-4. **Database schema and row-level security.** Tables: `users`, `subscriptions`, `usage`, `consents`, `stripe_events`. Check: the SQL, route and schema RLS tests (item 2) pass against the test database.
+   Secrets are entered by Lewis at hidden prompts and go straight into Key Vault. Lewis reads the script, runs it, then runs `infra/check.sh` again and pastes the output. Check: the listing shows each resource in the expected region and size, Always On is on if the plan is B1, and WebSockets are on.
+4. **Database schema and row-level security.** Tables: `users`, `subscriptions`, `usage`, `consents`, `stripe_events`. Check: the SQL, route and schema RLS tests (item 2) pass against the test database. The test database's connection string is written by `provision.sh` to a gitignored file. The tests load it the same way as `.env` (`node --env-file`), and it is never read or printed. The database firewall admits only Lewis's current IP address, which `deploy.sh` refreshes.
 5. **API authentication and entitlement.** The Phase 2 proxy plus the auth message, token validation, the entitlement check, origin checks and production logging. Check: no token, a bad token or no subscription is refused before any Scribe connection; a valid one streams; the item 1, 5 and 7 tests pass locally with a locally minted test token.
 6. **Usage caps and limits.** Check: the item 8 tests pass.
-7. **Deploy the API.** The extension points at the hosted API. Check: Lewis, Mac muted, signs in and listens for 2 minutes, with a subscription row created by a test-mode webhook (task 8 runs first if needed). The latency summary stays within 3 s for flags.
+7. **Deploy the API.** The builder writes `infra/deploy.sh`, and Lewis reads and runs it. The extension points at the hosted API. Check: Lewis, Mac muted, signs in and listens for 2 minutes, with a subscription row created by a test-mode webhook (task 8 runs first if needed). The latency summary stays within 3 s for flags.
 8. **Stripe test mode.** Lewis signs in to the Stripe plugin and creates a restricted test key. Check: the item 3 tests pass; a test-mode Checkout with Stripe's published test card creates entitlement only through the webhook; the portal opens and cancelling ends listening within 60 s.
 9. **Site.** Next.js and shadcn pages from the mockups (landing, pricing, sign-up, log-in, account, install), sign-in with `@azure/msal-node`, session cookie, CSRF, headers. Check: the item 5 tests pass; the pages match the mockups in both themes; the contrast figures in BRIEF.md still hold.
 10. **Account deletion and privacy pages.** Check: the item 7 deletion test passes. The privacy policy, processor list and consent wording are drafted and marked for Lewis.
 11. **Consent screen in the extension.** Check: capture cannot start without recorded consent.
 12. **Security pass and Web Store package.** Every test in the table runs together, plus the secret scan on the packed zip. Check: all pass, and the justification text and listing draft are ready. Lewis registers as a Web Store developer, pays the fee and submits.
-13. **Launch gate.** Lewis signs off the legal items, sets the price and cap, and decides when to switch Stripe to live mode.
+13. **Launch gate.** Lewis:
+    - signs off the legal items;
+    - sets the price and cap;
+    - moves Bluff to a paid Azure subscription of his own, outside the university directory;
+    - decides when to switch Stripe to live mode.
+
+    A paid subscription is needed for two reasons. The student one is shared with blade-viewer, and it is switched off when its credit runs out or the year ends. That would take a paying service offline. The builder writes the move as scripts: provision in the new subscription, copy the database, and re-link the External ID tenant if its billing link needs it, which is not yet checked.
 
 **What needs Lewis, in order.** All of these go through the orchestrator:
-- Approve this plan and decisions 1 to 9.
-- Create a Reader identity (task 1).
+- Choose among the credit-saving options (decision 10).
+- Read and run `infra/check.sh`, and paste back its output (task 1).
 - Create the External ID tenant and sign in by hand (task 2).
-- Create the Azure resources or approve each step, and pay for them (task 3).
+- Read and run `infra/provision.sh`, typing secrets at its hidden prompts, then paste back `infra/check.sh` output (task 3).
+- Read and run `infra/deploy.sh` for each deploy (task 7 onwards).
 - Stripe plugin sign-in and a restricted test key (task 8).
 - The name and domain (before task 9's branding and task 12).
 - Muted listening checks (task 7).
@@ -251,6 +289,18 @@ Read on 2026-11-14.
 - Key Vault references, https://learn.microsoft.com/en-us/azure/app-service/app-service-key-vault-references: system-assigned identity, "Key Vault Secrets User".
 - Container Apps ingress, https://learn.microsoft.com/en-us/azure/container-apps/ingress-overview: "Support for WebSocket"; "Request time out is 240 seconds".
 - Container Apps billing, https://learn.microsoft.com/en-us/azure/container-apps/billing: free grant and scale to zero.
+- App Service limits, https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/azure-subscription-service-limits:
+  - Always On is available on Basic and above.
+  - "Linux apps are limited 5 concurrent WebSocket connections on Free SKU and ~50k concurrent WebSocket connections per instance on all other SKUs".
+  - Free has 60 CPU minutes a day.
+- Functions hosting, https://learn.microsoft.com/en-us/azure/azure-functions/functions-scale and https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-plan: no WebSocket support stated.
+
+**Azure for Students and the External ID tenant:**
+- Azure for Students, https://learn.microsoft.com/en-us/azure/education-hub/about-azure-for-students: "$100 in Azure credits ... This credit is valid for one year."
+- Offer terms, https://azure.microsoft.com/en-us/pricing/offers/ms-azr-0170p: "If you exhaust your available credits, your Azure subscription will be disabled." The terms add that a subscription "inactive for more than 90 days" may have compute resources removed.
+- Student page, https://azure.microsoft.com/en-us/free/students/: "750 hours of Flexible Server: Burstable B1MS Instance" for 12 months, for new customers. No allowed-region list on any Microsoft page read. The five-region limit comes from Lewis's blade-viewer `infra/provision.sh`.
+- External tenant prerequisites, https://learn.microsoft.com/en-us/entra/external-id/customers/how-to-create-external-tenant-portal: "An Azure subscription"; "at least the Tenant Creator role scoped to the subscription or to a resource group within the subscription".
+- Default user permissions, https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions: "Restrict non-admin users from creating tenants".
 
 **Payments, transcription and analysis:**
 - Stripe UK pricing, https://stripe.com/gb/pricing: "1.5% + 20p" standard UK cards; "2.5% + 20p" EEA cards.
