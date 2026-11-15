@@ -16,6 +16,7 @@ function makeServer(overrides = {}) {
   return createApi({
     testPass: PASS,
     isEntitled: async (userId) => { checked.push(userId); if (checkFails) throw new Error('database down'); return entitled; },
+    usage: { secondsUsed: async () => 0, add: async () => {} },
     startSession: () => {
       const s = { audio: [], text: [], closed: false };
       sessions.push(s);

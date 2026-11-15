@@ -1,0 +1,192 @@
+// Offline tests for usage metering and the limits (plan task 6; security item 8, abuse and cost).
+// A real websocket server on 127.0.0.1, with Scribe and Claude replaced by a fake session that reports each
+// frame as forwarded, and the database by an in-memory usage store. The minute between checks is shortened
+// to 40 ms so that "closes within 60 s" becomes "closes within a few checks".
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import { EXTENSION_ORIGIN, TEST_USER_ID, createApi } from './api.js';
+import { BYTES_PER_SECOND, DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
+
+const PASS = 'a'.repeat(64);
+const CHECK_MS = 40;
+const FRAME = Buffer.alloc(3200); // 100 ms of audio
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const servers = [];
+const clients = [];
+// Sockets are ended too, so a regression that leaves one open fails the test instead of hanging the run.
+after(() => { clients.forEach((ws) => ws.terminate()); servers.forEach((s) => s.close()); });
+
+async function harness({ limits = {}, sessionSlots } = {}) {
+  const h = { entitled: true, failCheck: false, store: new Map(), adds: [], sessions: [] };
+  const key = (userId, period) => `${userId}|${period}`;
+  h.setUsed = (seconds) => h.store.set(key(TEST_USER_ID, periodStart(Date.now())), seconds);
+  h.used = () => h.store.get(key(TEST_USER_ID, periodStart(Date.now()))) ?? 0;
+  const server = createApi({
+    testPass: PASS,
+    isEntitled: async () => { if (h.failCheck) throw new Error('database down'); return h.entitled; },
+    usage: {
+      secondsUsed: async (userId, period) => h.store.get(key(userId, period)) ?? 0,
+      add: async (userId, period, seconds) => {
+        h.adds.push(seconds);
+        h.store.set(key(userId, period), (h.store.get(key(userId, period)) ?? 0) + seconds);
+      },
+    },
+    startSession: (client, id, { onForwarded }) => {
+      const s = { closed: false };
+      h.sessions.push(s);
+      return { onAudio: (frame) => onForwarded(frame.length), onText() {}, close() { s.closed = true; } };
+    },
+    log: () => {},
+    limits: { checkIntervalMs: CHECK_MS, ...limits },
+    sessionSlots,
+  });
+  servers.push(server);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  h.url = `ws://127.0.0.1:${server.address().port}`;
+  return h;
+}
+
+// Connects with the pass; `ready` resolves true on ready (or false if closed first), `closed` resolves with
+// the close code and how long after ready it came. Sends `frames` frames `gapMs` apart after ready.
+function connect(url, { frames = 0, gapMs = 0, autoPong = true } = {}) {
+  const ws = new WebSocket(url, { origin: EXTENSION_ORIGIN, autoPong });
+  clients.push(ws);
+  let readyAt = 0;
+  let onReady;
+  const ready = new Promise((resolve) => { onReady = resolve; });
+  const closed = Promise.race([
+    new Promise((resolve) => {
+      ws.on('close', (code) => { onReady(false); resolve({ code, afterReadyMs: readyAt ? Date.now() - readyAt : null }); });
+    }),
+    wait(2000).then(() => { onReady(false); return { code: 'still open after 2 s', afterReadyMs: null }; }),
+  ]);
+  ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', pass: PASS })));
+  ws.on('message', async (data) => {
+    if (String(data) !== '{"type":"ready"}') return;
+    readyAt = Date.now();
+    onReady(true);
+    for (let i = 0; i < frames && ws.readyState === WebSocket.OPEN; i += 1) {
+      ws.send(FRAME);
+      if (gapMs) await wait(gapMs);
+    }
+  });
+  ws.on('error', () => {});
+  return { ws, ready, closed };
+}
+
+test('the usage period is the calendar month in UTC', () => {
+  assert.equal(periodStart(Date.UTC(2026, 10, 30, 23, 59, 59)), '2026-11-01');
+  assert.equal(periodStart(Date.UTC(2026, 11, 1, 0, 0, 0)), '2026-12-01');
+  assert.equal(periodStart(Date.UTC(2027, 0, 31, 12)), '2027-01-01');
+});
+
+test('the meter adds whole seconds, rounds up only at the close, retries a failed write and never counts twice', async () => {
+  const writes = [];
+  let failNext = false;
+  const meter = createMeter({
+    userId: 'u',
+    now: () => Date.UTC(2026, 10, 15),
+    add: async (userId, period, seconds) => {
+      if (failNext) { failNext = false; throw new Error('database down'); }
+      writes.push([userId, period, seconds]);
+    },
+  });
+  meter.count(2.5 * BYTES_PER_SECOND);
+  assert.equal(await meter.flush(), 2); // the half second is kept
+  failNext = true;
+  meter.count(1 * BYTES_PER_SECOND); // 1.5 s pending
+  await assert.rejects(meter.flush(), /database down/);
+  assert.equal(meter.pendingSeconds, 1.5); // kept for the next write
+  meter.count(0.25 * BYTES_PER_SECOND);
+  // A periodic flush and the final flush started together: they run one after the other.
+  const [periodic, final] = await Promise.all([meter.flush(), meter.flush({ final: true })]);
+  assert.deepEqual([periodic, final], [1, 1]); // 1 whole second, then the 0.75 s left rounded up
+  assert.equal(await meter.flush({ final: true }), 0);
+  assert.deepEqual(writes, [['u', '2026-11-01', 2], ['u', '2026-11-01', 1], ['u', '2026-11-01', 1]]);
+});
+
+test('a session writes its usage as it goes and on close, adding up to exactly the audio sent', async () => {
+  const h = await harness();
+  h.setUsed(100);
+  const c = connect(h.url, { frames: 25, gapMs: 12 }); // 2.5 s of audio over about 300 ms
+  assert.equal(await c.ready, true);
+  await wait(25 * 12 + 3 * CHECK_MS);
+  assert.ok(h.adds.length >= 1, 'no periodic write happened while listening');
+  c.ws.close(1000);
+  await c.closed;
+  await wait(50);
+  assert.equal(h.used(), 100 + Math.ceil(2.5)); // 2 whole seconds over time, then 0.5 s rounded up at the close
+});
+
+test('before Scribe opens: at the cap, a second socket for the account, and the 16th session are refused', async () => {
+  // At or over the cap.
+  const capped = await harness();
+  capped.setUsed(DEFAULT_LIMITS.capSeconds);
+  assert.equal((await connect(capped.url).closed).code, 4408);
+  assert.equal(capped.sessions.length, 0);
+
+  // A second socket for the same account is refused, and the first keeps listening.
+  const h = await harness();
+  const first = connect(h.url);
+  assert.equal(await first.ready, true);
+  assert.equal((await connect(h.url).closed).code, 4409);
+  assert.equal(first.ws.readyState, WebSocket.OPEN);
+  assert.equal(h.sessions.length, 1);
+  // Once the first has closed, the account is free again.
+  first.ws.close(1000);
+  await first.closed;
+  await wait(50);
+  const again = connect(h.url);
+  assert.equal(await again.ready, true);
+  again.ws.close(1000);
+  await again.closed;
+
+  // A socket that has silently gone (it never answers pings) frees the account within two checks.
+  const silent = connect(h.url, { autoPong: false });
+  assert.equal(await silent.ready, true);
+  assert.equal((await silent.closed).code, 1006);
+  await wait(50);
+  const afterSilent = connect(h.url);
+  assert.equal(await afterSilent.ready, true);
+  afterSilent.ws.close(1000);
+  await afterSilent.closed;
+
+  // 15 sessions open for other accounts: the 16th is refused before its session starts, and gets in once
+  // one closes.
+  const slots = createSessionCounter(DEFAULT_LIMITS.maxSessions);
+  for (let i = 0; i < 15; i += 1) assert.equal(slots.tryOpen(), true);
+  const busy = await harness({ sessionSlots: slots });
+  assert.equal((await connect(busy.url).closed).code, 4529);
+  assert.equal(busy.sessions.length, 0);
+  slots.release();
+  const sixteenth = connect(busy.url);
+  assert.equal(await sixteenth.ready, true);
+  assert.equal(slots.open, 15);
+  sixteenth.ws.close(1000);
+  await sixteenth.closed;
+  await wait(50);
+  assert.equal(slots.open, 14);
+});
+
+test('while listening: the cap, a lapsed subscription, a failed check and the session length each close it in time', async () => {
+  const cases = [
+    // [name, limits, what happens after ready, frames to send, expected code, closes within (ms)]
+    ['own audio crosses the cap', { capSeconds: 1, checkIntervalMs: 60000 }, () => {}, 11, 4408, 300],
+    ['usage elsewhere reaches the cap', {}, (h) => h.setUsed(DEFAULT_LIMITS.capSeconds), 0, 4408, 3 * CHECK_MS + 100],
+    ['the subscription lapses', {}, (h) => { h.entitled = false; }, 0, 4402, 3 * CHECK_MS + 100],
+    ['the re-check fails', {}, (h) => { h.failCheck = true; }, 0, 4500, 3 * CHECK_MS + 100],
+    ['the session time limit', { maxSessionSeconds: 0.15, checkIntervalMs: 60000 }, () => {}, 0, 4410, 150 + 100],
+  ];
+  for (const [name, limits, change, frames, code, withinMs] of cases) {
+    const h = await harness({ limits });
+    const c = connect(h.url, { frames });
+    assert.equal(await c.ready, true, name);
+    change(h);
+    const result = await c.closed;
+    assert.equal(result.code, code, name);
+    assert.ok(result.afterReadyMs <= withinMs, `${name}: closed after ${result.afterReadyMs} ms`);
+    await wait(30);
+    assert.equal(h.sessions[0].closed, true, `${name}: session not closed`);
+  }
+});

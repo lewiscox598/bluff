@@ -3,7 +3,7 @@
 # or by Lewis. Claude Code never runs it.
 #
 #   bash infra/db.sh migrate bluff_test   apply the migrations to the test database
-#   bash infra/db.sh test bluff_test      run the live tests: row-level security and the API (bluff_test only)
+#   bash infra/db.sh test bluff_test      run the live tests: row-level security, the API and usage (bluff_test only)
 #   bash infra/db.sh migrate bluff        apply the migrations to the real database
 #   bash infra/db.sh entitle-test-user bluff   set the fixed test user's subscription to active (one row,
 #                                         as the billing role; the test pass then streams)
@@ -55,7 +55,7 @@ elif [[ "$action" == test ]]; then
   if ! (
     export PGHOST="$host" PGDATABASE="$database"
     export BLUFF_APP_DB_PASSWORD="$app_password" BLUFF_BILLING_DB_PASSWORD="$billing_password"
-    exec node --test db/rls.live.js db/api.live.js
+    exec node --test db/rls.live.js db/api.live.js db/usage.live.js
   ); then
     echo "STOP: the live tests on $database failed (see above). Paste this back to Claude Code."
     exit 1

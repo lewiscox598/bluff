@@ -46,9 +46,10 @@ function summaryLine(id, summary, label) {
 }
 
 // settings: { intervalMs, retryAfterMs, holdMs, showText, apiKey }. Near-miss logging (quotes) follows showText.
+// onForwarded(bytes) is told of each frame sent to Scribe, for usage metering (api.js, plan task 6).
 // relay and run can be replaced in tests, so no real Scribe or Claude call is made.
 export function startSession(client, id, {
-  write = console.log, settings = {}, relay = createScribeRelay, run = analyse,
+  write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {},
 } = {}) {
   const { intervalMs = MIN_INTERVAL_MS, retryAfterMs = DEFAULT_RETRY_MS, holdMs = 0, showText = false, apiKey } = settings;
   const log = (text) => write(`${new Date().toISOString()} [${id}] ${text}`);
@@ -82,6 +83,7 @@ export function startSession(client, id, {
     apiKey,
     client,
     log,
+    onSent: onForwarded,
     onPartial: (partial) => {
       log(`partial: ${text(partial)}`);
       latency.partial(partial);

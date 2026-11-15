@@ -1,4 +1,4 @@
-// Live API test (plan task 5): the real entitlement check, as bluff_app against bluff_test, behind the
+// Live API test (plan tasks 5 and 6): the real entitlement check and usage read, as bluff_app against bluff_test, behind the
 // real front door. Scribe and Claude are replaced by a fake session. Run only through
 // `bash infra/db.sh test bluff_test`, never in the offline `npm test`.
 // The test user's subscription is switched with the billing role, as Stripe's webhook will, and put back.
@@ -6,7 +6,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { EXTENSION_ORIGIN, TEST_USER_ID, createApi } from '../api.js';
-import { appPool, client, isEntitled } from './connect.js';
+import { addSeconds, appPool, client, isEntitled, secondsUsed } from './connect.js';
 
 if (process.env.PGDATABASE !== 'bluff_test') throw new Error('The live tests run only against bluff_test.');
 
@@ -26,6 +26,10 @@ before(async () => {
   server = createApi({
     testPass: PASS,
     isEntitled: (userId) => isEntitled(pool, userId),
+    usage: {
+      secondsUsed: (userId, period) => secondsUsed(pool, userId, period),
+      add: (userId, period, seconds) => addSeconds(pool, userId, period, seconds),
+    },
     startSession: () => { started += 1; return { onAudio() {}, onText() {}, close() {} }; },
     log: () => {},
   });

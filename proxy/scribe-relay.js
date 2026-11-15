@@ -13,6 +13,8 @@
 // from it are not retracted. A new session's word times start at 0 again, so the offset of its
 // first frame in the whole stream is passed on with them. After MAX_FAILED_STARTS sessions in a row
 // that close before starting, the extension's socket is closed as before.
+// onSent(bytes) is called for each frame actually sent to Scribe (usage metering, plan task 6); frames
+// dropped while reconnecting are not counted.
 import WebSocket from 'ws';
 
 export const MAX_FAILED_STARTS = 3;
@@ -21,7 +23,7 @@ const FRAME_SECONDS = 0.1;
 const PREVIOUS_TEXT_CHARS = 50;
 
 export function createScribeRelay({
-  url, apiKey, client, log, onPartial, onCommitted, onWords, onSessionStart = () => {},
+  url, apiKey, client, log, onPartial, onCommitted, onWords, onSessionStart = () => {}, onSent = () => {},
   openSocket = (u) => new WebSocket(u, { headers: { 'xi-api-key': apiKey } }),
 }) {
   let upstream = null;
@@ -44,6 +46,7 @@ export function createScribeRelay({
       firstChunk = false;
     }
     upstream.send(JSON.stringify(message));
+    onSent(frame.length);
   };
 
   function connect() {

@@ -10,9 +10,11 @@
 //   PGHOST, PGDATABASE, BLUFF_APP_DB_PASSWORD  the database, read as bluff_app
 //   BLUFF_DEBUG_TRANSCRIPTS=1               local only: log transcript and quote text (refused in production)
 //   BLUFF_ANALYSER_INTERVAL_MS, BLUFF_ANALYSER_RETRY_MS, BLUFF_READY_HOLD_MS  Lewis's settings
+//   USAGE_CAP_SECONDS (72000), MAX_SESSIONS (15), MAX_SESSION_SECONDS (10800)  the limits (plan task 6)
 import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS } from './analyser.js';
 import { createApi } from './api.js';
-import { appPool, isEntitled } from './db/connect.js';
+import { DEFAULT_LIMITS } from './limits.js';
+import { addSeconds, appPool, isEntitled, secondsUsed } from './db/connect.js';
 import { loggingMode, startSession } from './session.js';
 
 const HOST = process.env.BLUFF_HOST || '127.0.0.1';
@@ -24,6 +26,19 @@ const setting = (name, fallback) => (process.env[name] === undefined || process.
 const INTERVAL_MS = setting('BLUFF_ANALYSER_INTERVAL_MS', MIN_INTERVAL_MS) || MIN_INTERVAL_MS; // Never 0: the cap stays.
 const RETRY_AFTER_MS = setting('BLUFF_ANALYSER_RETRY_MS', DEFAULT_RETRY_MS);
 const HOLD_MS = setting('BLUFF_READY_HOLD_MS', 0);
+
+// The limits (plan task 6). Each must be a whole number above 0, or the API does not start.
+const LIMITS = {
+  capSeconds: setting('USAGE_CAP_SECONDS', DEFAULT_LIMITS.capSeconds),
+  maxSessions: setting('MAX_SESSIONS', DEFAULT_LIMITS.maxSessions),
+  maxSessionSeconds: setting('MAX_SESSION_SECONDS', DEFAULT_LIMITS.maxSessionSeconds),
+};
+for (const [name, value] of Object.entries(LIMITS)) {
+  if (!Number.isInteger(value) || value <= 0) {
+    console.log(`The ${name} limit must be a whole number above 0.`);
+    process.exit(1);
+  }
+}
 
 let mode;
 try {
@@ -44,11 +59,17 @@ const settings = { intervalMs: INTERVAL_MS, retryAfterMs: RETRY_AFTER_MS, holdMs
 const server = createApi({
   testPass: process.env.BLUFF_TEST_PASS,
   isEntitled: (userId) => isEntitled(pool, userId),
-  startSession: (client, id) => startSession(client, id, { settings }),
+  usage: {
+    secondsUsed: (userId, period) => secondsUsed(pool, userId, period),
+    add: (userId, period, seconds) => addSeconds(pool, userId, period, seconds),
+  },
+  startSession: (client, id, { onForwarded }) => startSession(client, id, { settings, onForwarded }),
+  limits: LIMITS,
 });
 
 server.listen(PORT, HOST, () => {
   console.log(`Listening on ${HOST}:${PORT}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, `
     + `hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}, `
-    + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}`);
+    + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}; cap ${LIMITS.capSeconds} s a month, `
+    + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
 });

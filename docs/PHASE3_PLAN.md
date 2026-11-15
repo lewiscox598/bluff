@@ -264,7 +264,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
    - **As built (task P3-05).**
      - **Code.** `proxy/api.js` is the gate and `proxy/session.js` the listening session (moved from `server.js`).
      - **Origin.** The API accepts only the exact origin `chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf`.
-     - **Refusal codes.** 4401 auth required, 4403 wrong pass, 4429 rate-limited (5 wrong passes per IP in 10 minutes), 4402 no active subscription, 4503 pass not configured, 4500 check failed, 4400 unexpected message. 1009 is too large (16 KiB at most).
+     - **Refusal codes.** 4401 auth required, 4403 wrong pass, 4429 rate-limited (5 wrong passes per IP in 10 minutes), 4402 no active subscription, 4503 pass not configured, 4500 check failed, 4400 unexpected message. 1009 is too large (16 KiB at most). Task 6 adds 4408 monthly listening limit reached, 4409 already listening in another tab, 4410 session time limit reached and 4529 busy (all Scribe sessions in use); a subscription that lapses mid-session closes with 4402.
      - **Ready.** The API answers `{type:'ready'}`, and the extension sends audio only after that.
      - **Entitlement.** `active` or `trialing`, read as `bluff_app` inside `withUser`.
      - **Logging.** Production logs no transcript or quote text. `BLUFF_DEBUG_TRANSCRIPTS=1` turns on the Phase 2 text logging for local runs, and `NODE_ENV=production` refuses to start with it.
@@ -278,6 +278,12 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - the pass never appears in a URL or a log line;
      - the production build refuses a pass.
 6. **Usage caps and limits.** Check: the item 8 tests pass.
+   - **As built (task P3-06).**
+     - **Code.** `proxy/limits.js` counts usage; `proxy/api.js` applies the limits; `proxy/db/connect.js` reads and adds usage as `bluff_app` inside `withUser`.
+     - **Metering.** Seconds of audio actually sent to Scribe (bytes at 32,000 a second, counted by the relay as each frame is sent), written every 60 s and on close with an upsert that adds. Periodic writes store whole seconds and keep the remainder; the close rounds the remainder up. A failed write keeps its seconds for the next one.
+     - **Period.** The calendar month in UTC. Follow-up for task 8: use the Stripe billing period.
+     - **Limits.** `USAGE_CAP_SECONDS` 72000 (20 hours), `MAX_SESSIONS` 15, `MAX_SESSION_SECONDS` 10800 (3 hours). Checked after the pass and before Scribe opens. While listening, crossing the cap closes at once, and every 60 s usage is written and entitlement and usage are re-read. A failed re-check closes with 4500.
+     - **One session per account.** The first connection holds the account from the moment its pass matches until its close has written its usage. A ping every 60 s ends a connection that has silently gone, so a dead socket frees the account within about 2 minutes.
 7. **Deploy the API.** The builder writes `infra/deploy.sh`, and Lewis reads and runs it. The extension points at the hosted API. Check: Lewis, Mac muted, connects with the test pass (or signs in, once task 2 is built) and listens for 2 minutes, with a subscription row created by a test-mode webhook (task 8 runs first if needed). The latency summary stays within 3 s for flags.
 8. **Stripe test mode.** Lewis signs in to the Stripe plugin and creates a restricted test key. Check: the item 3 tests pass; a test-mode Checkout with Stripe's published test card creates entitlement only through the webhook; the portal opens and cancelling ends listening within 60 s.
 9. **Site.** Next.js and shadcn pages from the mockups (landing, pricing, sign-up, log-in, account, install), sign-in with `@azure/msal-node`, session cookie, CSRF, headers. Check: the item 5 tests pass; the pages match the mockups in both themes; the contrast figures in BRIEF.md still hold.

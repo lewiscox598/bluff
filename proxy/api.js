@@ -4,9 +4,14 @@
 // to one fixed test user; the production build removes it at the launch gate.
 //
 // Refusals close the socket with a code in the 4000s and a short reason, which the extension shows.
+//
+// Limits (plan task 6, security item 8): one live session per account, a monthly usage cap, a maximum
+// session length and a maximum number of open Scribe sessions. Usage, entitlement and the cap are checked
+// before Scribe opens and again every minute while listening; see limits.js for how usage is counted.
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
+import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
 
 export const EXTENSION_ORIGIN = 'chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf';
 export const TEST_USER_ID = '00000000-0000-4000-8000-000000000001';
@@ -20,6 +25,10 @@ export const REFUSALS = {
   notConfigured: [4503, 'test pass not configured'],
   checkFailed: [4500, 'entitlement check failed'],
   badMessage: [4400, 'unexpected message'],
+  capReached: [4408, 'Monthly listening limit reached'],
+  alreadyListening: [4409, 'Bluff is already listening in another tab'],
+  sessionTooLong: [4410, 'Session time limit reached'],
+  busy: [4529, 'Bluff is busy, try again shortly'],
 };
 
 // Constant-time comparison: both sides are hashed to equal-length digests first, so neither the content
@@ -43,11 +52,22 @@ export function createRateLimiter({ max = 5, windowMs = 10 * 60 * 1000, now = Da
 
 // testPass: the configured pass, or empty (then every connection is refused).
 // isEntitled(userId): resolves true or false from the database; a throw refuses with checkFailed.
-// startSession(client, id): starts Scribe and the analyser; returns { onAudio, onText, close }.
+// usage: { secondsUsed(userId, period), add(userId, period, seconds) }, the `usage` table as bluff_app.
+// startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
+//   { onAudio, onText, close }; it calls onForwarded(bytes) for each frame actually sent to Scribe.
+// limits: overrides for DEFAULT_LIMITS. sessionSlots: the open-session counter (made from maxSessions by
+// default). now: the clock, for the usage period.
 export function createApi({
-  testPass, isEntitled, startSession, log = console.log,
+  testPass, isEntitled, usage, startSession, log = console.log,
   authTimeoutMs = 5000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
+  limits = {}, sessionSlots, now = Date.now,
 }) {
+  if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
+    throw new Error('createApi needs usage.secondsUsed and usage.add.');
+  }
+  const { capSeconds, maxSessions, maxSessionSeconds, checkIntervalMs } = { ...DEFAULT_LIMITS, ...limits };
+  const listening = new Map(); // user ID -> the connection that holds that account's one session
+  const slots = sessionSlots ?? createSessionCounter(maxSessions); // each open session has a Scribe connection
   let nextId = 1;
   const server = createServer((request, response) => {
     response.writeHead(426, { 'Content-Type': 'text/plain' });
@@ -66,6 +86,9 @@ export function createApi({
     sockets.handleUpgrade(request, socket, head, (client) => sockets.emit('connection', client, request));
   });
 
+  // Entitlement and this period's usage, read together.
+  const standing = (userId) => Promise.all([isEntitled(userId), usage.secondsUsed(userId, periodStart(now()))]);
+
   sockets.on('connection', (client, request) => {
     const id = nextId;
     nextId += 1;
@@ -79,19 +102,60 @@ export function createApi({
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
     let state = 'waiting'; // waiting -> checking -> live, or closed
+    let userId = null; // set once this connection holds the account's one session
     let session = null;
+    let meter = null;
+    let usedSeconds = 0; // this period's usage as last read, plus what this session has written since
+    let checkTimer = null;
+    let lengthTimer = null;
+    let checking = false;
+    let answeredPing = true;
     const timer = setTimeout(() => { if (state === 'waiting') { state = 'closed'; refuse(REFUSALS.authRequired); } }, authTimeoutMs);
+    const end = (refusal) => { if (state === 'closed') return; state = 'closed'; refuse(refusal); };
+    const overCap = () => usedSeconds + meter.pendingSeconds >= capSeconds;
+
+    // Counted as Scribe receives it; crossing the cap closes at once, not at the next check.
+    const onForwarded = (bytes) => {
+      meter.count(bytes);
+      if (state === 'live' && overCap()) end(REFUSALS.capReached);
+    };
+
+    // Every checkIntervalMs while listening: write usage, then re-read entitlement and usage. A ping each
+    // time finds a socket that has silently gone (for example, the laptop slept), so a dead connection
+    // cannot hold the account's one session for long.
+    async function check() {
+      if (state !== 'live' || checking) return;
+      if (!answeredPing) { log(`[${id}] no answer to the last ping: ending the connection`); client.terminate(); return; }
+      answeredPing = false;
+      client.ping();
+      checking = true;
+      try {
+        try { usedSeconds += await meter.flush(); } catch (error) { log(`[${id}] usage write failed, kept for the next one: ${error.message}`); }
+        let entitled;
+        let used;
+        try { [entitled, used] = await standing(userId); } catch (error) {
+          log(`[${id}] entitlement check failed: ${error.message}`);
+          return end(REFUSALS.checkFailed);
+        }
+        if (state !== 'live') return;
+        if (!entitled) return end(REFUSALS.notEntitled);
+        usedSeconds = used;
+        if (overCap()) end(REFUSALS.capReached);
+      } finally {
+        checking = false;
+      }
+    }
 
     client.on('message', async (data, isBinary) => {
       if (state === 'closed') return;
       if (state === 'live') {
         if (isBinary) {
-          if (data.length % 2 !== 0) { state = 'closed'; return refuse(REFUSALS.badMessage); } // 16-bit samples only
+          if (data.length % 2 !== 0) return end(REFUSALS.badMessage); // 16-bit samples only
           return session.onAudio(data);
         }
         let message;
         try { message = JSON.parse(data); } catch { message = null; }
-        if (!message || !['frame', 'rendered'].includes(message.type)) { state = 'closed'; return refuse(REFUSALS.badMessage); }
+        if (!message || !['frame', 'rendered'].includes(message.type)) return end(REFUSALS.badMessage);
         return session.onText(message);
       }
       // Anything that arrives while the subscription is being checked is dropped, not relayed.
@@ -108,27 +172,52 @@ export function createApi({
         state = 'closed';
         return refuse(limiter.blocked(ip) ? REFUSALS.rateLimited : REFUSALS.wrongPass);
       }
+      // One session per account: the first connection keeps it, and is held from here, so two sockets
+      // that authenticate at the same moment cannot both get through the checks below.
+      if (listening.has(TEST_USER_ID)) { state = 'closed'; return refuse(REFUSALS.alreadyListening); }
+      userId = TEST_USER_ID;
+      listening.set(userId, id);
       let entitled;
-      try { entitled = await isEntitled(TEST_USER_ID); } catch (error) {
+      let used;
+      try { [entitled, used] = await standing(userId); } catch (error) {
         log(`[${id}] entitlement check failed: ${error.message}`);
         state = 'closed';
         return refuse(REFUSALS.checkFailed);
       }
       if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
       if (!entitled) { state = 'closed'; return refuse(REFUSALS.notEntitled); }
-      log(`[${id}] authenticated: test user, entitled`);
-      session = startSession(client, id);
+      if (used >= capSeconds) { state = 'closed'; return refuse(REFUSALS.capReached); }
+      if (!slots.tryOpen()) { state = 'closed'; return refuse(REFUSALS.busy); }
+      log(`[${id}] authenticated: test user, entitled, ${used} s used this period`);
+      usedSeconds = used;
+      meter = createMeter({ userId, add: usage.add, now });
+      session = startSession(client, id, { onForwarded });
       state = 'live';
+      checkTimer = setInterval(check, checkIntervalMs);
+      lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
       client.send(JSON.stringify({ type: 'ready' }));
     });
 
+    client.on('pong', () => { answeredPing = true; });
     // ws reports an oversized message (and closes with 1009) as an error on the socket. It must be
     // handled here, or it would crash the process.
     client.on('error', (error) => log(`[${id}] socket error: ${error.message}`));
-    client.on('close', () => {
+    client.on('close', async () => {
       clearTimeout(timer);
+      clearInterval(checkTimer);
+      clearTimeout(lengthTimer);
       state = 'closed';
-      session?.close();
+      if (session) {
+        session.close();
+        session = null;
+        slots.release();
+      }
+      // The last partial second is written before the account is free again, so the next session reads
+      // the full total.
+      if (meter) {
+        try { await meter.flush({ final: true }); } catch (error) { log(`[${id}] usage write on close failed: ${error.message}`); }
+      }
+      if (userId && listening.get(userId) === id) listening.delete(userId);
     });
   });
 

@@ -60,7 +60,7 @@ async function showFlags(tabId, flags) {
   }
 }
 
-// Why the API closed the connection, in words for the badge's tooltip (plan task 5). The codes come from
+// Why the API closed the connection, in words for the badge's tooltip (plan tasks 5 and 6). The codes come from
 // proxy/api.js; 1009 is the websocket code for a message that was too large.
 const REFUSALS = {
   4401: 'the API did not receive the test pass in time.',
@@ -70,6 +70,10 @@ const REFUSALS = {
   4503: 'the API has no test pass set up.',
   4500: 'the API could not check the subscription. Try again shortly.',
   4400: 'the API received a message it did not expect.',
+  4408: 'the monthly listening limit has been reached. Listening is available again next month.',
+  4409: 'Bluff is already listening in another tab. Stop it there first.',
+  4410: 'the session time limit was reached. Start again to carry on.',
+  4529: 'Bluff is busy. Try again shortly.',
   1009: 'the API received a message that was too large.',
 };
 

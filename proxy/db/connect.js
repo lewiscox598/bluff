@@ -50,15 +50,34 @@ export function appPool() {
   return pool;
 }
 
+// withUser on a connection borrowed from the pool.
+async function asUser(pool, userId, fn) {
+  const db = await pool.connect();
+  try {
+    return await withUser(db, userId, fn);
+  } finally {
+    db.release();
+  }
+}
+
 // Entitlement is read only from the database, which only the billing role (driven by Stripe webhooks, or
 // for the test user the explicit db.sh entitle-test-user form) can change. The client never decides it.
 export const ENTITLED_STATUSES = ['active', 'trialing'];
 export async function isEntitled(pool, userId) {
-  const db = await pool.connect();
-  try {
-    const { rows } = await withUser(db, userId, (tx) => tx.query('SELECT status FROM subscriptions WHERE user_id = $1', [userId]));
-    return rows.length === 1 && ENTITLED_STATUSES.includes(rows[0].status);
-  } finally {
-    db.release();
-  }
+  const { rows } = await asUser(pool, userId, (tx) => tx.query('SELECT status FROM subscriptions WHERE user_id = $1', [userId]));
+  return rows.length === 1 && ENTITLED_STATUSES.includes(rows[0].status);
+}
+
+// Usage (plan task 6): seconds of audio sent to Scribe per user per period, as bluff_app under RLS.
+export async function secondsUsed(pool, userId, period) {
+  const { rows } = await asUser(pool, userId, (tx) => tx.query('SELECT seconds FROM usage WHERE user_id = $1 AND period_start = $2', [userId, period]));
+  return rows[0]?.seconds ?? 0;
+}
+
+// Adds to the period's row, creating it on the first write. RLS's WITH CHECK refuses a row for anyone
+// but the user set in app.user_id.
+export const ADD_USAGE = `INSERT INTO usage (user_id, period_start, seconds) VALUES ($1, $2, $3)
+  ON CONFLICT (user_id, period_start) DO UPDATE SET seconds = usage.seconds + EXCLUDED.seconds`;
+export async function addSeconds(pool, userId, period, seconds) {
+  await asUser(pool, userId, (tx) => tx.query(ADD_USAGE, [userId, period, seconds]));
 }
