@@ -23,7 +23,7 @@ test('the deploy package holds server.js and what it needs at run time, and noth
     for (const match of fs.readFileSync(path.join(ROOT, file), 'utf8').matchAll(/new URL\(\s*'([^']+)',\s*import\.meta\.url\s*\)/g)) {
       const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), match[1]));
       assert.ok(files.includes(target), `${file} reads ${target}, which is not in the package`);
-      assert.ok(RUNTIME_ASSETS.includes(target) || target.endsWith('.js'), `${target}: add it to RUNTIME_ASSETS`);
+      assert.ok(RUNTIME_ASSETS.includes(target) || /\.js$|\/package\.json$/.test(target), `${target}: add it to RUNTIME_ASSETS`);
     }
   }
 });

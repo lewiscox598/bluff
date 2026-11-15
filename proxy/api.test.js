@@ -173,5 +173,5 @@ test('behind App Service the rate limit keys on the rightmost forwarded address,
 
   // The fixed health answer, which deploy.sh waits for.
   const health = await fetch(`${url.replace('ws:', 'http:')}/healthz`);
-  assert.deepEqual([health.status, await health.text()], [200, 'ok\n']);
+  assert.deepEqual([health.status, await health.text()], [200, 'ok dev\n']);
 });

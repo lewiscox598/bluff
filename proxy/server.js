@@ -13,6 +13,7 @@
 //   PORT, BLUFF_HOST                        where to listen (App Service sets PORT; deploy.sh sets 0.0.0.0)
 //   BLUFF_TRUST_PROXY=1                     behind App Service: rate-limit by the address its front end adds
 //   USAGE_CAP_SECONDS (72000), MAX_SESSIONS (15), MAX_SESSION_SECONDS (10800)  the limits (plan task 6)
+import { readFileSync } from 'node:fs';
 import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS } from './analyser.js';
 import { createApi } from './api.js';
 import { DEFAULT_LIMITS } from './limits.js';
@@ -20,6 +21,8 @@ import { addSeconds, appPool, isEntitled, secondsUsed } from './db/connect.js';
 import { loggingMode, startSession } from './session.js';
 
 const HOST = process.env.BLUFF_HOST || '127.0.0.1';
+// deploy.sh stamps the git commit into the packaged package.json as bluffBuild; a local run shows 'dev'.
+const BUILD = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).bluffBuild ?? 'dev';
 const PORT = Number(process.env.PORT || 8787);
 
 // Settings (task P2-07d). Lewis owns their values; the defaults are the approved design, as of
@@ -68,10 +71,11 @@ const server = createApi({
   startSession: (client, id, { onForwarded }) => startSession(client, id, { settings, onForwarded }),
   limits: LIMITS,
   trustProxy: process.env.BLUFF_TRUST_PROXY === '1',
+  build: BUILD,
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Listening on ${HOST}:${PORT}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, `
+  console.log(`Listening on ${HOST}:${PORT}; build ${BUILD}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, `
     + `hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}, `
     + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}; cap ${LIMITS.capSeconds} s a month, `
     + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session; `

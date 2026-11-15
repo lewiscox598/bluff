@@ -17,9 +17,15 @@
 #   2. App settings, the startup command and file-system logging.
 #   3. Build the package: the run-time files only (proxy/deploy-files.js), with production dependencies from
 #      `npm ci --omit=dev --ignore-scripts`, scanned for keys, zipped. Oryx does not build on App Service.
-#   4. Deploy the zip and restart.
-#   5. Wait for every Key Vault reference to resolve, for /healthz to answer "ok", and for a websocket
-#      upgrade from the extension's origin to be accepted (and one from another origin refused).
+#   4. Upload the zip without waiting (--async): az's own startup poller can keep printing "Starting the
+#      site..." long after the site is up, so step 5 is the readiness gate instead.
+#   5. Wait for /healthz to answer "ok <build>" with this run's build ID (so the new code is the one
+#      running), then for every Key Vault reference to resolve, then for a websocket upgrade from the
+#      extension's origin to be accepted (and one from another origin refused).
+#
+# Expected in the logs: when step 2 changes the settings, App Service restarts the app with the code that is
+# already there. On the first deploy that old code can exit with code 1 (for example, it has no
+# proxy/server.js yet) until step 4's code lands. That is not a failure; step 5 decides.
 set -euo pipefail
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
@@ -91,6 +97,18 @@ while IFS= read -r file; do
   cp "$ROOT/$file" "$work/package/$file"
 done <<<"$files"
 echo "   $(wc -l <<<"$files" | tr -d ' ') run-time files copied"
+# The build ID: the git commit, with -dirty if the working tree has uncommitted changes. Not a secret.
+build=$(git -C "$ROOT" rev-parse --short HEAD)
+[[ -z "$(git -C "$ROOT" status --porcelain)" ]] || build="$build-dirty"
+if ! (cd "$work/package/proxy" && BLUFF_BUILD="$build" node -e '
+  const fs = require("node:fs");
+  const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+  pkg.bluffBuild = process.env.BLUFF_BUILD;
+  fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");'); then
+  echo "STOP: could not stamp the build ID into the package. Nothing was deployed."
+  exit 1
+fi
+echo "   build $build"
 if ! (cd "$work/package/proxy" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error); then
   echo "STOP: npm ci failed (see above). Nothing was deployed."
   exit 1
@@ -109,10 +127,25 @@ echo "   package: $work/bluff-api.zip ($(du -h "$work/bluff-api.zip" | cut -f1 |
 
 echo "== 4. Deploy"
 az webapp deploy --name "$APP" --resource-group "$RESOURCE_GROUP" --src-path "$work/bluff-api.zip" --type zip \
-  --clean true --restart true --output none
-echo "   deployed and restarted"
+  --clean true --restart true --async true --track-status false --output none
+echo "   uploaded; App Service is unpacking and restarting it (step 5 waits for it)"
 
 echo "== 5. Waiting for the API"
+for attempt in $(seq 1 60); do
+  body=$(curl -fsS --max-time 10 "https://$APP_HOST/healthz" 2>/dev/null || true)
+  [[ "$body" == "ok $build" ]] && break
+  if [[ $attempt == 60 ]]; then
+    echo "STOP: https://$APP_HOST/healthz did not answer \"ok $build\" within 10 minutes (last answer: ${body:-none})."
+    echo "To see why, run:"
+    echo "   az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
+    echo "Paste what it shows back to Claude Code."
+    exit 1
+  fi
+  echo "   waiting for build $build to start (attempt $attempt of 60; now: ${body:-no answer})"
+  sleep 10
+done
+echo "   https://$APP_HOST/healthz answers ok $build: the new code is running"
+
 for attempt in $(seq 1 12); do
   if ! unresolved=$(az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
     --query "value[?properties.status!='Resolved'].[name, properties.status, properties.details]" -o tsv); then
@@ -132,20 +165,6 @@ for attempt in $(seq 1 12); do
   sleep 15
 done
 echo "   Key Vault references: 4 of 4 resolved"
-
-for attempt in $(seq 1 30); do
-  body=$(curl -fsS --max-time 10 "https://$APP_HOST/healthz" 2>/dev/null || true)
-  [[ "$body" == ok ]] && break
-  if [[ $attempt == 30 ]]; then
-    echo "STOP: https://$APP_HOST/healthz did not answer \"ok\" within 5 minutes. To see why, run:"
-    echo "   az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
-    echo "Paste what it shows back to Claude Code."
-    exit 1
-  fi
-  echo "   waiting for the API to start (attempt $attempt of 30)"
-  sleep 10
-done
-echo "   https://$APP_HOST/healthz answers ok"
 
 # A websocket upgrade, without any pass: from the extension's origin it must be accepted (101; the API
 # then closes it after 5 seconds without auth), and from any other origin refused (403).

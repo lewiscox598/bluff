@@ -72,13 +72,14 @@ export function clientAddress(request, trustProxy) {
 // usage: { secondsUsed(userId, period), add(userId, period, seconds) }, the `usage` table as bluff_app.
 // startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
 //   { onAudio, onText, close }; it calls onForwarded(bytes) for each frame actually sent to Scribe.
+// build: a short, non-secret build ID shown by /healthz, so deploy.sh can tell the new code is running.
 // trustProxy: take the client address from X-Forwarded-For as above (BLUFF_TRUST_PROXY=1 on App Service).
 // limits: overrides for DEFAULT_LIMITS. sessionSlots: the open-session counter (made from maxSessions by
 // default). now: the clock, for the usage period.
 export function createApi({
   testPass, isEntitled, usage, startSession, log = console.log,
   authTimeoutMs = 5000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
-  limits = {}, sessionSlots, now = Date.now, trustProxy = false,
+  limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
 }) {
   if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
     throw new Error('createApi needs usage.secondsUsed and usage.add.');
@@ -87,11 +88,12 @@ export function createApi({
   const listening = new Map(); // user ID -> the connection that holds that account's one session
   const slots = sessionSlots ?? createSessionCounter(maxSessions); // each open session has a Scribe connection
   let nextId = 1;
-  // Plain HTTP: a fixed health answer for deploy.sh (nothing secret, no database call), and 426 otherwise.
+  // Plain HTTP: a fixed health answer with the build ID for deploy.sh (nothing secret, no database call),
+  // and 426 otherwise.
   const server = createServer((request, response) => {
     if (request.method === 'GET' && request.url === '/healthz') {
       response.writeHead(200, { 'Content-Type': 'text/plain' });
-      response.end('ok\n');
+      response.end(`ok ${build}\n`);
       return;
     }
     response.writeHead(426, { 'Content-Type': 'text/plain' });
