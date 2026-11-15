@@ -10,7 +10,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { client, withUser } from './connect.js';
+import { ADD_USAGE, client, withUser } from './connect.js';
 
 if (process.env.PGDATABASE !== 'bluff_test') throw new Error('The live tests run only against bluff_test.');
 
@@ -107,14 +107,15 @@ test('bluff_app as user A sees only A: B\'s rows cannot be read, changed, delete
   }
   // Writing a row that belongs to B is refused by the policy's WITH CHECK.
   await assert.rejects(withUser(app, A, (db) => db.query("INSERT INTO consents (user_id, version) VALUES ($1, 'v2')", [B])), /row-level security/);
-  await assert.rejects(withUser(app, A, (db) => db.query('UPDATE usage SET user_id = $1, period_start = current_date - 1 WHERE user_id = $2', [B, A])), /row-level security/);
+  // Moving A's usage row to B: since migration 003 the usage trigger refuses it before RLS's check does.
+  await assert.rejects(withUser(app, A, (db) => db.query('UPDATE usage SET user_id = $1, period_start = current_date - 1 WHERE user_id = $2', [B, A])), /row-level security|usage rows cannot move/);
   // B still has everything.
   for (const [table, key] of TABLES) {
     await withUser(app, B, async (db) => assert.equal((await db.query(`SELECT 1 FROM ${table} WHERE ${key} = $1`, [B])).rowCount, 1, `${table}: B lost a row`));
   }
 });
 
-test('bluff_app cannot entitle its own user or erase its own usage (task P3-06b)', async () => {
+test('bluff_app cannot entitle its own user, or erase, lower or move its own usage (tasks P3-06b and P3-06c)', async () => {
   const before = await testUserRow();
   const refused = [
     // A's own subscription: no row may be created, changed or removed by the app role.
@@ -128,9 +129,20 @@ test('bluff_app cannot entitle its own user or erase its own usage (task P3-06b)
   ];
   for (const [sql, params, as = A] of refused) assert.equal(await attempt(as, sql, params), 'denied', sql);
   assert.deepEqual(await testUserRow(), before, 'the test user\'s subscription changed');
+  // A's own usage can only go up (migration 003): lowering it, or moving the row, is refused.
+  const lowerOrMove = [
+    ['UPDATE usage SET seconds = 0 WHERE user_id = $1', [A], /usage can only go up/],
+    ['UPDATE usage SET period_start = period_start - 31 WHERE user_id = $1', [A], /usage rows cannot move/],
+    ['UPDATE usage SET user_id = $2 WHERE user_id = $1', [A, TEST_USER], /usage rows cannot move/],
+  ];
+  for (const [sql, params, error] of lowerOrMove) await assert.rejects(withUser(app, A, (db) => db.query(sql, params)), error, sql);
   await withUser(app, A, async (db) => {
     assert.equal((await db.query('SELECT 1 FROM subscriptions')).rowCount, 0, 'A has a subscription row');
-    assert.equal((await db.query('SELECT seconds FROM usage')).rows[0]?.seconds, 60, 'A\'s usage changed');
+    const { rows } = await db.query('SELECT period_start::text AS period, seconds FROM usage');
+    assert.equal(rows[0]?.seconds, 60, 'A\'s usage changed');
+    // The API's adding upsert still works on that row.
+    await db.query(ADD_USAGE, [A, rows[0].period, 5]);
+    assert.equal((await db.query('SELECT seconds FROM usage')).rows[0]?.seconds, 65, 'the upsert did not add');
     // A cannot see the test user's subscription.
     assert.equal((await db.query('SELECT 1 FROM subscriptions WHERE user_id = $1', [TEST_USER])).rowCount, 0);
   });
