@@ -49,7 +49,7 @@ for secret in $SECRETS; do
   fi
 done
 echo "   Key Vault has all four secrets (names checked, values not read)"
-if ! rule=$(az postgres flexible-server firewall-rule list --name "$server" --resource-group "$RESOURCE_GROUP" \
+if ! rule=$(az postgres flexible-server firewall-rule list --server-name "$server" --resource-group "$RESOURCE_GROUP" \
   --query "[?startIpAddress=='0.0.0.0' && endIpAddress=='0.0.0.0'] | length(@)" -o tsv) || [[ "$rule" -lt 1 ]]; then
   echo "STOP: the database firewall has no rule letting Azure services in, so the hosted API could not reach it. Nothing was changed."
   exit 1
