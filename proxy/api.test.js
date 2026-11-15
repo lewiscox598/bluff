@@ -4,7 +4,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { EXTENSION_ORIGIN, MAX_MESSAGE_BYTES, TEST_USER_ID, createApi, createRateLimiter, passMatches } from './api.js';
+import { EXTENSION_ORIGIN, MAX_MESSAGE_BYTES, TEST_USER_ID, clientAddress, createApi, createRateLimiter, passMatches } from './api.js';
 
 const PASS = 'a'.repeat(64);
 let entitled = true;
@@ -35,9 +35,9 @@ async function listen(server) {
 }
 
 // Opens a socket, sends the given messages once open, and resolves with how it ended.
-function attempt(url, { origin = EXTENSION_ORIGIN, send = [], path = '' } = {}) {
+function attempt(url, { origin = EXTENSION_ORIGIN, send = [], path = '', headers = {} } = {}) {
   return new Promise((resolve) => {
-    const ws = new WebSocket(url + path, { origin });
+    const ws = new WebSocket(url + path, { origin, headers });
     const received = [];
     ws.on('open', () => send.forEach((m) => ws.send(m)));
     ws.on('message', (data) => {
@@ -145,4 +145,33 @@ test('repeated wrong passes are rate-limited per address, and no configured pass
   const result = await attempt(unconfiguredUrl, { send: [auth('')] });
   unconfigured.close();
   assert.equal(result.code, 4503);
+});
+
+test('behind App Service the rate limit keys on the rightmost forwarded address, never the client-controlled left', async () => {
+  const req = (xff, socket = '10.0.0.9') => ({ headers: xff === undefined ? {} : { 'x-forwarded-for': xff }, socket: { remoteAddress: socket } });
+  const cases = [
+    [req('203.0.113.7:51234'), true, '203.0.113.7'],
+    [req('6.6.6.6, 203.0.113.7:51234'), true, '203.0.113.7'],
+    [req('[2001:db8::1]:443'), true, '2001:db8::1'],
+    [req('spoof, 2001:db8::2'), true, '2001:db8::2'],
+    [req(undefined), true, '10.0.0.9'],
+    [req('6.6.6.6, 203.0.113.7:51234'), false, '10.0.0.9'],
+  ];
+  for (const [request, trust, expected] of cases) assert.equal(clientAddress(request, trust), expected, JSON.stringify([request.headers, trust]));
+
+  // End to end: wrong passes with a different spoofed left entry each time still count against one address.
+  const proxied = makeServer({ trustProxy: true });
+  const proxiedUrl = await listen(proxied);
+  const codes = [];
+  for (let i = 0; i < 4; i += 1) {
+    codes.push((await attempt(proxiedUrl, { send: [auth('wrong')], headers: { 'x-forwarded-for': `198.51.100.${i}, 203.0.113.7:4000${i}` } })).code);
+  }
+  // A different real address is not blocked.
+  codes.push((await attempt(proxiedUrl, { send: [auth('wrong')], headers: { 'x-forwarded-for': '203.0.113.7, 203.0.113.8:1' } })).code);
+  proxied.close();
+  assert.deepEqual(codes, [4403, 4403, 4429, 4429, 4403]);
+
+  // The fixed health answer, which deploy.sh waits for.
+  const health = await fetch(`${url.replace('ws:', 'http:')}/healthz`);
+  assert.deepEqual([health.status, await health.text()], [200, 'ok\n']);
 });

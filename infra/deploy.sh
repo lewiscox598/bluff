@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Deploy the Bluff API to the App Service app bluff-api-<suffix> (plan task 7). Run by the orchestrator with
+# Lewis's az sign-in, after review, and after infra/put-vendor-keys.sh. Claude Code never runs it.
+#
+#   bash infra/deploy.sh
+#
+# Safe to re-run: each run sets the same settings again and deploys the current code. It adds no cost: the
+# B1 plan already runs, and logs go to the app's own file system (35 MB, rotated).
+#
+# Secrets: none pass through this script. The four secret settings are Key Vault references
+# (@Microsoft.KeyVault(SecretUri=...) with no version), which App Service resolves with the app's own
+# identity (Key Vault Secrets User, granted by provision.sh). A new secret version is picked up when the app
+# restarts (or within a day). The script stops if any reference does not resolve.
+#
+# Steps:
+#   1. Check the app, the four secrets (names only) and the database firewall rule for Azure services.
+#   2. App settings, the startup command and file-system logging.
+#   3. Build the package: the run-time files only (proxy/deploy-files.js), with production dependencies from
+#      `npm ci --omit=dev --ignore-scripts`, scanned for keys, zipped. Oryx does not build on App Service.
+#   4. Deploy the zip and restart.
+#   5. Wait for every Key Vault reference to resolve, for /healthz to answer "ok", and for a websocket
+#      upgrade from the extension's origin to be accepted (and one from another origin refused).
+set -euo pipefail
+trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Finds the vault, the database server and host; refreshes this Mac's firewall rule.
+source "$ROOT/infra/common.sh"
+APP="bluff-api-$SUFFIX"
+APP_HOST="$APP.azurewebsites.net"
+ORIGIN="chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf"
+SECRETS="elevenlabs-api-key anthropic-api-key bluff-app-db-password bluff-test-pass"
+site_url="https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Web/sites/$APP"
+
+echo "== 1. Checks (read only)"
+if ! state=$(az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query state -o tsv); then
+  echo "STOP: the app $APP was not found. Run infra/provision.sh first. Nothing was changed."
+  exit 1
+fi
+echo "   app $APP: $state"
+if ! names=$(az keyvault secret list --vault-name "$VAULT" --query '[].name' -o tsv); then
+  echo "STOP: could not list Key Vault $VAULT. Nothing was changed."
+  exit 1
+fi
+for secret in $SECRETS; do
+  if ! grep -qx "$secret" <<<"$names"; then
+    echo "STOP: $secret is not in Key Vault. For the vendor keys, run infra/put-vendor-keys.sh first. Nothing was changed."
+    exit 1
+  fi
+done
+echo "   Key Vault has all four secrets (names checked, values not read)"
+if ! rule=$(az postgres flexible-server firewall-rule list --name "$server" --resource-group "$RESOURCE_GROUP" \
+  --query "[?startIpAddress=='0.0.0.0' && endIpAddress=='0.0.0.0'] | length(@)" -o tsv) || [[ "$rule" -lt 1 ]]; then
+  echo "STOP: the database firewall has no rule letting Azure services in, so the hosted API could not reach it. Nothing was changed."
+  exit 1
+fi
+echo "   database firewall lets Azure services in"
+
+echo "== 2. Settings"
+ref() { printf '@Microsoft.KeyVault(SecretUri=https://%s.vault.azure.net/secrets/%s/)' "$VAULT" "$1"; }
+az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP" --output none --settings \
+  "ELEVENLABS_API_KEY=$(ref elevenlabs-api-key)" \
+  "ANTHROPIC_API_KEY=$(ref anthropic-api-key)" \
+  "BLUFF_APP_DB_PASSWORD=$(ref bluff-app-db-password)" \
+  "BLUFF_TEST_PASS=$(ref bluff-test-pass)" \
+  "PGHOST=$host" \
+  "PGDATABASE=bluff" \
+  "BLUFF_HOST=0.0.0.0" \
+  "NODE_ENV=production" \
+  "BLUFF_TRUST_PROXY=1" \
+  "USAGE_CAP_SECONDS=72000" \
+  "MAX_SESSIONS=15" \
+  "MAX_SESSION_SECONDS=10800" \
+  "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
+echo "   app settings set (4 Key Vault references, no secret values)"
+az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
+echo "   startup command: node proxy/server.js"
+az webapp log config --name "$APP" --resource-group "$RESOURCE_GROUP" --docker-container-logging filesystem --output none
+echo "   logging to the app's file system (read with: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP)"
+
+echo "== 3. Package"
+work="${TMPDIR:-/tmp}/bluff-api-deploy"
+rm -rf "$work/package" "$work/bluff-api.zip"
+mkdir -p "$work/package"
+if ! files=$(cd "$ROOT/proxy" && node deploy-files.js); then
+  echo "STOP: could not list the files to deploy. Nothing was deployed."
+  exit 1
+fi
+while IFS= read -r file; do
+  mkdir -p "$work/package/$(dirname "$file")"
+  cp "$ROOT/$file" "$work/package/$file"
+done <<<"$files"
+echo "   $(wc -l <<<"$files" | tr -d ' ') run-time files copied"
+if ! (cd "$work/package/proxy" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error); then
+  echo "STOP: npm ci failed (see above). Nothing was deployed."
+  exit 1
+fi
+echo "   production dependencies installed from package-lock.json"
+# Key scan of Bluff's own files in the package (counts only; node_modules is vendor code).
+# grep exits 1 when it finds nothing, which is the good case, so that is not an error here.
+hits=$({ grep -rlE 'sk-ant-|sk_[0-9a-f]{20,}|[0-9a-f]{64}' --exclude-dir=node_modules "$work/package" || true; } | wc -l | tr -d ' ')
+if [[ "$hits" != 0 ]] || find "$work/package" -name '.env*' | grep -q .; then
+  echo "STOP: the package holds $hits file(s) that look like they contain a key, or a .env file. Nothing was deployed."
+  exit 1
+fi
+echo "   key scan: 0 hits, no .env"
+(cd "$work/package" && zip -qr "$work/bluff-api.zip" .)
+echo "   package: $work/bluff-api.zip ($(du -h "$work/bluff-api.zip" | cut -f1 | tr -d ' '))"
+
+echo "== 4. Deploy"
+az webapp deploy --name "$APP" --resource-group "$RESOURCE_GROUP" --src-path "$work/bluff-api.zip" --type zip \
+  --clean true --restart true --output none
+echo "   deployed and restarted"
+
+echo "== 5. Waiting for the API"
+for attempt in $(seq 1 12); do
+  if ! unresolved=$(az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
+    --query "value[?properties.status!='Resolved'].[name, properties.status, properties.details]" -o tsv); then
+    echo "STOP: could not read the Key Vault reference status (see above). Paste this back to Claude Code."
+    exit 1
+  fi
+  resolved=$(az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
+    --query "length(value[?properties.status=='Resolved'])" -o tsv)
+  [[ -z "$unresolved" && "$resolved" == 4 ]] && break
+  if [[ $attempt == 12 ]]; then
+    echo "STOP: not every Key Vault reference resolved after 3 minutes ($resolved of 4). Status of the others:"
+    echo "$unresolved"
+    echo "Paste this back to Claude Code."
+    exit 1
+  fi
+  echo "   Key Vault references: $resolved of 4 resolved, checking again (attempt $attempt of 12)"
+  sleep 15
+done
+echo "   Key Vault references: 4 of 4 resolved"
+
+for attempt in $(seq 1 30); do
+  body=$(curl -fsS --max-time 10 "https://$APP_HOST/healthz" 2>/dev/null || true)
+  [[ "$body" == ok ]] && break
+  if [[ $attempt == 30 ]]; then
+    echo "STOP: https://$APP_HOST/healthz did not answer \"ok\" within 5 minutes. To see why, run:"
+    echo "   az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
+    echo "Paste what it shows back to Claude Code."
+    exit 1
+  fi
+  echo "   waiting for the API to start (attempt $attempt of 30)"
+  sleep 10
+done
+echo "   https://$APP_HOST/healthz answers ok"
+
+# A websocket upgrade, without any pass: from the extension's origin it must be accepted (101; the API
+# then closes it after 5 seconds without auth), and from any other origin refused (403).
+upgrade() {
+  curl -s --http1.1 --max-time 3 -o /dev/null -w '%{http_code}' \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $1" "https://$APP_HOST/" || true
+}
+accepted=$(upgrade "$ORIGIN")
+refused=$(upgrade "https://example.com")
+if [[ "$accepted" != 101 || "$refused" != 403 ]]; then
+  echo "STOP: websocket check: the extension's origin got $accepted (expected 101), another origin got $refused (expected 403)."
+  echo "If 101 is missing, App Service WebSockets may be off or blocked. Paste this back to Claude Code."
+  exit 1
+fi
+echo "   websockets: the extension's origin is accepted (101), another origin is refused (403)"
+
+echo "Done: the API is live at wss://$APP_HOST"
+echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"

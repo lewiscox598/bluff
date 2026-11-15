@@ -25,3 +25,13 @@ document.getElementById('forget').addEventListener('click', async () => {
 });
 
 showState();
+
+// Development copies only: dev/local-api.js is left out of the published build, so there the import fails
+// and this section stays hidden.
+import('./dev/local-api.js').then(async ({ LOCAL_API_URL }) => {
+  const box = document.getElementById('local');
+  document.getElementById('local-address').textContent = LOCAL_API_URL;
+  box.checked = (await chrome.storage.local.get('useLocalApi')).useLocalApi === true;
+  box.addEventListener('change', () => chrome.storage.local.set({ useLocalApi: box.checked }));
+  document.getElementById('dev').hidden = false;
+}).catch(() => {});

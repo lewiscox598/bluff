@@ -10,6 +10,8 @@
 //   PGHOST, PGDATABASE, BLUFF_APP_DB_PASSWORD  the database, read as bluff_app
 //   BLUFF_DEBUG_TRANSCRIPTS=1               local only: log transcript and quote text (refused in production)
 //   BLUFF_ANALYSER_INTERVAL_MS, BLUFF_ANALYSER_RETRY_MS, BLUFF_READY_HOLD_MS  Lewis's settings
+//   PORT, BLUFF_HOST                        where to listen (App Service sets PORT; deploy.sh sets 0.0.0.0)
+//   BLUFF_TRUST_PROXY=1                     behind App Service: rate-limit by the address its front end adds
 //   USAGE_CAP_SECONDS (72000), MAX_SESSIONS (15), MAX_SESSION_SECONDS (10800)  the limits (plan task 6)
 import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS } from './analyser.js';
 import { createApi } from './api.js';
@@ -65,11 +67,13 @@ const server = createApi({
   },
   startSession: (client, id, { onForwarded }) => startSession(client, id, { settings, onForwarded }),
   limits: LIMITS,
+  trustProxy: process.env.BLUFF_TRUST_PROXY === '1',
 });
 
 server.listen(PORT, HOST, () => {
   console.log(`Listening on ${HOST}:${PORT}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, `
     + `hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}, `
     + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}; cap ${LIMITS.capSeconds} s a month, `
-    + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
+    + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session; `
+    + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
 });

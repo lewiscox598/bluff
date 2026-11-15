@@ -223,12 +223,27 @@ The API runs on this Mac against the real database. The extension connects to it
    2. In Terminal, run `bash infra/copy-test-pass.sh`. It puts the pass on the clipboard without showing it.
    3. Paste it into the options page's box and choose **Save**. The page should say "A test pass is saved."
    4. Back in Terminal, press Enter to clear the clipboard.
-5. **Mute the Mac.**
-6. **Listen.** Open a YouTube video with speech, click Bluff (the badge shows ON), listen for about 2 minutes, then click Bluff again to stop.
-7. **Stop the API** with Ctrl-C in its Terminal window, and paste back what it printed.
+5. **Use the API on this Mac.** On the same options page, under **Development**, tick **Use the API on this Mac**. (Since task 7 the extension uses the hosted API unless this is ticked. The switch exists only in your development copy.)
+6. **Mute the Mac.**
+7. **Listen.** Open a YouTube video with speech, click Bluff (the badge shows ON), listen for about 2 minutes, then click Bluff again to stop.
+8. **Stop the API** with Ctrl-C in its Terminal window, and paste back what it printed.
 
 If the badge shows OFF instead, hover over the Bluff button: the tooltip says why, for example that the pass was not accepted.
 
+## Step 6: deploy the API, then a muted listening check against it (no new cost)
+
+The API runs on the App Service app `bluff-api-<suffix>`, which already runs on the B1 plan, so deploying adds no cost. Every secret reaches it as a Key Vault reference; no secret value is ever an app setting.
+
+1. **Vendor keys into Key Vault.** Read `infra/put-vendor-keys.sh`, then run `bash infra/put-vendor-keys.sh`. It copies the two keys from `.env` without showing them, and prints `stored` or `kept (unchanged)` for each.
+2. **Deploy.** Read `infra/deploy.sh`, then run `bash infra/deploy.sh`. It takes a few minutes and ends with `Done: the API is live at wss://bluff-api-<suffix>.azurewebsites.net`. If it prints `STOP`, paste everything back.
+3. **Make the test user active**, if it is not already: `bash infra/db.sh entitle-test-user bluff`.
+4. **Reload the extension** in `chrome://extensions` (the reload arrow on Bluff's card).
+5. **Use the hosted API.** Open Bluff's options. Under **Development**, make sure **Use the API on this Mac** is **not** ticked. The test pass stays saved from step 5.
+6. **Watch the logs.** In a second Terminal window, run `az webapp log tail --name bluff-api-<suffix> --resource-group rg-bluff`, using the name deploy.sh printed.
+7. **Mute the Mac.**
+8. **Listen.** Open a YouTube video with speech, click Bluff (the badge shows ON), listen for about 2 minutes, then click Bluff again to stop.
+9. **Paste back** what the log window showed (Ctrl-C stops it). It should show the test user authenticated, about 32,000 bytes a second, and transcript text only as character counts.
+
 ## Later steps
 
-Deploying (`deploy.sh`) and putting the test pass into your extension come in later tasks. Each will be added here with its own instructions.
+Stripe test mode, the site and the consent screen come in later tasks. Each will be added here with its own instructions.

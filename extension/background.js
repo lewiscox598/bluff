@@ -85,7 +85,7 @@ function showProblem(tabId, text) {
 async function startCapture(tabId) {
   // The test pass lives in chrome.storage.local, which the offscreen document cannot read, so it is handed
   // over in the start message. It is never logged.
-  const { testPass } = await chrome.storage.local.get('testPass');
+  const { testPass, useLocalApi } = await chrome.storage.local.get(['testPass', 'useLocalApi']);
   if (!testPass) {
     showProblem(tabId, 'no test pass is saved. Open Bluff\'s options (right-click the Bluff button, then Options) and paste it.');
     return;
@@ -97,7 +97,8 @@ async function startCapture(tabId) {
     justification: 'Capture the audio of the current tab and play it back to the user.',
   });
 
-  const result = await sendToOffscreen('start', { tabId, streamId, testPass });
+  // useLocalApi is set only by a development copy's options page (dev/local-api.js).
+  const result = await sendToOffscreen('start', { tabId, streamId, testPass, useLocalApi: useLocalApi === true });
   if (!result.capturing) {
     console.error('Bluff: capture did not start.', result.error);
     await chrome.offscreen.closeDocument();

@@ -50,17 +50,35 @@ export function createRateLimiter({ max = 5, windowMs = 10 * 60 * 1000, now = Da
   };
 }
 
+// The address to rate-limit by. Behind App Service (trustProxy), the front end appends the address it saw
+// to X-Forwarded-For, so only the rightmost entry is trustworthy; anything to its left came from the
+// client and is ignored. Without trustProxy the header is ignored entirely. Ports are dropped:
+// '1.2.3.4:5678' and '[2001:db8::1]:5678' become '1.2.3.4' and '2001:db8::1'.
+export function clientAddress(request, trustProxy) {
+  if (trustProxy) {
+    const header = [request.headers['x-forwarded-for']].flat().filter(Boolean).join(',');
+    const last = header.split(',').map((entry) => entry.trim()).filter(Boolean).at(-1);
+    if (last) {
+      const bracketed = last.match(/^\[([^\]]+)\](?::\d+)?$/);
+      if (bracketed) return bracketed[1];
+      return /^[^:]+:\d+$/.test(last) ? last.slice(0, last.lastIndexOf(':')) : last;
+    }
+  }
+  return request.socket.remoteAddress;
+}
+
 // testPass: the configured pass, or empty (then every connection is refused).
 // isEntitled(userId): resolves true or false from the database; a throw refuses with checkFailed.
 // usage: { secondsUsed(userId, period), add(userId, period, seconds) }, the `usage` table as bluff_app.
 // startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
 //   { onAudio, onText, close }; it calls onForwarded(bytes) for each frame actually sent to Scribe.
+// trustProxy: take the client address from X-Forwarded-For as above (BLUFF_TRUST_PROXY=1 on App Service).
 // limits: overrides for DEFAULT_LIMITS. sessionSlots: the open-session counter (made from maxSessions by
 // default). now: the clock, for the usage period.
 export function createApi({
   testPass, isEntitled, usage, startSession, log = console.log,
   authTimeoutMs = 5000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
-  limits = {}, sessionSlots, now = Date.now,
+  limits = {}, sessionSlots, now = Date.now, trustProxy = false,
 }) {
   if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
     throw new Error('createApi needs usage.secondsUsed and usage.add.');
@@ -69,7 +87,13 @@ export function createApi({
   const listening = new Map(); // user ID -> the connection that holds that account's one session
   const slots = sessionSlots ?? createSessionCounter(maxSessions); // each open session has a Scribe connection
   let nextId = 1;
+  // Plain HTTP: a fixed health answer for deploy.sh (nothing secret, no database call), and 426 otherwise.
   const server = createServer((request, response) => {
+    if (request.method === 'GET' && request.url === '/healthz') {
+      response.writeHead(200, { 'Content-Type': 'text/plain' });
+      response.end('ok\n');
+      return;
+    }
     response.writeHead(426, { 'Content-Type': 'text/plain' });
     response.end('Websocket connections only.\n');
   });
@@ -92,7 +116,7 @@ export function createApi({
   sockets.on('connection', (client, request) => {
     const id = nextId;
     nextId += 1;
-    const ip = request.socket.remoteAddress;
+    const ip = clientAddress(request, trustProxy);
     const refuse = ([code, reason]) => {
       log(`[${id}] refused: ${reason}`);
       if (client.readyState === WebSocket.OPEN) client.close(code, reason);

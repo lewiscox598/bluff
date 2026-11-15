@@ -3,7 +3,18 @@
 // after the API answers {type:'ready'}. The pass is held in memory here and never logged. Playback is connected first and nothing in the streaming path feeds back
 // into it, so a closed proxy or a failed worklet leaves the tab audible.
 
-const PROXY_URL = 'ws://127.0.0.1:8787';
+// The hosted Bluff API (plan task 7). A development copy can use the API on this Mac instead, switched on
+// in the options page; that address lives only in dev/local-api.js, which the published build leaves out.
+const API_URL = 'wss://bluff-api-3e5ed6.azurewebsites.net';
+
+async function apiUrl(useLocalApi) {
+  if (!useLocalApi) return API_URL;
+  try {
+    return (await import('./dev/local-api.js')).LOCAL_API_URL;
+  } catch {
+    return API_URL;
+  }
+}
 
 let capture = null;
 
@@ -12,8 +23,10 @@ function connectPlayback(context, source) {
   source.connect(context.destination);
 }
 
-async function startStreaming(current, testPass) {
-  const socket = new WebSocket(PROXY_URL);
+async function startStreaming(current, testPass, useLocalApi) {
+  const url = await apiUrl(useLocalApi);
+  if (capture !== current) return;
+  const socket = new WebSocket(url);
   current.socket = socket;
   current.ready = false;
   socket.addEventListener('open', () => socket.send(JSON.stringify({ type: 'auth', pass: testPass })));
@@ -57,7 +70,7 @@ async function startStreaming(current, testPass) {
   current.source.connect(worklet);
 }
 
-async function startCapture(tabId, streamId, testPass) {
+async function startCapture(tabId, streamId, testPass, useLocalApi) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       mandatory: {
@@ -77,7 +90,7 @@ async function startCapture(tabId, streamId, testPass) {
     chrome.runtime.sendMessage({ target: 'background', type: 'capture-ended', tabId });
   });
 
-  startStreaming(capture, testPass).catch((error) => console.error('Bluff: streaming did not start.', error));
+  startStreaming(capture, testPass, useLocalApi).catch((error) => console.error('Bluff: streaming did not start.', error));
 }
 
 async function stopCapture() {
@@ -98,7 +111,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'start') {
-    startCapture(message.tabId, message.streamId, message.testPass)
+    startCapture(message.tabId, message.streamId, message.testPass, message.useLocalApi === true)
       .then(() => sendResponse({ capturing: true }))
       .catch((error) => sendResponse({ capturing: false, error: String(error) }));
     return true;
