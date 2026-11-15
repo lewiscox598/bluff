@@ -52,10 +52,11 @@ if [[ "$action" == migrate ]]; then
   fi
   unset admin_password
 elif [[ "$action" == test ]]; then
+  # One file at a time: api.live.js changes the test user's subscription, which rls.live.js reads.
   if ! (
     export PGHOST="$host" PGDATABASE="$database"
     export BLUFF_APP_DB_PASSWORD="$app_password" BLUFF_BILLING_DB_PASSWORD="$billing_password"
-    exec node --test db/rls.live.js db/api.live.js db/usage.live.js
+    exec node --test --test-concurrency=1 db/rls.live.js db/api.live.js db/usage.live.js
   ); then
     echo "STOP: the live tests on $database failed (see above). Paste this back to Claude Code."
     exit 1
