@@ -7,13 +7,14 @@
 # Safe to re-run: each run sets the same settings again and deploys the current code. It adds no cost: the
 # B1 plan already runs, and logs go to the app's own file system (35 MB, rotated).
 #
-# Secrets: none pass through this script. The four secret settings are Key Vault references
+# Secrets: none pass through this script. The seven secret settings are Key Vault references
 # (@Microsoft.KeyVault(SecretUri=...) with no version), which App Service resolves with the app's own
 # identity (Key Vault Secrets User, granted by provision.sh). A new secret version is picked up when the app
 # restarts (or within a day). The script stops if any reference does not resolve.
 #
 # Steps:
-#   1. Check the app, the four secrets (names only) and the database firewall rule for Azure services.
+#   1. Check the app, the seven secrets (names only) and the database firewall rule for Azure services.
+#      The two Stripe secrets come from infra/put-stripe-secret.sh; the price ID from billing-settings.sh.
 #   2. App settings, the startup command and file-system logging.
 #   3. Build the package: the run-time files only (proxy/deploy-files.js), with production dependencies from
 #      `npm ci --omit=dev --ignore-scripts`, scanned for keys, zipped. Oryx does not build on App Service.
@@ -21,7 +22,8 @@
 #      site..." long after the site is up, so step 5 is the readiness gate instead.
 #   5. Wait for /healthz to answer "ok <build>" with this run's build ID (so the new code is the one
 #      running), then for every Key Vault reference to resolve, then for a websocket upgrade from the
-#      extension's origin to be accepted (and one from another origin refused).
+#      extension's origin to be accepted (and one from another origin refused), then for an unsigned
+#      webhook to be refused (400), which shows billing is on.
 #
 # Expected in the logs: when step 2 changes the settings, App Service restarts the app with the code that is
 # already there. On the first deploy that old code can exit with code 1 (for example, it has no
@@ -35,7 +37,10 @@ source "$ROOT/infra/common.sh"
 APP="bluff-api-$SUFFIX"
 APP_HOST="$APP.azurewebsites.net"
 ORIGIN="chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf"
-SECRETS="elevenlabs-api-key anthropic-api-key bluff-app-db-password bluff-test-pass"
+SECRETS="elevenlabs-api-key anthropic-api-key bluff-app-db-password bluff-billing-db-password bluff-test-pass stripe-restricted-key stripe-webhook-secret"
+REFERENCES=7
+# STRIPE_PRICE_ID and BLUFF_PUBLIC_URL (not secret).
+source "$ROOT/infra/billing-settings.sh"
 site_url="https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Web/sites/$APP"
 
 echo "== 1. Checks (read only)"
@@ -50,11 +55,12 @@ if ! names=$(az keyvault secret list --vault-name "$VAULT" --query '[].name' -o 
 fi
 for secret in $SECRETS; do
   if ! grep -qx "$secret" <<<"$names"; then
-    echo "STOP: $secret is not in Key Vault. For the vendor keys, run infra/put-vendor-keys.sh first. Nothing was changed."
+    echo "STOP: $secret is not in Key Vault. For the vendor keys, run infra/put-vendor-keys.sh; for the Stripe ones,"
+    echo "infra/put-stripe-secret.sh (see infra/README.md step 7). Nothing was changed."
     exit 1
   fi
 done
-echo "   Key Vault has all four secrets (names checked, values not read)"
+echo "   Key Vault has all seven secrets (names checked, values not read)"
 if ! rule=$(az postgres flexible-server firewall-rule list --server-name "$server" --resource-group "$RESOURCE_GROUP" \
   --query "[?startIpAddress=='0.0.0.0' && endIpAddress=='0.0.0.0'] | length(@)" -o tsv) || [[ "$rule" -lt 1 ]]; then
   echo "STOP: the database firewall has no rule letting Azure services in, so the hosted API could not reach it. Nothing was changed."
@@ -69,6 +75,11 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "ANTHROPIC_API_KEY=$(ref anthropic-api-key)" \
   "BLUFF_APP_DB_PASSWORD=$(ref bluff-app-db-password)" \
   "BLUFF_TEST_PASS=$(ref bluff-test-pass)" \
+  "BLUFF_BILLING_DB_PASSWORD=$(ref bluff-billing-db-password)" \
+  "STRIPE_RESTRICTED_KEY=$(ref stripe-restricted-key)" \
+  "STRIPE_WEBHOOK_SECRET=$(ref stripe-webhook-secret)" \
+  "STRIPE_PRICE_ID=$STRIPE_PRICE_ID" \
+  "BLUFF_PUBLIC_URL=$BLUFF_PUBLIC_URL" \
   "PGHOST=$host" \
   "PGDATABASE=bluff" \
   "BLUFF_HOST=0.0.0.0" \
@@ -78,7 +89,7 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "MAX_SESSIONS=15" \
   "MAX_SESSION_SECONDS=10800" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
-echo "   app settings set (4 Key Vault references, no secret values)"
+echo "   app settings set ($REFERENCES Key Vault references, no secret values)"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
 echo "   startup command: node proxy/server.js"
 az webapp log config --name "$APP" --resource-group "$RESOURCE_GROUP" --docker-container-logging filesystem --output none
@@ -154,17 +165,17 @@ for attempt in $(seq 1 12); do
   fi
   resolved=$(az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
     --query "length(value[?properties.status=='Resolved'])" -o tsv)
-  [[ -z "$unresolved" && "$resolved" == 4 ]] && break
+  [[ -z "$unresolved" && "$resolved" == "$REFERENCES" ]] && break
   if [[ $attempt == 12 ]]; then
-    echo "STOP: not every Key Vault reference resolved after 3 minutes ($resolved of 4). Status of the others:"
+    echo "STOP: not every Key Vault reference resolved after 3 minutes ($resolved of $REFERENCES). Status of the others:"
     echo "$unresolved"
     echo "Paste this back to Claude Code."
     exit 1
   fi
-  echo "   Key Vault references: $resolved of 4 resolved, checking again (attempt $attempt of 12)"
+  echo "   Key Vault references: $resolved of $REFERENCES resolved, checking again (attempt $attempt of 12)"
   sleep 15
 done
-echo "   Key Vault references: 4 of 4 resolved"
+echo "   Key Vault references: $REFERENCES of $REFERENCES resolved"
 
 # A websocket upgrade, without any pass: from the extension's origin it must be accepted (101; the API
 # then closes it after 5 seconds without auth), and from any other origin refused (403).
@@ -181,6 +192,16 @@ if [[ "$accepted" != 101 || "$refused" != 403 ]]; then
   exit 1
 fi
 echo "   websockets: the extension's origin is accepted (101), another origin is refused (403)"
+
+# Billing is on only if every Stripe setting resolved and the key is a restricted test key. An unsigned
+# webhook must then be refused as unsigned (400); 503 means billing is off.
+webhook=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST "https://$APP_HOST/stripe/webhook" || true)
+if [[ "$webhook" != 400 ]]; then
+  echo "STOP: an unsigned webhook got $webhook (expected 400). 503 means billing is off: the log's Listening line"
+  echo "says why (az webapp log tail --name $APP --resource-group $RESOURCE_GROUP). Paste this back to Claude Code."
+  exit 1
+fi
+echo "   billing: on (an unsigned webhook is refused with 400)"
 
 echo "Done: the API is live at wss://$APP_HOST"
 echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"

@@ -298,6 +298,17 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - **Note for task 2.** The CSP blocks `signin-test.html`'s fetches to the sign-in tenant. Task 2 adds the tenant's host to `connect-src`.
      - **Deviation.** Until task 8, the test user is entitled with `db.sh entitle-test-user`, not by a test-mode webhook.
 8. **Stripe test mode.** Lewis signs in to the Stripe plugin and creates a restricted test key. Check: the item 3 tests pass; a test-mode Checkout with Stripe's published test card creates entitlement only through the webhook; the portal opens and cancelling ends listening within 60 s.
+   - **As built (task P3-08).**
+     - **Code.** `proxy/billing.js` (routes), `proxy/stripe-events.js` (what each event changes), `proxy/db/billing.js` (the webhook's writes as `bluff_billing`), migration `004_stripe_billing.sql`.
+     - **Library.** `stripe` 23.1.0, pinned exactly. API version `2026-10-28.endive`, pinned in `server.js`. In this version the billing period is on the subscription's items.
+     - **Source of truth.** Each handled event re-reads the subscription from Stripe, so late or out-of-order events only ever write Stripe's current state.
+     - **Replays.** Each event is recorded in `stripe_events` in the same transaction as its change; a replay changes nothing.
+     - **Restricted key.** Checkout Sessions write, Customer portal write, Subscriptions read.
+     - **Webhook events.** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
+     - **Dev routes.** `POST /billing/checkout` and `/billing/portal` take the extension's origin and the test pass, and map to the test user. The buttons for them live in `extension/dev/billing.js`, so they are not in the published build.
+     - **Usage period.** The Stripe billing period's start date (UTC) when there is one, otherwise the calendar month.
+     - **Database.** Migration 004 lets `bluff_billing` insert subscription rows, adds `current_period_start`, and allows the statuses `incomplete_expired` and `paused`.
+     - **Settings.** The API gains 3 Key Vault references (7 in all, including `bluff-billing-db-password`), and billing stays off unless the key starts `rk_test_`.
 9. **Site.** Next.js and shadcn pages from the mockups (landing, pricing, sign-up, log-in, account, install), sign-in with `@azure/msal-node`, session cookie, CSRF, headers. Check: the item 5 tests pass; the pages match the mockups in both themes; the contrast figures in BRIEF.md still hold.
 10. **Account deletion and privacy pages.** Check: the item 7 deletion test passes. The privacy policy, processor list and consent wording are drafted and marked for Lewis.
 11. **Consent screen in the extension.** Check: capture cannot start without recorded consent.

@@ -81,3 +81,16 @@ export const ADD_USAGE = `INSERT INTO usage (user_id, period_start, seconds) VAL
 export async function addSeconds(pool, userId, period, seconds) {
   await asUser(pool, userId, (tx) => tx.query(ADD_USAGE, [userId, period, seconds]));
 }
+
+// Billing, read as bluff_app (plan task 8). The customer to reuse for Checkout, and the Stripe billing
+// period's start (as a UTC date), which is the usage period when there is one.
+export async function stripeCustomerId(pool, userId) {
+  const { rows } = await asUser(pool, userId, (tx) => tx.query('SELECT stripe_customer_id FROM subscriptions WHERE user_id = $1', [userId]));
+  return rows[0]?.stripe_customer_id ?? null;
+}
+
+export async function billingPeriod(pool, userId) {
+  const { rows } = await asUser(pool, userId, (tx) => tx.query(
+    "SELECT to_char(current_period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS period FROM subscriptions WHERE user_id = $1", [userId]));
+  return rows[0]?.period ?? null;
+}

@@ -157,7 +157,7 @@ test('bluff_app with no user set sees no rows in any table, and cannot touch str
   await assert.rejects(app.query("INSERT INTO stripe_events (id, type) VALUES ('evt_x', 'x')"), /permission denied/);
 });
 
-test('bluff_billing can only read and update subscriptions and insert each Stripe event once', async () => {
+test('bluff_billing can only read, insert and update subscriptions and insert each Stripe event once', async () => {
   // updated_at only: the test user's status is left as it is.
   const updated = await billing.query('UPDATE subscriptions SET updated_at = now() WHERE user_id = $1', [TEST_USER]);
   assert.equal(updated.rowCount, 1);
@@ -170,7 +170,9 @@ test('bluff_billing can only read and update subscriptions and insert each Strip
     ['SELECT 1 FROM consents', /permission denied/],
     ['SELECT 1 FROM stripe_events', /permission denied/],
     ['DELETE FROM subscriptions', /permission denied/],
-    ["INSERT INTO subscriptions (user_id) VALUES ('00000000-0000-4000-8000-0000000000ff')", /permission denied/],
+    // Since migration 004, billing may insert a subscriptions row (db/billing.live.js); a row for a user that
+    // does not exist still fails, on the foreign key.
+    ["INSERT INTO subscriptions (user_id) VALUES ('00000000-0000-4000-8000-0000000000ff')", /foreign key/],
   ];
   for (const [sql, error] of refused) await assert.rejects(billing.query(sql), error, sql);
   // The test event stays in bluff_test, which holds test data only (billing cannot delete). Its ID is

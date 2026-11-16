@@ -244,6 +244,34 @@ The API runs on the App Service app `bluff-api-<suffix>`, which already runs on 
 8. **Listen.** Open a YouTube video with speech, click Bluff (the badge shows ON), listen for about 2 minutes, then click Bluff again to stop.
 9. **Paste back** what the log window showed (Ctrl-C stops it). It should show the test user authenticated, about 32,000 bytes a second, and transcript text only as character counts.
 
+## Step 7: Stripe test mode (no cost; test mode only)
+
+Everything here is in the **bluff sandbox**, in test mode. Never use a live key or the secret key (`sk_...`); `put-stripe-secret.sh` refuses both. The Stripe dashboard shows each secret once: that is fine, because it goes straight from the clipboard into Key Vault.
+
+Steps marked **(Terminal)** need the Mac's Terminal; when you are on Remote Control, the orchestrator runs them right after you copy, and only the script reads the clipboard. The other steps are in the Mac's browser (the copy must be on the Mac's clipboard, so do the copying in the Mac's browser, not on your phone).
+
+1. **Create the restricted key.** In the Stripe dashboard (bluff sandbox, test mode): **Developers > API keys > Create restricted key**. Name it `bluff-api`, and set exactly these, leaving everything else as **None**:
+   - **Checkout Sessions: Write**
+   - **Customer portal: Write**
+   - **Subscriptions: Read**
+
+   Create it, then choose **Copy** on the new key (it starts `rk_test_`).
+2. **(Terminal)** `bash infra/put-stripe-secret.sh stripe-restricted-key`. It prints `stripe-restricted-key: stored` and clears the clipboard.
+3. **Create the webhook endpoint.** **Developers > Webhooks > Add endpoint**. Endpoint URL: `https://bluff-api-3e5ed6.azurewebsites.net/stripe/webhook`. Events, exactly these four:
+   - `checkout.session.completed`
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+
+   Add it, then open it, choose **Reveal** under **Signing secret**, and copy it (it starts `whsec_`).
+4. **(Terminal)** `bash infra/put-stripe-secret.sh stripe-webhook-secret`.
+5. **(Terminal)** `bash infra/db.sh migrate bluff_test`, `bash infra/db.sh test bluff_test`, `bash infra/db.sh migrate bluff`, then `bash infra/deploy.sh`. It ends with `billing: on`.
+6. **(Terminal)** `bash infra/db.sh reset-test-user bluff`, so the test user is not entitled until the webhook says so.
+7. **Reload the extension** in `chrome://extensions`. In Bluff's options, under **Development**, leave **Use the API on this Mac** unticked.
+8. **Subscribe.** Choose **Subscribe (test)**. A Stripe Checkout tab opens. Pay with card `4242 4242 4242 4242`, any future expiry date, any 3-digit CVC and any postcode. It returns to a page saying you can close the tab.
+9. **Listen** (Mac muted) for about a minute: the badge shows ON.
+10. **Cancel.** In options, choose **Manage subscription (test)**, then **Cancel subscription** in the Stripe page. Within a minute, the badge shows OFF with "the test user has no active subscription".
+
 ## Later steps
 
 Stripe test mode, the site and the consent screen come in later tasks. Each will be added here with its own instructions.

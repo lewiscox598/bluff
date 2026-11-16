@@ -2,8 +2,8 @@
 //
 // Usage is the seconds of audio actually sent to Scribe, worked out from bytes at 32,000 bytes a second
 // (16 kHz, mono, 16-bit), not from how long the socket was open. It is stored per user per period in the
-// `usage` table. The period is the calendar month in UTC for now; it becomes the Stripe billing period
-// when Stripe is built (plan task 8).
+// `usage` table. The period is the user's Stripe billing period when they have one (its start date, UTC;
+// plan task 8), and otherwise the calendar month in UTC.
 export const BYTES_PER_SECOND = 32000;
 
 export const DEFAULT_LIMITS = {
@@ -24,7 +24,8 @@ export function periodStart(ms) {
 // remainder; the final flush rounds the remainder up, so a short session still counts. Flushes run one
 // after another, and the bytes leave the count before the write starts, so nothing is written twice. If a
 // write fails, its bytes go back into the count for the next flush.
-export function createMeter({ userId, add, now = Date.now }) {
+// period(): the usage period to write to now; by default the UTC calendar month (see periodStart).
+export function createMeter({ userId, add, now = Date.now, period = () => periodStart(now()) }) {
   let pending = 0;
   let chain = Promise.resolve();
 
@@ -34,7 +35,7 @@ export function createMeter({ userId, add, now = Date.now }) {
     const bytes = Math.min(pending, seconds * BYTES_PER_SECOND);
     pending -= bytes;
     try {
-      await add(userId, periodStart(now()), seconds);
+      await add(userId, period(), seconds);
     } catch (error) {
       pending += bytes;
       throw error;

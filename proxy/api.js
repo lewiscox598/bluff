@@ -70,6 +70,9 @@ export function clientAddress(request, trustProxy) {
 // testPass: the configured pass, or empty (then every connection is refused).
 // isEntitled(userId): resolves true or false from the database; a throw refuses with checkFailed.
 // usage: { secondsUsed(userId, period), add(userId, period, seconds) }, the `usage` table as bluff_app.
+// billingPeriod(userId): the start date ('YYYY-MM-DD') of the user's Stripe billing period, or null; the
+//   usage period is that, or else the UTC calendar month.
+// http(request, response): extra plain-HTTP routes (billing.js); resolves true if it handled the request.
 // startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
 //   { onAudio, onText, close }; it calls onForwarded(bytes) for each frame actually sent to Scribe.
 // build: a short, non-secret build ID shown by /healthz, so deploy.sh can tell the new code is running.
@@ -80,6 +83,7 @@ export function createApi({
   testPass, isEntitled, usage, startSession, log = console.log,
   authTimeoutMs = 5000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
+  billingPeriod = async () => null, http = async () => false,
 }) {
   if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
     throw new Error('createApi needs usage.secondsUsed and usage.add.');
@@ -90,7 +94,8 @@ export function createApi({
   let nextId = 1;
   // Plain HTTP: a fixed health answer with the build ID for deploy.sh (nothing secret, no database call),
   // and 426 otherwise.
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
+    if (await http(request, response)) return;
     if (request.method === 'GET' && request.url === '/healthz') {
       response.writeHead(200, { 'Content-Type': 'text/plain' });
       response.end(`ok ${build}\n`);
@@ -112,8 +117,12 @@ export function createApi({
     sockets.handleUpgrade(request, socket, head, (client) => sockets.emit('connection', client, request));
   });
 
-  // Entitlement and this period's usage, read together.
-  const standing = (userId) => Promise.all([isEntitled(userId), usage.secondsUsed(userId, periodStart(now()))]);
+  // Entitlement, the current usage period and its usage.
+  async function standing(userId) {
+    const [entitled, billing] = await Promise.all([isEntitled(userId), billingPeriod(userId)]);
+    const period = billing ?? periodStart(now());
+    return [entitled, await usage.secondsUsed(userId, period), period];
+  }
 
   sockets.on('connection', (client, request) => {
     const id = nextId;
@@ -132,6 +141,7 @@ export function createApi({
     let session = null;
     let meter = null;
     let usedSeconds = 0; // this period's usage as last read, plus what this session has written since
+    let period = null; // the usage period, as last read
     let checkTimer = null;
     let lengthTimer = null;
     let checking = false;
@@ -159,7 +169,7 @@ export function createApi({
         try { usedSeconds += await meter.flush(); } catch (error) { log(`[${id}] usage write failed, kept for the next one: ${error.message}`); }
         let entitled;
         let used;
-        try { [entitled, used] = await standing(userId); } catch (error) {
+        try { [entitled, used, period] = await standing(userId); } catch (error) {
           log(`[${id}] entitlement check failed: ${error.message}`);
           return end(REFUSALS.checkFailed);
         }
@@ -205,7 +215,7 @@ export function createApi({
       listening.set(userId, id);
       let entitled;
       let used;
-      try { [entitled, used] = await standing(userId); } catch (error) {
+      try { [entitled, used, period] = await standing(userId); } catch (error) {
         log(`[${id}] entitlement check failed: ${error.message}`);
         state = 'closed';
         return refuse(REFUSALS.checkFailed);
@@ -214,9 +224,9 @@ export function createApi({
       if (!entitled) { state = 'closed'; return refuse(REFUSALS.notEntitled); }
       if (used >= capSeconds) { state = 'closed'; return refuse(REFUSALS.capReached); }
       if (!slots.tryOpen()) { state = 'closed'; return refuse(REFUSALS.busy); }
-      log(`[${id}] authenticated: test user, entitled, ${used} s used this period`);
+      log(`[${id}] authenticated: test user, entitled, ${used} s used in the period from ${period}`);
       usedSeconds = used;
-      meter = createMeter({ userId, add: usage.add, now });
+      meter = createMeter({ userId, add: usage.add, period: () => period });
       session = startSession(client, id, { onForwarded });
       state = 'live';
       checkTimer = setInterval(check, checkIntervalMs);

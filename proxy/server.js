@@ -12,12 +12,18 @@
 //   BLUFF_ANALYSER_INTERVAL_MS, BLUFF_ANALYSER_RETRY_MS, BLUFF_READY_HOLD_MS  Lewis's settings
 //   PORT, BLUFF_HOST                        where to listen (App Service sets PORT; deploy.sh sets 0.0.0.0)
 //   BLUFF_TRUST_PROXY=1                     behind App Service: rate-limit by the address its front end adds
+//   STRIPE_RESTRICTED_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID, BLUFF_PUBLIC_URL, BLUFF_BILLING_DB_PASSWORD
+//                                           billing in Stripe test mode (plan task 8); if any is missing, or the
+//                                           key is not a restricted test key (rk_test_), billing is off
 //   USAGE_CAP_SECONDS (72000), MAX_SESSIONS (15), MAX_SESSION_SECONDS (10800)  the limits (plan task 6)
 import { readFileSync } from 'node:fs';
 import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS } from './analyser.js';
-import { createApi } from './api.js';
+import Stripe from 'stripe';
+import { createApi, createRateLimiter } from './api.js';
+import { createBilling } from './billing.js';
+import { billingPool, createBillingStore } from './db/billing.js';
 import { DEFAULT_LIMITS } from './limits.js';
-import { addSeconds, appPool, isEntitled, secondsUsed } from './db/connect.js';
+import { addSeconds, appPool, billingPeriod, isEntitled, secondsUsed, stripeCustomerId } from './db/connect.js';
 import { loggingMode, startSession } from './session.js';
 
 const HOST = process.env.BLUFF_HOST || '127.0.0.1';
@@ -60,10 +66,39 @@ for (const name of ['ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY', 'PGHOST', 'PGDATA
 }
 
 const pool = appPool();
+const limiter = createRateLimiter(); // wrong passes, shared by the websocket and the billing routes
+
+// Stripe, test mode only. The API version is pinned to the one stripe 23.1.0 was built for.
+const STRIPE_API_VERSION = '2026-10-28.endive';
+const billingEnv = ['STRIPE_RESTRICTED_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_ID', 'BLUFF_PUBLIC_URL', 'BLUFF_BILLING_DB_PASSWORD'];
+const missing = billingEnv.filter((name) => !process.env[name]);
+let billingState;
+let billing = async () => false;
+if (missing.length) {
+  billingState = `off (not set: ${missing.join(', ')})`;
+} else if (!/^rk_test_/.test(process.env.STRIPE_RESTRICTED_KEY) || !/^whsec_/.test(process.env.STRIPE_WEBHOOK_SECRET)) {
+  billingState = 'off (the Stripe key must be a restricted test key, rk_test_, and the webhook secret whsec_)';
+} else {
+  billingState = 'on (Stripe test mode)';
+  billing = createBilling({
+    stripe: new Stripe(process.env.STRIPE_RESTRICTED_KEY, { apiVersion: STRIPE_API_VERSION, maxNetworkRetries: 2, timeout: 20000 }),
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+    priceId: process.env.STRIPE_PRICE_ID,
+    publicUrl: process.env.BLUFF_PUBLIC_URL.replace(/\/$/, ''),
+    testPass: process.env.BLUFF_TEST_PASS,
+    limiter,
+    trustProxy: process.env.BLUFF_TRUST_PROXY === '1',
+    store: createBillingStore(billingPool()),
+    customerId: (userId) => stripeCustomerId(pool, userId),
+  });
+}
 const settings = { intervalMs: INTERVAL_MS, retryAfterMs: RETRY_AFTER_MS, holdMs: HOLD_MS, showText: mode.showText, apiKey: process.env.ELEVENLABS_API_KEY };
 const server = createApi({
   testPass: process.env.BLUFF_TEST_PASS,
   isEntitled: (userId) => isEntitled(pool, userId),
+  billingPeriod: (userId) => billingPeriod(pool, userId),
+  http: billing,
+  limiter,
   usage: {
     secondsUsed: (userId, period) => secondsUsed(pool, userId, period),
     add: (userId, period, seconds) => addSeconds(pool, userId, period, seconds),
@@ -79,5 +114,5 @@ server.listen(PORT, HOST, () => {
     + `hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}, `
     + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}; cap ${LIMITS.capSeconds} s a month, `
     + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session; `
-    + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
+    + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}; billing ${billingState}`);
 });

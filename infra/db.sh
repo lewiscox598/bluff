@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Migrate or test one of Bluff's databases (plan task 4). Run by the orchestrator with Lewis's az sign-in,
+# Migrate or test one of Bluff's databases (plan task 4), and set the test user's subscription. Run by the orchestrator with Lewis's az sign-in,
 # or by Lewis. Claude Code never runs it.
 #
 #   bash infra/db.sh migrate bluff_test   apply the migrations to the test database
@@ -7,6 +7,8 @@
 #   bash infra/db.sh migrate bluff        apply the migrations to the real database
 #   bash infra/db.sh entitle-test-user bluff   set the fixed test user's subscription to active (one row,
 #                                         as the billing role; the test pass then streams)
+#   bash infra/db.sh reset-test-user bluff     set it back to none with no Stripe IDs (one row, as the
+#                                         billing role), before a test-mode Checkout (plan task 8)
 #
 # Secrets: the passwords are read from Key Vault into shell variables (az's output goes straight into a
 # command substitution, never to the screen), then exported only inside a subshell that becomes the one
@@ -24,9 +26,9 @@ trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste t
 action=${1:-}
 database=${2:-}
 case "$action $database" in
-  "migrate bluff"|"migrate bluff_test"|"test bluff_test"|"entitle-test-user bluff"|"entitle-test-user bluff_test") ;;
+  "migrate bluff"|"migrate bluff_test"|"test bluff_test"|"entitle-test-user bluff"|"entitle-test-user bluff_test"|"reset-test-user bluff"|"reset-test-user bluff_test") ;;
   *)
-    echo "Usage: bash infra/db.sh migrate bluff_test | test bluff_test | migrate bluff | entitle-test-user bluff | entitle-test-user bluff_test"
+    echo "Usage: bash infra/db.sh migrate bluff_test | test bluff_test | migrate bluff | entitle-test-user bluff | entitle-test-user bluff_test | reset-test-user bluff | reset-test-user bluff_test"
     echo "(The live tests run only against bluff_test.)"
     exit 1 ;;
 esac
@@ -56,7 +58,7 @@ elif [[ "$action" == test ]]; then
   if ! (
     export PGHOST="$host" PGDATABASE="$database"
     export BLUFF_APP_DB_PASSWORD="$app_password" BLUFF_BILLING_DB_PASSWORD="$billing_password"
-    exec node --test --test-concurrency=1 db/rls.live.js db/api.live.js db/usage.live.js
+    exec node --test --test-concurrency=1 db/rls.live.js db/api.live.js db/usage.live.js db/billing.live.js
   ); then
     echo "STOP: the live tests on $database failed (see above). Paste this back to Claude Code."
     exit 1
@@ -64,7 +66,7 @@ elif [[ "$action" == test ]]; then
 else
   if ! (
     export PGHOST="$host" PGDATABASE="$database" BLUFF_BILLING_DB_PASSWORD="$billing_password"
-    exec node db/entitle-test-user.js
+    exec node db/entitle-test-user.js "$([[ "$action" == reset-test-user ]] && echo reset || echo entitle)"
   ); then
     echo "STOP: setting the test user's subscription in $database failed (see above). Paste this back to Claude Code."
     exit 1

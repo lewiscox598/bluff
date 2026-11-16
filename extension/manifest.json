@@ -22,6 +22,6 @@
   },
   "options_page": "options.html",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' wss://bluff-api-3e5ed6.azurewebsites.net ws://127.0.0.1:8787"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' wss://bluff-api-3e5ed6.azurewebsites.net ws://127.0.0.1:8787 http://127.0.0.1:8787 https://bluff-api-3e5ed6.azurewebsites.net"
   }
 }

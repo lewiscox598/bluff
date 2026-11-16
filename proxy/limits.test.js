@@ -17,7 +17,7 @@ const clients = [];
 // Sockets are ended too, so a regression that leaves one open fails the test instead of hanging the run.
 after(() => { clients.forEach((ws) => ws.terminate()); servers.forEach((s) => s.close()); });
 
-async function harness({ limits = {}, sessionSlots } = {}) {
+async function harness({ limits = {}, sessionSlots, billingPeriod } = {}) {
   const h = { entitled: true, failCheck: false, store: new Map(), adds: [], sessions: [] };
   const key = (userId, period) => `${userId}|${period}`;
   h.setUsed = (seconds) => h.store.set(key(TEST_USER_ID, periodStart(Date.now())), seconds);
@@ -40,6 +40,7 @@ async function harness({ limits = {}, sessionSlots } = {}) {
     log: () => {},
     limits: { checkIntervalMs: CHECK_MS, ...limits },
     sessionSlots,
+    ...(billingPeriod ? { billingPeriod } : {}),
   });
   servers.push(server);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -117,6 +118,17 @@ test('a session writes its usage as it goes and on close, adding up to exactly t
   await c.closed;
   await wait(50);
   assert.equal(h.used(), 100 + Math.ceil(2.5)); // 2 whole seconds over time, then 0.5 s rounded up at the close
+
+  // With a Stripe billing period, usage is read from and written to that period's row instead (task P3-08).
+  const billed = await harness({ billingPeriod: async () => '2026-11-15' });
+  billed.store.set(`${TEST_USER_ID}|2026-11-15`, 50);
+  const b = connect(billed.url, { frames: 10 });
+  assert.equal(await b.ready, true);
+  await wait(50);
+  b.ws.close(1000);
+  await b.closed;
+  await wait(50);
+  assert.deepEqual([...billed.store.entries()], [[`${TEST_USER_ID}|2026-11-15`, 51]]);
 });
 
 test('before Scribe opens: at the cap, a second socket for the account, and the 16th session are refused', async () => {

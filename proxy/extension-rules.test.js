@@ -42,6 +42,7 @@ test('the published build talks only to the hosted API, and the local address li
   for (const [name, content] of published) {
     assert.ok(!name.startsWith('dev/'), `${name} is dev-only`);
     assert.doesNotMatch(content.toString('utf8'), LOCAL, `${name} holds a local address`);
+    assert.doesNotMatch(content.toString('utf8'), /\/billing\/|Bearer /, `${name} holds the dev-only billing buttons`);
   }
   const manifest = JSON.parse(published.get('manifest.json'));
   assert.equal(manifest.content_security_policy.extension_pages, `script-src 'self'; object-src 'self'; connect-src 'self' ${HOSTED_API}`);
