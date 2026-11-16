@@ -107,3 +107,10 @@ export async function billingPeriod(pool, userId) {
     "SELECT to_char(current_period_start AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS period FROM subscriptions WHERE user_id = $1", [userId]));
   return rows[0]?.period ?? null;
 }
+
+// The user for a verified sign-in subject ('entra:<oid>'), created with a subscriptions row (status none) on
+// first sign-in, through sign_in_user (migration 005), the only way bluff_app can find a user by subject.
+export async function signInUser(pool, subject) {
+  const { rows } = await pool.query('SELECT sign_in_user($1) AS id', [subject]);
+  return rows[0].id;
+}

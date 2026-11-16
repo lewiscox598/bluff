@@ -61,6 +61,12 @@ test('every POST needs this site\'s origin and the session\'s CSRF token', async
   assert.equal((await portal({ Cookie: cookieHeader, Origin: 'https://evil.example', 'X-CSRF-Token': token })).status, 403, 'portal from elsewhere');
   // With both, it gets past CSRF; billing is off here (no restricted key), so it says so.
   assert.equal((await portal({ Cookie: cookieHeader, Origin: site.url, 'X-CSRF-Token': token })).status, 503);
+  // Checkout (task P3-14) has the same guards.
+  const checkout = (headers) => post('/account/checkout', { headers });
+  assert.equal((await checkout({ Cookie: cookieHeader, Origin: site.url })).status, 403, 'checkout without the token');
+  assert.equal((await checkout({ Cookie: cookieHeader, Origin: 'https://evil.example', 'X-CSRF-Token': token })).status, 403, 'checkout from elsewhere');
+  assert.equal((await checkout({ Origin: site.url, 'X-CSRF-Token': token })).status, 403, 'checkout without a session');
+  assert.equal((await checkout({ Cookie: cookieHeader, Origin: site.url, 'X-CSRF-Token': token })).status, 503);
 });
 
 // A stand-in msal-node client, as in auth.test.js.

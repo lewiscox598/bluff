@@ -5,13 +5,15 @@
 //   SESSION_KEY           32 random bytes, base64, made in Key Vault and never printed
 //   SITE_KEY_ID, SITE_CERT_X5T_S256   the Key Vault signing key and its certificate's thumbprint (credential.js)
 //   PGHOST, PGDATABASE, BLUFF_APP_DB_PASSWORD   the database, as bluff_app
-//   STRIPE_RESTRICTED_KEY a restricted test-mode key (rk_test_), for the customer portal only
+//   STRIPE_RESTRICTED_KEY a restricted test-mode key (rk_test_), for Checkout and the customer portal
+//   STRIPE_PRICE_ID       the subscription's price (price_...), the API's own; not secret (task P3-14)
 // Nothing here logs a token, a code, a claim, an email address or a Stripe ID.
 import pg from 'pg';
 import { AUTH } from './auth-config.js';
 import { createClient, finish, start, SignInError } from './auth.js';
 import { keyVaultAssertion } from './credential.js';
-import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, seal, sessionUser } from './session.js';
+import { billingSession } from './billing.js';
+import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, postAllowed, seal, sessionUser } from './session.js';
 
 const need = (name) => {
   const value = process.env[name];
@@ -97,4 +99,30 @@ export async function completeSignIn(query, authCookie, deps = {}) {
     log(error instanceof SignInError ? `sign-in: refused: ${error.message}` : `sign-in: failed: ${error.constructor?.name ?? 'Error'}`);
     return { location: '/log-in?problem=sign-in', setCookies: [clear] };
   }
+}
+
+// POST /account/checkout and /account/portal (lib/billing.js): only from this site, with the session's CSRF
+// token, for the signed-in user. Stripe is test mode only: a key that is not rk_test_ turns billing off.
+export async function billingRoute(kind, request, deps = {}) {
+  const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+  const cookieValue = request.cookies.get(SESSION_COOKIE)?.value;
+  const allowed = postAllowed({
+    origin: request.headers.get('origin'), siteOrigin: siteOrigin(), cookieValue, token: request.headers.get('x-csrf-token') ?? undefined, keyBase64: sessionKey(),
+  });
+  const uid = allowed ? currentUser(cookieValue) : null;
+  if (!uid) return json(403, { error: 'forbidden' });
+  const key = process.env.STRIPE_RESTRICTED_KEY ?? '';
+  let stripe = deps.stripe ?? null;
+  if (!stripe && /^rk_test_/.test(key)) {
+    const { default: Stripe } = await import('stripe');
+    stripe = new Stripe(key, { apiVersion: '2026-10-28.endive' });
+  }
+  if (!stripe) return json(503, { error: 'billing is off' });
+  let subscription;
+  try { subscription = await (deps.subscriptionOf ?? subscriptionOf)(uid); } catch (error) {
+    console.log(`account: ${kind} failed: ${error.constructor?.name ?? 'Error'}`);
+    return json(500, { error: 'failed' });
+  }
+  const { status, body } = await billingSession(kind, { uid, subscription, stripe, priceId: process.env.STRIPE_PRICE_ID, origin: siteOrigin(), log: deps.log });
+  return json(status, body);
 }

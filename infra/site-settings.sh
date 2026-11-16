@@ -13,6 +13,8 @@
 #    https://learn.microsoft.com/en-us/azure/app-service/app-service-key-vault-references
 #      SESSION_KEY, BLUFF_APP_DB_PASSWORD, STRIPE_RESTRICTED_KEY   references
 #      BLUFF_SITE_URL, PGHOST, PGDATABASE, NODE_ENV                 plain, not secret
+#      STRIPE_PRICE_ID                                              plain, copied from the API app's settings
+#                                                                   (task P3-14: the site's Subscribe button)
 # It does not deploy the site. On any failure it prints the step, az's own error and
 # "STOP: paste this back to Claude Code".
 set -euo pipefail
@@ -75,8 +77,12 @@ quota=$(az_do 'check the subscription' az rest --method get --url "https://manag
 suffix=$(printf '%s' "$SUB" | { shasum 2>/dev/null || sha1sum; } | cut -c1-6)
 VAULT="kv-bluff-$suffix"
 SITE_APP="bluff-site-$suffix"
+API_APP="bluff-api-$suffix"
 host=$(az_do 'find the database server' az postgres flexible-server list --resource-group "$RESOURCE_GROUP" --query '[0].fullyQualifiedDomainName' --output tsv)
 [ -n "$DRY_RUN" ] || [ -n "$host" ] || stop "No database server in $RESOURCE_GROUP."
+# The subscription's price, the same one the API's dev route uses. A price ID is not secret.
+price=$(az_do 'read the price ID from the API app' az webapp config appsettings list --name "$API_APP" --resource-group "$RESOURCE_GROUP" --query "[?name=='STRIPE_PRICE_ID'].value | [0]" --output tsv)
+[ -n "$DRY_RUN" ] || case "$price" in price_*) ;; *) stop "The API app $API_APP has no STRIPE_PRICE_ID. Nothing was changed." ;; esac
 
 # The secrets the site reads must already be there, apart from the session key made below.
 # https://learn.microsoft.com/en-us/cli/azure/keyvault/secret
@@ -109,6 +115,7 @@ az_do 'set the site s settings' az webapp config appsettings set --name "$SITE_A
   "SESSION_KEY=$(ref site-session-key)" \
   "BLUFF_APP_DB_PASSWORD=$(ref bluff-app-db-password)" \
   "STRIPE_RESTRICTED_KEY=$(ref stripe-restricted-key)" \
+  "STRIPE_PRICE_ID=$price" \
   "PGHOST=$host" \
   "PGDATABASE=bluff" \
   "NODE_ENV=production" > /dev/null
@@ -117,5 +124,5 @@ echo '   set the site s settings (3 Key Vault references, no secret values)'
 echo
 echo '=== Paste everything from here back to Claude Code (none of it is secret) ==='
 echo "Site app:   $SITE_APP"
-echo "Settings:   BLUFF_SITE_URL, SESSION_KEY, BLUFF_APP_DB_PASSWORD, STRIPE_RESTRICTED_KEY, PGHOST, PGDATABASE, NODE_ENV"
+echo "Settings:   BLUFF_SITE_URL, SESSION_KEY, BLUFF_APP_DB_PASSWORD, STRIPE_RESTRICTED_KEY, STRIPE_PRICE_ID, PGHOST, PGDATABASE, NODE_ENV"
 echo '=== end ==='

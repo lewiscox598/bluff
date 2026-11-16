@@ -5,6 +5,33 @@
 // Chrome can shut this worker down when idle, so what must survive lives in chrome.storage.session: which
 // tabs Bluff may capture, the last refusal per tab, and which tabs have the panel open. The offscreen
 // document exists only while capturing, and it knows which tab is being captured.
+import { credentialFrom, needsRenewal } from './credentials.js';
+import { signIn } from './sign-in.js';
+
+// What to sign in to the API with: the test pass if a development copy has one, else the user's token,
+// renewed silently first if it is near expiry (task P3-14). Null if there is neither.
+async function currentCredential() {
+  const local = await chrome.storage.local.get('testPass');
+  let session = await chrome.storage.session.get(['accessToken', 'expiresAt']);
+  if (!local.testPass && session.accessToken && needsRenewal(session.expiresAt)) {
+    await signIn(false).catch(() => {}); // a failed silent renewal leaves the old token while it lasts
+    session = await chrome.storage.session.get(['accessToken', 'expiresAt']);
+  }
+  return credentialFrom(local, session);
+}
+
+// A fresh token for the offscreen document's live connection, without any window: { token, expiresAt } or
+// null. Never logged.
+async function renewedToken() {
+  try {
+    await signIn(false);
+  } catch {
+    return null;
+  }
+  const session = await chrome.storage.session.get(['accessToken', 'expiresAt']);
+  const credential = credentialFrom({}, session);
+  return credential?.token ? credential : null;
+}
 
 function sendToOffscreen(type, data = {}) {
   return chrome.runtime.sendMessage({ target: 'offscreen', type, ...data });
@@ -85,11 +112,11 @@ async function showFlags(tabId, flags) {
 // Why the API closed the connection (plan tasks 5 and 6). The codes come from proxy/api.js; 1009 is the
 // websocket code for a message that was too large. 4408's wording is the panel's, with the reset date.
 const REFUSALS = {
-  4401: 'the API did not receive the test pass in time.',
-  4403: 'the API did not accept the test pass. Check it in Bluff\'s options.',
-  4429: 'too many wrong test passes. Wait 10 minutes and try again.',
-  4402: 'the test user has no active subscription.',
-  4503: 'the API has no test pass set up.',
+  4401: 'your sign-in has expired. Sign in again in the panel.',
+  4403: 'the API did not accept the sign-in. Sign in again in the panel (or, with a test pass, check it in Bluff\'s options).',
+  4429: 'too many failed sign-ins. Wait 10 minutes and try again.',
+  4402: 'this account has no active subscription.',
+  4503: 'the API is not set up for this kind of sign-in.',
   4500: 'the API could not check the subscription. Try again shortly.',
   4400: 'the API received a message it did not expect.',
   4408: 'the monthly listening limit has been reached.',
@@ -111,11 +138,12 @@ async function showProblem(tabId, code, text) {
 async function startCapture(tabId, acceptedNow) {
   await sessionUpdate('problems', tabId, undefined);
   chrome.action.setTitle({ tabId, title: chrome.runtime.getManifest().action.default_title }).catch(() => {});
-  // The test pass lives in chrome.storage.local, which the offscreen document cannot read, so it is handed
-  // over in the start message. It is never logged.
-  const { testPass, useLocalApi } = await chrome.storage.local.get(['testPass', 'useLocalApi']);
-  if (!testPass) {
-    await showProblem(tabId, null, 'no test pass is saved. Open Bluff\'s options (right-click the Bluff button, then Options) and paste it.');
+  // The offscreen document cannot read chrome.storage, so the credential (test pass or token) is handed over
+  // in the start message, and fresh tokens later through 'renew-token'. It is never logged.
+  const { useLocalApi } = await chrome.storage.local.get('useLocalApi');
+  const credential = await currentCredential();
+  if (!credential) {
+    await showProblem(tabId, null, 'you are not signed in. Sign in to Bluff in the panel, then press Start.');
     return { started: false };
   }
   let streamId;
@@ -135,7 +163,7 @@ async function startCapture(tabId, acceptedNow) {
   });
 
   // useLocalApi is set only by a development copy's options page (dev/local-api.js).
-  const result = await sendToOffscreen('start', { tabId, streamId, testPass, useLocalApi: useLocalApi === true, acceptedNow });
+  const result = await sendToOffscreen('start', { tabId, streamId, credential, useLocalApi: useLocalApi === true, acceptedNow });
   if (!result.capturing) {
     console.error('Bluff: capture did not start.', result.error);
     await chrome.offscreen.closeDocument();
@@ -233,6 +261,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ? sendToOffscreen('explain', { id: message.id })
         : chrome.runtime.sendMessage({ target: 'panel', type: 'explain-request', tabId, id: message.id })))
       .then((answer) => sendResponse({ text: answer?.text ?? null }), () => sendResponse({ text: null }));
+    return true;
+  }
+
+  // The offscreen document's token is about to expire (task P3-14). Only extension pages may ask, never a
+  // script in a web page (sender.tab), so the token never reaches a page.
+  if (message.type === 'renew-token') {
+    if (sender.tab || sender.id !== chrome.runtime.id) return false;
+    renewedToken().then((credential) => sendResponse({ credential }), () => sendResponse({ credential: null }));
     return true;
   }
 

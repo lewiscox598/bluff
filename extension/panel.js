@@ -13,7 +13,24 @@ import {
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
-import { isSignedIn, signIn } from './sign-in.js';
+import { signIn } from './sign-in.js';
+import { RETRY_MS, authMessage, credentialFrom, needsRenewal } from './credentials.js';
+
+// The test pass (a development copy) or the user's token, renewed silently first when near expiry, so a
+// review connection opened late in a token's life still signs in (task P3-14). Null if neither.
+// A failed silent renewal is not tried again for RETRY_MS, as the panel draws often.
+let renewing = null;
+let lastFailed = 0;
+async function panelCredential() {
+  const local = await chrome.storage.local.get('testPass');
+  let session = await chrome.storage.session.get(['accessToken', 'expiresAt']);
+  if (!local.testPass && session.accessToken && needsRenewal(session.expiresAt) && Date.now() - lastFailed > RETRY_MS) {
+    renewing ??= signIn(false).catch(() => { lastFailed = Date.now(); }).finally(() => { renewing = null; });
+    await renewing;
+    session = await chrome.storage.session.get(['accessToken', 'expiresAt']);
+  }
+  return credentialFrom(local, session);
+}
 
 const { confidenceLabel, clock, resetDate, timeLabel } = globalThis.BluffLabels;
 const $ = (id) => document.getElementById(id);
@@ -40,7 +57,7 @@ let review = newReview();
 function newReview() {
   return createReviewClient({
     open: () => new WebSocket(reviewUrl),
-    getPass: async () => (await chrome.storage.local.get('testPass')).testPass,
+    getAuth: async () => authMessage(await panelCredential()),
     onQuestionsLeft: (n) => { if (Number.isInteger(n)) chat.questionsLeft = n; },
   });
 }
@@ -315,7 +332,8 @@ function tick() {
 }
 
 async function render() {
-  const [{ acceptedConsentVersion }, state, signedIn] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), toWorker({ type: 'state' }), isSignedIn()]);
+  const [{ acceptedConsentVersion }, state, credential] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), toWorker({ type: 'state' }), panelCredential()]);
+  const signedIn = credential !== null;
   const capturedTabId = state?.capturedTabId ?? null;
   if (capturedTabId === tabId && Array.isArray(state.flags)) {
     flags = addFlags(flags, state.flags.slice().sort((a, b) => a.id - b.id));

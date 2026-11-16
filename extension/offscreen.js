@@ -1,13 +1,14 @@
 // Offscreen document. Holds the tab's audio stream, plays it back to the user, and streams it
-// to the Bluff API. The first message on the socket is the test pass (plan task 5); audio follows only
-// after the API answers {type:'ready'} with consent recorded (plan task 11, consent-flow.js). The pass is
-// held in memory here and never logged. Playback is connected first and nothing in the streaming path feeds back
+// to the Bluff API. The first message on the socket is the sign-in: the user's access token, or a development
+// copy's test pass (credentials.js, task P3-14); audio follows only after the API answers {type:'ready'} with
+// consent recorded (plan task 11, consent-flow.js). The credential is held in memory here and never logged. Playback is connected first and nothing in the streaming path feeds back
 // into it, so a closed proxy or a failed worklet leaves the tab audible.
 import { CONSENT_VERSION } from './consent-version.js';
 import { onReady } from './consent-flow.js';
 import { createAudioClock } from './audio-clock.js';
 import { apiUrl } from './api-url.js';
 import { reviewPayload } from './panel-view.js';
+import { RETRY_MS, authMessage, renewDelay } from './credentials.js';
 
 let capture = null;
 
@@ -16,17 +17,41 @@ function connectPlayback(context, source) {
   source.connect(context.destination);
 }
 
-async function startStreaming(current, testPass, useLocalApi) {
+// A signed-in connection's token is renewed silently before it expires (task P3-14): the service worker
+// gets a fresh one without a window, and it is sent on the same socket. A failed renewal is tried again
+// every RETRY_MS while the old token lasts; after that the API closes with 4401 and the panel says so.
+function scheduleRenewal(current, socket, expiresAt) {
+  clearTimeout(current.renewTimer);
+  current.renewTimer = setTimeout(async () => {
+    if (capture !== current || socket.readyState !== WebSocket.OPEN) return;
+    const answer = await chrome.runtime.sendMessage({ target: 'background', type: 'renew-token' }).catch(() => null);
+    if (capture !== current || socket.readyState !== WebSocket.OPEN) return;
+    const fresh = answer?.credential;
+    if (fresh?.token && fresh.expiresAt > Date.now()) {
+      socket.send(JSON.stringify(authMessage(fresh)));
+      scheduleRenewal(current, socket, fresh.expiresAt);
+    } else if (expiresAt > Date.now()) {
+      console.warn('Bluff: the sign-in could not be renewed; trying again shortly.');
+      current.renewTimer = setTimeout(() => scheduleRenewal(current, socket, expiresAt), RETRY_MS);
+    }
+  }, renewDelay(expiresAt));
+}
+
+async function startStreaming(current, credential, useLocalApi) {
   const url = await apiUrl(useLocalApi);
   if (capture !== current) return;
   const socket = new WebSocket(url);
   current.socket = socket;
   current.ready = false;
-  socket.addEventListener('open', () => socket.send(JSON.stringify({ type: 'auth', pass: testPass })));
+  socket.addEventListener('open', () => {
+    socket.send(JSON.stringify(authMessage(credential)));
+    if (!credential.testPass && credential.token) scheduleRenewal(current, socket, credential.expiresAt);
+  });
   socket.addEventListener('error', () => console.error('Bluff: proxy connection failed.'));
   // A drop while still capturing is shown on the badge, so it can be seen without the console.
   // The tab stays audible; only the analysis has stopped.
   socket.addEventListener('close', ({ code, reason }) => {
+    clearTimeout(current.renewTimer);
     if (capture !== current) return;
     console.error(`Bluff: ${new Date().toISOString()} proxy connection closed (code ${code}${reason ? `, ${reason}` : ''}). Not retrying; analysis has stopped.`);
     chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId, code });
@@ -99,7 +124,7 @@ async function startStreaming(current, testPass, useLocalApi) {
   current.source.connect(worklet);
 }
 
-async function startCapture(tabId, streamId, testPass, useLocalApi, acceptedNow) {
+async function startCapture(tabId, streamId, credential, useLocalApi, acceptedNow) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       mandatory: {
@@ -117,14 +142,14 @@ async function startCapture(tabId, streamId, testPass, useLocalApi, acceptedNow)
   // explained: flag id -> a promise for its plain explanation, so each flag is explained once.
   capture = {
     tabId, stream, context, source, socket: null, acceptedNow, clock: createAudioClock(), flags: [],
-    explained: new Map(), explaining: new Map(), nextRequest: 1,
+    explained: new Map(), explaining: new Map(), nextRequest: 1, renewTimer: null,
   };
 
   stream.getAudioTracks()[0].addEventListener('ended', () => {
     chrome.runtime.sendMessage({ target: 'background', type: 'capture-ended', tabId });
   });
 
-  startStreaming(capture, testPass, useLocalApi).catch((error) => console.error('Bluff: streaming did not start.', error));
+  startStreaming(capture, credential, useLocalApi).catch((error) => console.error('Bluff: streaming did not start.', error));
 }
 
 function explainFlag(id) {
@@ -144,7 +169,8 @@ function explainFlag(id) {
 
 async function stopCapture() {
   if (!capture) return;
-  const { stream, context, socket } = capture;
+  const { stream, context, socket, renewTimer } = capture;
+  clearTimeout(renewTimer);
   capture = null;
   socket?.close();
   stream.getTracks().forEach((track) => track.stop());
@@ -171,7 +197,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'start') {
-    startCapture(message.tabId, message.streamId, message.testPass, message.useLocalApi === true, message.acceptedNow ?? null)
+    startCapture(message.tabId, message.streamId, message.credential, message.useLocalApi === true, message.acceptedNow ?? null)
       .then(() => sendResponse({ capturing: true }))
       .catch((error) => sendResponse({ capturing: false, error: String(error) }));
     return true;

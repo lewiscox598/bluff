@@ -18,7 +18,8 @@ const scripts = fs.readdirSync(EXTENSION).filter((f) => f.endsWith('.js'));
 test('the test pass is never logged, and the options page never shows a saved pass', () => {
   for (const file of scripts) {
     const consoleCalls = read(file).match(/console\.\w+\([^;]*\)/g) ?? [];
-    for (const call of consoleCalls) assert.doesNotMatch(call, /pass/i, `${file}: ${call}`);
+    // Nor the sign-in token or its credential (task P3-14).
+    for (const call of consoleCalls) assert.doesNotMatch(call, /pass|token|credential|accessToken/i, `${file}: ${call}`);
   }
   const options = read('options.js');
   assert.doesNotMatch(options, /\.value\s*=(?!=)(?!\s*'')/, 'options.js writes something other than an empty string into an input');

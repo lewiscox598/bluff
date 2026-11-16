@@ -15,6 +15,12 @@
 // which is recorded in consents, and the API then answers ready again with recorded: true. Audio before
 // that closes with 4412, and so does any other version. Audio is accepted only after ready says recorded.
 //
+// Sign-in (task P3-14): {type:'auth', token} carries an External ID access token, checked by token.js. The
+// user is found or created from its object ID (sign_in_user, migration 005), and everything after that is
+// as for the test pass. A live or review connection must send a fresh {type:'auth', token} for the same user
+// before the token expires, or it is closed (4401 token expired). The test pass, {type:'auth', pass}, stays
+// as a development route to the fixed test user until the launch gate, and is refused when none is set.
+//
 // Review (task P3-12b): {type:'auth', pass, mode:'review'} opens a review connection instead, for the side
 // panel's explanations and questions (review.js). It passes the same pass, entitlement and consent checks
 // but opens no Scribe session, counts no listening time and does not hold the account's one listening
@@ -25,6 +31,7 @@ import WebSocket, { WebSocketServer } from 'ws';
 import { CONSENT_VERSION } from './consent-version.js';
 import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
 import { REVIEW_ERRORS, createCallBudget, createReview } from './review.js';
+import { CLOCK_SKEW_SECONDS, TokenError } from './token.js';
 
 export const EXTENSION_ORIGIN = 'chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf';
 export const TEST_USER_ID = '00000000-0000-4000-8000-000000000001';
@@ -45,6 +52,10 @@ export const REFUSALS = {
   consentRequired: [4412, 'consent required'],
   consentVersion: [4412, 'consent version not current'],
   consentFailed: [4500, 'consent could not be recorded'],
+  // Sign-in (task P3-14). 4401 and 4403 keep their meanings: sign in again, and not accepted.
+  tokenExpired: [4401, 'token expired'],
+  invalidToken: [4403, 'invalid token'],
+  signInNotConfigured: [4503, 'sign-in not configured'],
   // Sent as {type:'review-error', code, reason} for one request; the connection stays open (review.js).
   noQuestionsLeft: REVIEW_ERRORS.noQuestionsLeft,
   reviewBusy: REVIEW_ERRORS.busy,
@@ -114,6 +125,8 @@ export function clientAddress(request, trustProxy) {
 // startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
 //   { onAudio, onText, close }; it calls onForwarded(bytes, audible) for each frame actually sent to Scribe,
 //   and only audible time (limits.js SILENCE_PEAK) counts towards the cap.
+// verifyToken(token): resolves { subject, expiresAt } or rejects with a TokenError (token.js); null turns
+//   sign-in off. users.forSubject(subject): the user's ID for a verified subject (db/connect.js signInUser).
 // review: { explainFn, answerFn } replace the Claude calls in tests. callBudget: model calls per account
 //   per hour, shared by every connection (review.js).
 // build: a short, non-secret build ID shown by /healthz, so deploy.sh can tell the new code is running.
@@ -125,6 +138,7 @@ export function createApi({
   authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
   billingPeriod = async () => null, http = async () => false, review = {}, callBudget = createCallBudget(),
+  verifyToken = null, users = null,
 }) {
   if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
     throw new Error('createApi needs usage.secondsUsed and usage.add.');
@@ -177,7 +191,6 @@ export function createApi({
       if (client.readyState === WebSocket.OPEN) client.close(code, reason);
     };
     log(`[${id}] Connected`);
-    if (!testPass) return refuse(REFUSALS.notConfigured);
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
     let state = 'waiting'; // waiting -> checking -> live, or checking -> consent -> recording -> live, or checking -> review; or closed
@@ -190,10 +203,49 @@ export function createApi({
     let checkTimer = null;
     let lengthTimer = null;
     let consentTimer = null;
+    let tokenTimer = null; // a signed-in connection closes when its token expires, unless renewed
+    let byToken = false;
     let checking = false;
     let answeredPing = true;
     const timer = setTimeout(() => { if (state === 'waiting') { state = 'closed'; refuse(REFUSALS.authRequired); } }, authTimeoutMs);
     const end = (refusal) => { if (state === 'closed') return; state = 'closed'; refuse(refusal); };
+
+    // Checks a token and gives the user it names, or the refusal. Logs only the outcome's class.
+    async function userFromToken(token) {
+      if (!verifyToken || !users) return { refusal: REFUSALS.signInNotConfigured };
+      let verified;
+      try {
+        verified = await verifyToken(token);
+      } catch (error) {
+        const reason = error instanceof TokenError ? error.reason : 'unexpected';
+        log(`[${id}] token: refused (${reason})`);
+        if (reason !== 'keys' && reason !== 'unexpected') limiter.fail(ip);
+        return { refusal: reason === 'expired' ? REFUSALS.tokenExpired : reason === 'keys' ? REFUSALS.checkFailed : REFUSALS.invalidToken };
+      }
+      try {
+        return { user: await users.forSubject(verified.subject), expiresAt: verified.expiresAt };
+      } catch (error) {
+        log(`[${id}] token: user lookup failed: ${error.constructor?.name ?? 'Error'}`);
+        return { refusal: REFUSALS.checkFailed };
+      }
+    }
+
+    // Closes the connection when the token expires (with the same clock skew the check allows).
+    function expireAt(expiresAt) {
+      clearTimeout(tokenTimer);
+      tokenTimer = setTimeout(() => end(REFUSALS.tokenExpired), Math.max(0, expiresAt + CLOCK_SKEW_SECONDS * 1000 - now()));
+      tokenTimer.unref?.();
+    }
+
+    // A fresh token on a live or review connection: it must name the same user.
+    async function renew(token) {
+      const result = await userFromToken(token);
+      if (state === 'closed') return;
+      if (result.refusal) return end(result.refusal);
+      if (result.user !== userId) { log(`[${id}] token: refused (another user)`); return end(REFUSALS.invalidToken); }
+      expireAt(result.expiresAt);
+      log(`[${id}] token: renewed`);
+    }
     const overCap = () => usedSeconds + meter.pendingSeconds >= capSeconds;
 
     // Counted as Scribe receives it; crossing the cap closes at once, not at the next check.
@@ -262,12 +314,14 @@ export function createApi({
         // A repeated consent for the current version is harmless; any other version is refused.
         if (message?.type === 'consent') return message.version === CONSENT_VERSION ? undefined : end(REFUSALS.consentVersion);
         if (message?.type === 'explain') return reviewer.handle(message) ? undefined : end(REFUSALS.badMessage);
+        if (message?.type === 'auth' && byToken && typeof message.token === 'string') return renew(message.token);
         if (!message || !['frame', 'rendered'].includes(message.type)) return end(REFUSALS.badMessage);
         return session.onText(message);
       }
       // A review connection takes explanation and question requests only.
       if (state === 'review') {
         const message = parse(data, isBinary);
+        if (message?.type === 'auth' && byToken && typeof message.token === 'string') return renew(message.token);
         if (!message || !['explain', 'ask'].includes(message.type) || !reviewer.handle(message)) return end(REFUSALS.badMessage);
         return undefined;
       }
@@ -291,21 +345,35 @@ export function createApi({
       // Anything that arrives while the subscription is being checked is dropped, not relayed.
       if (state === 'checking') return;
 
-      // The first message: it must be {type:'auth', pass}.
+      // The first message: it must be {type:'auth', token} or, in development, {type:'auth', pass}.
       clearTimeout(timer);
       state = 'checking';
       const message = parse(data, isBinary);
       if (message?.type !== 'auth') { state = 'closed'; return refuse(REFUSALS.authRequired); }
-      if (!passMatches(testPass, message.pass)) {
-        limiter.fail(ip);
-        state = 'closed';
-        return refuse(limiter.blocked(ip) ? REFUSALS.rateLimited : REFUSALS.wrongPass);
+      let who;
+      if (typeof message.token === 'string') {
+        const result = await userFromToken(message.token);
+        if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
+        if (result.refusal) { state = 'closed'; return refuse(limiter.blocked(ip) ? REFUSALS.rateLimited : result.refusal); }
+        who = result.user;
+        byToken = true;
+        expireAt(result.expiresAt);
+        log(`[${id}] token: ok`);
+      } else {
+        if (!testPass) { state = 'closed'; return refuse(REFUSALS.notConfigured); }
+        if (!passMatches(testPass, message.pass)) {
+          limiter.fail(ip);
+          state = 'closed';
+          return refuse(limiter.blocked(ip) ? REFUSALS.rateLimited : REFUSALS.wrongPass);
+        }
+        who = TEST_USER_ID;
       }
-      if (message.mode === 'review') return startReview();
+      const whoLabel = byToken ? 'signed-in user' : 'test user';
+      if (message.mode === 'review') return startReview(who, whoLabel);
       // One session per account: the first connection keeps it, and is held from here, so two sockets
       // that authenticate at the same moment cannot both get through the checks below.
-      if (listening.has(TEST_USER_ID)) { state = 'closed'; return refuse(REFUSALS.alreadyListening); }
-      userId = TEST_USER_ID;
+      if (listening.has(who)) { state = 'closed'; return refuse(REFUSALS.alreadyListening); }
+      userId = who;
       listening.set(userId, id);
       let entitled;
       let used;
@@ -324,7 +392,7 @@ export function createApi({
         return refuse(REFUSALS.checkFailed);
       }
       if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
-      log(`[${id}] authenticated: test user, entitled, ${used} s used in the period from ${period}`);
+      log(`[${id}] authenticated: ${whoLabel}, entitled, ${used} s used in the period from ${period}`);
       usedSeconds = used;
       if (consented) return goLive();
       log(`[${id}] consent for version ${CONSENT_VERSION} not recorded yet`);
@@ -335,9 +403,9 @@ export function createApi({
 
     // A review connection: the same entitlement and consent checks, then explanations and questions only.
     // No Scribe session, no listening time, and the account's listening session is not held.
-    async function startReview() {
+    async function startReview(who, whoLabel) {
       // userId is not added to `listening`, so this connection never holds the listening session.
-      userId = TEST_USER_ID;
+      userId = who;
       const reviewUser = userId;
       let entitled;
       let consented;
@@ -355,7 +423,7 @@ export function createApi({
       reviewer = makeReviewer(true);
       state = 'review';
       lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
-      log(`[${id}] review connection: test user, entitled`);
+      log(`[${id}] review connection: ${whoLabel}, entitled`);
       return client.send(JSON.stringify({ type: 'ready', mode: 'review', questionsLeft: reviewer.questionsLeft }));
     }
 
@@ -368,6 +436,7 @@ export function createApi({
       clearInterval(checkTimer);
       clearTimeout(lengthTimer);
       clearTimeout(consentTimer);
+      clearTimeout(tokenTimer);
       state = 'closed';
       if (session) {
         session.close();

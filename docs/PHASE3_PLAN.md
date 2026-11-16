@@ -337,6 +337,25 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - **Account page:** shows the subscription status. Its portal button POSTs with fetch and opens the `{url}` it gets back, so the CSP's `form-action 'self'` stays unchanged.
      - **Credential:** no client secret (option (c), DECISIONS.md). A non-exportable Key Vault key signs a PS256 client assertion through the site's managed identity (`site/lib/credential.js`); `infra/site-credential.sh` sets it up. The site's settings come from `infra/site-settings.sh`. Deploying the site is a later task.
      - **Extension:** the panel's signed-out state offers Sign in (Chrome's sign-in window, as proven) and "Create an account on the website", which opens a normal tab. The API still uses the test pass.
+   - **As built, API sign-in (task P3-14).**
+     - **Protocol:** the first message may be `{type:'auth', token}` with an External ID access token. The test pass `{type:'auth', pass}` still works, but only when `BLUFF_TEST_PASS` is configured; without it a pass gets 4503. Both work with `mode:'review'`.
+     - **Check (`proxy/token.js`):** jose `jwtVerify` against the tenant's `jwks_uri`. `createRemoteJWKSet` caches the keys and fetches again for an unknown `kid`. The check requires:
+       - RS256 only;
+       - the issuer exactly (the tenant-ID host);
+       - the audience exactly (the API's client ID);
+       - `ver` 2.0;
+       - `audio.stream` among the scopes;
+       - a UUID `oid`;
+       - expiry and not-before, with 60 s of skew.
+
+       The user is `sign_in_user('entra:<oid>')`; entitlement, consent, the cap, the limits and review mode follow as for the pass.
+     - **Codes:** an expired token closes with 4401 and any other bad token with 4403; both count towards the 4429 limiter. If the keys cannot be fetched, the connection closes with 4500. 4503 means sign-in or the pass is not configured. No new codes.
+     - **Logs:** `token: ok`, `token: refused (<reason>)` (expired, signature, claims, scope, version, malformed or keys) and `token: renewed`. Never the token, an oid, an email or an ID.
+     - **Renewal:** a live or review connection closes with 4401 when its token expires (plus the skew). The extension sends a fresh `{type:'auth', token}` on the same socket 5 minutes before expiry; it must name the same user, or the connection closes with 4403.
+       - The offscreen document asks the service worker (`renew-token`, only from extension pages), and the worker calls `signIn(false)`, which opens no window. A failed renewal is tried again every 60 s.
+       - The panel renews silently before opening a review connection.
+       - `extension/credentials.js` picks the credential: a test pass, if set, wins.
+     - **Billing:** the site's `POST /account/checkout` creates a Checkout Session for the signed-in user. It sets `client_reference_id` to their ID and reuses their customer, and it is refused (409) when the subscription is live. It has the same origin and CSRF checks as `/account/portal`; both routes use `site/lib/billing.js`. The account page shows Subscribe unless the subscription is live. `STRIPE_PRICE_ID` is copied from the API app's settings by `infra/site-settings.sh`. The API's dev routes stay.
 12. **Security pass and Web Store package.** Every test in the table runs together, plus the secret scan on the packed zip. Check: all pass, and the justification text and listing draft are ready. Lewis registers as a Web Store developer, pays the fee and submits.
 13. **Launch gate.** Lewis:
     - decides the sign-in provider (task 2), and it is built and its tests pass;

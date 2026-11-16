@@ -86,6 +86,9 @@ test('the settings script\'s dry run makes the session key through a pipe and se
     assert.match(settings, new RegExp(`${name}=@Microsoft\\.KeyVault\\(SecretUri=https://kv-bluff-97d22f\\.vault\\.azure\\.net/secrets/[a-z-]+\\) `), name);
   }
   assert.match(settings, /BLUFF_SITE_URL=https:\/\/bluff-site-97d22f\.azurewebsites\.net/);
+  // The price ID is read from the API app's settings (P3-14), not typed in.
+  assert.match(run.stderr, /appsettings list --name bluff-api-97d22f --resource-group rg-bluff --query \[\?name=='STRIPE_PRICE_ID'\]\.value \| \[0\] --output tsv/);
+  assert.match(settings, /STRIPE_PRICE_ID=<read_the_price_ID_from_the_API_app> /);
 });
 
 test('no secret is made or shown, the key cannot be exported, and every call has its Learn page', () => {

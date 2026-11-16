@@ -2,7 +2,8 @@
 // flow with PKCE in Chrome's sign-in window, proven on the test page. Only the access token and its expiry
 // are kept, in chrome.storage.session (memory only, cleared when Chrome closes). Accounts are created on
 // the website in a normal tab, not here: sign-up inside Chrome's sign-in window lost the email between steps
-// (DECISIONS.md, P3-02d). The API does not use the token yet; the test pass still opens listening.
+// (DECISIONS.md, P3-02d). The token signs in to the API (task P3-14, credentials.js); a development copy's
+// test pass, if set, is used instead.
 import { AUTH, isConfigured } from './auth-config.js';
 import { authorizeUrl, challengeFor, codeFromRedirect, endpointsFor, randomString, tokenRequestBody, webAuthFlowDetails } from './pkce.js';
 

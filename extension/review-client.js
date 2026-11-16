@@ -1,12 +1,14 @@
 // The side panel's review connection (task P3-12b): explanations, "Let's break it down" and questions.
-// It opens a websocket to the API only when first needed, signs in with {type:'auth', pass, mode:'review'},
+// It opens a websocket to the API only when first needed, signs in with {type:'auth', token or pass, mode:'review'},
 // and matches each answer to its request by requestId. The API keeps nothing; neither does this: what the
 // panel shows lives in the panel's memory and goes when the panel closes. Tested in Node with a fake
 // socket by proxy/extension-review.test.js.
 
-// open(): a new WebSocket-like object. getPass(): the test pass. onQuestionsLeft(n) is told how many
+// open(): a new WebSocket-like object. getAuth(): the auth message to sign in with (credentials.js: the
+// user's token, or a development copy's test pass), fetched afresh for each connection so a renewed token
+// is used after the API closes one whose token expired (4401). onQuestionsLeft(n) is told how many
 // questions are left whenever the API says.
-export function createReviewClient({ open, getPass, onQuestionsLeft = () => {} }) {
+export function createReviewClient({ open, getAuth, onQuestionsLeft = () => {} }) {
   let socket = null;
   let ready = null; // a promise for the connection being ready
   let nextId = 1;
@@ -24,9 +26,12 @@ export function createReviewClient({ open, getPass, onQuestionsLeft = () => {} }
       socket = ws;
       ws.addEventListener('open', async () => {
         try {
-          ws.send(JSON.stringify({ type: 'auth', pass: await getPass(), mode: 'review' }));
+          const auth = await getAuth();
+          if (!auth) throw Object.assign(new Error('not signed in'), { code: 4401 });
+          ws.send(JSON.stringify({ ...auth, mode: 'review' }));
         } catch (error) {
           reject(error);
+          ws.close();
         }
       });
       ws.addEventListener('message', ({ data }) => {

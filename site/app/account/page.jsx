@@ -7,10 +7,13 @@ import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import { CAP, PRICE_PLACEHOLDER } from '../../lib/launch.js';
 import { currentUser, sessionKey, subscriptionOf } from '../../lib/server.js';
 import { SESSION_COOKIE, csrfToken } from '../../lib/session.js';
-import { PortalButton } from './portal-button.jsx';
+import { BillingButton, PortalButton } from './portal-button.jsx';
 import './account.css';
 
 export const metadata = { title: 'Your account | Bluff' };
+
+// A subscription in one of these states is live: no second Checkout (lib/billing.js refuses it too).
+const LIVE = ['active', 'trialing', 'past_due'];
 
 const STATUS = {
   none: 'No subscription yet', active: 'Active', trialing: 'Trial', past_due: 'Payment overdue', canceled: 'Cancelled',
@@ -39,13 +42,20 @@ export default async function Page() {
               <div><dt>Monthly usage cap</dt><dd>{CAP}</dd></div>
             </dl>
             <p className="card__note">Your status comes from our records of your payments through Stripe.</p>
+            {!LIVE.includes(subscription?.status) && (
+              <div className="actions">
+                <BillingButton csrf={csrf} kind="checkout" primary>Subscribe</BillingButton>
+              </div>
+            )}
           </section>
 
           <section className="card" aria-labelledby="billing-heading">
             <h2 id="billing-heading">Payment and cancellation</h2>
             <p className="card__note">Both are handled on a portal hosted by Stripe. This button takes you there.</p>
             <div className="actions">
-              <PortalButton csrf={csrf}>Change payment method or cancel</PortalButton>
+              {subscription?.stripe_customer_id
+                ? <PortalButton csrf={csrf}>Change payment method or cancel</PortalButton>
+                : <p className="card__note">Once you subscribe, you can change or cancel here.</p>}
             </div>
           </section>
 

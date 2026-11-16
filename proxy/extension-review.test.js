@@ -51,7 +51,8 @@ test('the review client signs in once in review mode, matches answers to request
       sockets.push(ws);
       return ws;
     },
-    getPass: async () => 'the-pass',
+    // The pass for the first connection, a token for the second: getAuth is asked afresh for each.
+    getAuth: async () => (opened === 1 ? { type: 'auth', pass: 'the-pass' } : { type: 'auth', token: 'renewed-token' }),
     onQuestionsLeft: (n) => { left = n; },
   });
   const [a, b] = await Promise.all([client.explain([{ id: 1 }], true), client.ask('Why?', [{ id: 1 }], [])]);
@@ -65,11 +66,19 @@ test('the review client signs in once in review mode, matches answers to request
   sockets[0].close(4402, 'no active subscription');
   await client.explain([{ id: 2 }], false);
   assert.equal(opened, 2);
+  assert.deepEqual(sockets[1].sent[0], { type: 'auth', token: 'renewed-token', mode: 'review' });
 });
 
 test('a refused connection rejects the request with the API\'s code', async () => {
-  const client = createReviewClient({ open: () => fakeSocket((m) => (m.type === 'auth' ? { close: 4412, reason: 'consent required' } : null)), getPass: async () => 'p' });
+  const client = createReviewClient({ open: () => fakeSocket((m) => (m.type === 'auth' ? { close: 4412, reason: 'consent required' } : null)), getAuth: async () => ({ type: 'auth', pass: 'p' }) });
   await assert.rejects(client.explain([{ id: 1 }], false), (error) => error.code === 4412 && /consent required/.test(error.message));
+});
+
+test('with no sign-in the request fails as 4401 and nothing is sent', async () => {
+  const sockets = [];
+  const client = createReviewClient({ open: () => { const ws = fakeSocket(() => null); sockets.push(ws); return ws; }, getAuth: async () => null });
+  await assert.rejects(client.explain([{ id: 1 }], false), (error) => error.code === 4401);
+  assert.deepEqual(sockets[0].sent, []);
 });
 
 test('the request payload stays under the API\'s limits: 30 flags, trimmed text, context dropped oldest first', () => {
