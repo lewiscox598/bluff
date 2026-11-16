@@ -111,14 +111,26 @@ exists=no
 if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: az keyvault certificate show --vault-name $VAULT --name $CERT --output none" >&2
 else
-  # Only "not found" means there is none. Any other error (no permission, say) stops here: creating a new
-  # version would give a key that no longer matches the one Entra has.
+  # Up to 12 tries, WAIT_SECONDS apart. CertificateNotFound means there is none yet. ForbiddenByRbac means the
+  # role given above has not applied yet (its message can also say "not found", so it is checked first), so
+  # it waits and tries again. Anything else stops: creating a new version would give a key that no longer
+  # matches the one Entra has.
   err=$(mktemp)
-  if az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --output none 2>"$err"; then
-    exists=yes
-  elif ! grep -Eqi 'not ?found|CertificateNotFound' "$err"; then
-    message=$(cat "$err"); rm -f "$err"; stop "az said: $message"
-  fi
+  for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --output none 2>"$err"; then
+      exists=yes
+      break
+    elif grep -q 'ForbiddenByRbac' "$err"; then
+      if [ "$attempt" = 12 ]; then rm -f "$err"; stop "Your Key Vault role hasn't applied yet after 12 tries. Run the script again in a few minutes."; fi
+      echo "   waiting for the new role to apply (attempt $attempt of 12)"
+      sleep "$WAIT_SECONDS"
+    elif grep -q 'CertificateNotFound' "$err"; then
+      exists=no
+      break
+    else
+      message=$(cat "$err"); rm -f "$err"; stop "az said: $message"
+    fi
+  done
   rm -f "$err"
 fi
 if [ "$exists" = no ]; then
@@ -225,12 +237,19 @@ if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: the body: {\"web\":{\"redirectUris\":[...the existing ones, + \"$HOSTED_REDIRECT\"]}}" >&2
   az_do 'B5. add the hosted sign-in address' az rest --method PATCH --uri "$GRAPH/applications/$app" --headers 'Content-Type=application/json' --body '@<the body above>' --output none > /dev/null
 else
+  # An empty or missing list (no output, or null) is read as no addresses, never as an error.
   patch=$(printf '%s' "$uris" | python3 -c '
 import json, sys
-uris = json.load(sys.stdin) or []
+text = sys.stdin.read().strip()
+try:
+    uris = json.loads(text) if text else []
+except ValueError:
+    print("UNREADABLE"); sys.exit(0)
+uris = uris if isinstance(uris, list) else []
 add = sys.argv[1]
 print("" if add in uris else json.dumps({"web": {"redirectUris": uris + [add]}}))
-' "$HOSTED_REDIRECT")
+' "$HOSTED_REDIRECT") || stop 'Could not read the Bluff site sign-in addresses.'
+  [ "$patch" != UNREADABLE ] || stop "Graph gave sign-in addresses that are not a JSON list: $uris"
   if [ -z "$patch" ]; then
     echo '   Bluff site already has the hosted sign-in address'
   else

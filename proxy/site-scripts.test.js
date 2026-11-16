@@ -152,3 +152,50 @@ test('the certificate is treated as missing only on "not found"; any other error
   const missing = realRun('site-credential.sh', [SUB, TENANT], { ...upToCertificate, '"keyvault certificate show"*': 'echo "ERROR: (CertificateNotFound) A certificate with (name/id) bluff-site-signin was not found" >&2; exit 1' }, 'ERROR: (BadParameter) policy');
   assert.match(missing.stderr, /FAILED at: A1\. create the signing certificate\n[\s\S]*The last error: ERROR: \(BadParameter\) policy/);
 });
+
+test('the certificate check waits out a role that has not applied, and tells "none" from every other error', () => {
+  const upToCertificate = {
+    '"account set"*': 'exit 0',
+    '"account show"*': `echo ${SUB}; exit 0`,
+    '"rest --method get"*': 'echo AzureForStudents_2014-09-01; exit 0',
+    '"keyvault show"*': 'echo /subscriptions/x/vaults/kv; exit 0',
+    '"ad signed-in-user show"*': 'echo me-id; exit 0',
+    '"role assignment list"*': 'echo 1; exit 0',
+  };
+  const rbac = 'echo "ERROR: (Forbidden) Caller is not authorized. Assignment: (not found) Inner error: {\\"code\\":\\"ForbiddenByRbac\\"}" >&2; exit 1';
+  // Fails with ForbiddenByRbac for the first `n` shows, then gives `then`.
+  const flaky = (n, then) => `c=$(cat "$HOME/shows" 2>/dev/null || echo 0); c=$((c + 1)); echo $c > "$HOME/shows"; if [ $c -le ${n} ]; then ${rbac}; fi; ${then}`;
+  const cases = [
+    ['found at once', { '"keyvault certificate show --vault-name"*"--output none"': 'exit 0' }, /found the signing certificate: reusing it/, /FAILED at: A1\. read the key ID/],
+    ['not found: it creates one', { '"keyvault certificate show --vault-name"*"--output none"': 'echo "ERROR: (CertificateNotFound) not found" >&2; exit 1' }, /^/, /FAILED at: A1\. create the signing certificate/],
+    ['the role applies on the third try', { '"keyvault certificate show --vault-name"*"--output none"': flaky(2, 'exit 0') }, /waiting for the new role to apply \(attempt 2 of 12\)[\s\S]*found the signing certificate/, /FAILED at: A1\. read the key ID/],
+    ['the role never applies', { '"keyvault certificate show --vault-name"*"--output none"': rbac }, /attempt 11 of 12/, /Your Key Vault role hasn't applied yet after 12 tries/],
+    ['any other error', { '"keyvault certificate show --vault-name"*"--output none"': 'echo "ERROR: (VaultNotFound) gone" >&2; exit 1' }, /^/, /FAILED at: A1\. find the signing certificate\naz said: ERROR: \(VaultNotFound\) gone/],
+  ];
+  for (const [name, answers, out, err] of cases) {
+    const run = realRun('site-credential.sh', [SUB, TENANT], { ...upToCertificate, ...answers }, 'ERROR: (Stop) not answered by the stand-in');
+    assert.notEqual(run.status, 0, name);
+    assert.match(run.stdout, out, `${name}: ${run.stdout}`);
+    assert.match(run.stderr, err, `${name}: ${run.stderr}`);
+    if (name !== 'not found: it creates one') assert.doesNotMatch(run.stdout, /created the signing certificate/, name);
+  }
+});
+
+test('the sign-in address list is read safely, empty or not', () => {
+  const src = source('site-credential.sh');
+  const code = src.slice(src.indexOf("python3 -c '") + "python3 -c '".length, src.indexOf("' \"$HOSTED_REDIRECT\")"));
+  const hosted = 'https://bluff-site-3e5ed6.azurewebsites.net/auth/callback';
+  const cases = [
+    ['', JSON.stringify({ web: { redirectUris: [hosted] } })],
+    ['null', JSON.stringify({ web: { redirectUris: [hosted] } })],
+    ['[]', JSON.stringify({ web: { redirectUris: [hosted] } })],
+    ['["http://localhost:3000/auth/callback"]', JSON.stringify({ web: { redirectUris: ['http://localhost:3000/auth/callback', hosted] } })],
+    [JSON.stringify([hosted]), ''],
+    ['not json', 'UNREADABLE'],
+  ];
+  for (const [input, expected] of cases) {
+    const run = spawnSync('python3', ['-c', code, hosted], { input, encoding: 'utf8' });
+    assert.equal(run.status, 0, `${input}: ${run.stderr}`);
+    assert.equal(run.stdout.trim().replace(/, /g, ',').replace(/: /g, ':'), expected, input);
+  }
+});
