@@ -29,7 +29,20 @@ repo_scan() {
 }
 
 step 'proxy tests (offline)' quiet_tests "$ROOT/proxy"
-step 'site tests (production build, offline)' quiet_tests "$ROOT/site"
+# Next.js's build (Turbopack) does not follow a symlinked node_modules, so say so plainly rather than let the
+# build fail with a resolution error.
+site_ready() {
+  if [ -L "$ROOT/site/node_modules" ]; then
+    echo "   site/node_modules is a symlink, which Turbopack will not follow: run 'npm ci' in site/ in this tree instead."
+    return 1
+  fi
+  if ! (cd "$ROOT/site" && node -e "require.resolve('next/package.json')" 2>/dev/null); then
+    echo "   next/package.json cannot be resolved from site/: run 'npm ci' in site/ first."
+    return 1
+  fi
+}
+site_tests() { site_ready && quiet_tests "$ROOT/site"; }
+step 'site tests (production build, offline)' site_tests
 step 'az arguments in infra/*.sh (az --help only)' bash -c "python3 '$ROOT/infra/check-az-args.py' | tail -1 | grep -qx '0 problem(s)' && echo '   0 problems'"
 step 'npm audit, proxy (no high or critical)' audit "$ROOT/proxy"
 step 'npm audit, site (no high or critical)' audit "$ROOT/site"
