@@ -164,13 +164,26 @@ test('a 5xx or connection error is retried once, and only once; other errors are
   assert.equal(client400.attempts, 1, 'a 4xx is not retried');
 });
 
-test('candidates below the confidence floor are logged as near misses only when asked, and never shown', () => {
+test('candidates below the floor are always logged as a score, with the quote only in debug; out-of-range is logged', () => {
   const logs = [];
   assert.equal(validateFlags([flag({ confidence: 0.65 })], TEXT, new Map(), (l) => logs.push(l), { logNearMisses: true }).length, 0);
-  assert.deepEqual(logs, ['analyser: below floor: {"quote":"she failed maths at school","fallacy":"ad hominem","confidence":0.65}']);
-  const quietLogs = [];
-  validateFlags([flag({ confidence: 0.65 })], TEXT, new Map(), (l) => quietLogs.push(l));
-  assert.deepEqual(quietLogs, []);
+  assert.deepEqual(logs, ['analyser: below floor: ad hominem 0.65', 'analyser: near miss: {"quote":"she failed maths at school","fallacy":"ad hominem","confidence":0.65}']);
+  // Production (no debug logging): the score only, no quote or explanation.
+  const cases = [
+    [0.65, ['analyser: below floor: ad hominem 0.65']],
+    [0, ['analyser: below floor: ad hominem 0']],
+    [1.2, ['analyser: dropped a flag with confidence out of range']],
+    [-0.1, ['analyser: dropped a flag with confidence out of range']],
+    [Number.NaN, ['analyser: dropped a flag with confidence out of range']],
+    [0.7, []],
+  ];
+  for (const [confidence, expected] of cases) {
+    const production = [];
+    const kept = validateFlags([flag({ confidence })], TEXT, new Map(), (l) => production.push(l));
+    assert.deepEqual(production, expected, String(confidence));
+    assert.equal(kept.length, confidence === 0.7 ? 1 : 0, String(confidence));
+    for (const line of production) assert.doesNotMatch(line, /maths|school/, 'no quote in production');
+  }
 });
 
 test('analyse returns validated flags from a good response', async () => {
@@ -208,6 +221,8 @@ test('every completed call logs one line: window, raw and kept flags, timing, to
     log: (l) => logs.push(l),
   });
   await analyse({ text: TEXT }, { client: fakeClient({ stop_reason: 'end_turn', parsed_output: { flags: [] } }), log: (l) => logs.push(l) });
+  // The candidate at 0.5 is logged as a score before the call's line (task P3-13).
+  assert.equal(logs.shift(), 'analyser: below floor: ad hominem 0.5');
   assert.match(logs[0], new RegExp(`^analyser: window ${TEXT.length} chars, 2 raw flags, 1 kept, \\d+ ms \\(first token -, first text -\\), `
     + 'tokens 7300 in \\(cache read \\?, write \\?\\) 200 out \\(thinking \\?\\), stop end_turn$'));
   assert.match(logs[1], /0 raw flags, 0 kept/);

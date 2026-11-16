@@ -47,10 +47,16 @@ export function connectionStats(lines) {
   return [...stats.values()];
 }
 
-// Candidates dropped by the confidence floor ("analyser: below floor: {...}"): counts by fallacy and
-// a confidence histogram.
+// Candidates dropped by the confidence floor: counts by fallacy and a confidence histogram. Since task
+// P3-13 each is "analyser: below floor: <fallacy> <confidence>"; logs from before it have
+// "analyser: below floor: {...}" with the quote, which is read too.
 export function nearMisses(lines) {
-  const misses = lines.map((l) => l.match(/analyser: below floor: (\{.*\})$/)).filter(Boolean).map((m) => JSON.parse(m[1]));
+  const misses = lines.map((l) => {
+    const json = l.match(/analyser: below floor: (\{.*\})$/);
+    if (json) return JSON.parse(json[1]);
+    const plain = l.match(/analyser: below floor: (.+) (-?[\d.]+(?:e-?\d+)?)$/);
+    return plain ? { fallacy: plain[1], confidence: Number(plain[2]) } : null;
+  }).filter(Boolean);
   const byFallacy = {};
   const histogram = { 'under 0.5': 0, '0.5 to 0.59': 0, '0.6 to 0.69': 0 };
   for (const { fallacy, confidence } of misses) {

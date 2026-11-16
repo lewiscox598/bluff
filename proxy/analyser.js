@@ -119,8 +119,11 @@ const sameQuote = (a, b) => a.includes(b) || b.includes(a)
 
 // Keeps only flags that pass every rule, and records their quotes in `seen`: a Map from the
 // normalised quote, used for dedupe, to { quote, fallacy }, the quote as the model wrote it.
-// logNearMisses: log each candidate dropped by the confidence floor, as "analyser: below floor: {...}",
-// so near misses on real speech can be reviewed (task P2-08d). Proxy log only; nothing extra is shown.
+// Every candidate dropped by the confidence floor is logged as "analyser: below floor: <fallacy>
+// <confidence>", with no quote or explanation, in production too, so the floor can be set from real speech
+// (task P3-13). logNearMisses (debug transcript logging only, never production) also logs the quote, as
+// "analyser: near miss: {...}" (task P2-08d). A confidence outside 0 to 1 is logged, never dropped silently.
+// Proxy log only; nothing extra is shown.
 export function validateFlags(candidates, text, seen, log = () => {}, { logNearMisses = false } = {}) {
   if (!Array.isArray(candidates)) {
     log('analyser: response had no list of flags');
@@ -140,8 +143,13 @@ export function validateFlags(candidates, text, seen, log = () => {}, { logNearM
       log(`analyser: dropped a flag with a fallacy not on the list: ${fallacy}`);
       continue;
     }
-    if (!(confidence >= CONFIDENCE_FLOOR && confidence <= 1)) {
-      if (logNearMisses && confidence < CONFIDENCE_FLOOR) log(`analyser: below floor: ${JSON.stringify({ quote, fallacy: name, confidence })}`);
+    if (!(confidence >= 0 && confidence <= 1)) {
+      log('analyser: dropped a flag with confidence out of range');
+      continue;
+    }
+    if (confidence < CONFIDENCE_FLOOR) {
+      log(`analyser: below floor: ${name} ${confidence}`);
+      if (logNearMisses) log(`analyser: near miss: ${JSON.stringify({ quote, fallacy: name, confidence })}`);
       continue;
     }
     const key = normaliseQuote(quote);

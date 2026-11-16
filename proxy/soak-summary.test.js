@@ -37,8 +37,10 @@ test('each connection is judged separately: seconds, sessions, reconnects and fa
 
 test('near misses are counted by fallacy and by confidence band', () => {
   const miss = (fallacy, confidence) => `2026-11-13T14:02:26.042Z [2] analyser: below floor: ${JSON.stringify({ quote: 'q', fallacy, confidence })}`;
-  const result = nearMisses([miss('ad hominem', 0.65), miss('ad hominem', 0.55), miss('tu quoque', 0.6), miss('straw man', 0.4), '[2] analyser: window 1 chars']);
-  assert.equal(result.total, 4);
-  assert.deepEqual(result.byFallacy, { 'ad hominem': 2, 'tu quoque': 1, 'straw man': 1 });
-  assert.deepEqual(result.histogram, { 'under 0.5': 1, '0.5 to 0.59': 1, '0.6 to 0.69': 2 });
+  const plain = (fallacy, confidence) => `2026-11-16T20:02:26.042Z [3] analyser: below floor: ${fallacy} ${confidence}`;
+  const result = nearMisses([miss('ad hominem', 0.65), miss('ad hominem', 0.55), miss('tu quoque', 0.6), miss('straw man', 0.4), '[2] analyser: window 1 chars',
+    plain('false dilemma', 0.62), plain('appeal to authority', 0.3)]);
+  assert.equal(result.total, 6, 'old lines with the quote and new score-only lines are both counted');
+  assert.deepEqual(result.byFallacy, { 'ad hominem': 2, 'tu quoque': 1, 'straw man': 1, 'false dilemma': 1, 'appeal to authority': 1 });
+  assert.deepEqual(result.histogram, { 'under 0.5': 2, '0.5 to 0.59': 1, '0.6 to 0.69': 3 });
 });

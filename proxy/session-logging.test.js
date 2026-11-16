@@ -41,6 +41,8 @@ test('with transcript logging off, no log line holds spoken or quoted words, yet
   const { log, sent } = await runSession(false);
   for (const word of WORDS) assert.equal(log.includes(word), false, `"${word}" was logged`);
   assert.match(log, /flag 1: hasty generalisation, confidence 0.9/);
+  assert.match(log, /analyser: below floor: appeal to emotion 0\.4$/m, 'near misses are logged as a score in production (task P3-13)');
+  assert.doesNotMatch(log, /near miss:/, 'the near miss with its quote is debug only');
   assert.match(log, /retracted flag 1/);
   assert.match(log, /partial: \d+ chars/);
   assert.match(sent, /"type":"flags"/);
