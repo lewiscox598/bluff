@@ -13,10 +13,11 @@ import {
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
+import { isSignedIn, signIn } from './sign-in.js';
 
 const { confidenceLabel, clock, resetDate, timeLabel } = globalThis.BluffLabels;
 const $ = (id) => document.getElementById(id);
-const VIEWS = ['consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click'];
+const VIEWS = ['signed-out', 'consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click'];
 const tabId = Number(new URLSearchParams(location.search).get('tab'));
 const SVG = 'http://www.w3.org/2000/svg';
 const MAX_QUESTIONS = 20;
@@ -45,6 +46,8 @@ function newReview() {
 }
 
 for (const link of document.querySelectorAll('.privacy-link')) link.href = `${SITE_URL}/privacy`;
+// Accounts are made on the website, in a normal tab (P3-02d): sign-up in Chrome's sign-in window lost the email.
+$('create-account').href = `${SITE_URL}/sign-up`;
 $('consent-version').textContent = CONSENT_VERSION;
 
 function toWorker(message) {
@@ -312,14 +315,14 @@ function tick() {
 }
 
 async function render() {
-  const [{ acceptedConsentVersion }, state] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), toWorker({ type: 'state' })]);
+  const [{ acceptedConsentVersion }, state, signedIn] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), toWorker({ type: 'state' }), isSignedIn()]);
   const capturedTabId = state?.capturedTabId ?? null;
   if (capturedTabId === tabId && Array.isArray(state.flags)) {
     flags = addFlags(flags, state.flags.slice().sort((a, b) => a.id - b.id));
     if (typeof state.elapsed === 'number') elapsed = state.elapsed;
   }
   const view = panelView({
-    acceptedVersion: acceptedConsentVersion, capturedTabId, tabId, granted: Boolean(state?.granted), problem: state?.problem ?? null, hasFlags: flags.length > 0,
+    acceptedVersion: acceptedConsentVersion, capturedTabId, tabId, granted: Boolean(state?.granted), problem: state?.problem ?? null, hasFlags: flags.length > 0, signedIn,
   });
   if (view !== 'stopped') breakdownOpen = false;
   current = { ...state, view };
@@ -363,6 +366,18 @@ $('start').addEventListener('click', () => start(null));
 $('restart').addEventListener('click', () => start(null));
 $('stop').addEventListener('click', async () => { $('stop').disabled = true; await toWorker({ type: 'stop' }); await render(); });
 $('breakdown').addEventListener('click', () => openBreakdown());
+$('sign-in').addEventListener('click', async () => {
+  $('sign-in').disabled = true;
+  $('sign-in-problem').hidden = true;
+  try {
+    await signIn(true);
+  } catch {
+    $('sign-in-problem').textContent = 'Sign-in did not complete. Please try again.';
+    $('sign-in-problem').hidden = false;
+  }
+  $('sign-in').disabled = false;
+  await render();
+});
 $('back').addEventListener('click', () => { breakdownOpen = false; draw(); });
 $('ask-button').addEventListener('click', () => askQuestion($('ask').value));
 $('ask').addEventListener('keydown', (event) => {

@@ -1,8 +1,31 @@
-// Placeholder until sign-in is built (task 2). No forms.
-import { Placeholder } from '../../lib/placeholder.jsx';
+// Log in (task P3-09b), from design/mockups/06-log-in.html. The tenant's own page takes the email address
+// and password; this page only sends the browser there, through /auth/log-in.
+import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
+import '../../lib/forms.css';
 
 export const metadata = { title: 'Log in | Bluff' };
 
-export default function Page() {
-  return <Placeholder title="Log in" message="Sign-in is coming soon." current="/log-in" />;
+const PROBLEMS = {
+  'sign-in': 'That sign-in did not complete. Please try again.',
+  unavailable: 'Sign-in is not available just now. Please try again later.',
+};
+
+export default async function Page({ searchParams }) {
+  const problem = PROBLEMS[(await searchParams)?.problem];
+  return (
+    <>
+      <SiteHeader current="/log-in" />
+      <main id="main" className="form-page">
+        <h1>Log in</h1>
+        <p className="lead">Use the email address and password you chose when you created your account.</p>
+        {problem && <p className="card form-problem" role="alert">{problem}</p>}
+        <div className="card form-card">
+          <p>You enter them on Bluff’s sign-in page, run by Microsoft. Bluff never sees your password.</p>
+          <a className="button form-submit" href="/auth/log-in">Log in</a>
+        </div>
+        <p className="form-after">No account yet? <a className="link" href="/sign-up">Create your account</a></p>
+      </main>
+      <SiteFooter />
+    </>
+  );
 }

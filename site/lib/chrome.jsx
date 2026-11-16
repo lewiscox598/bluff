@@ -2,13 +2,14 @@
 // Links are plain <a> elements: each page is a full load, so no client-side router or prefetching runs.
 import { CHROME_WEB_STORE_URL } from './launch.js';
 
-// The main nav on the public pages. Sign-in is not built yet (task 2), so "Log in" goes to a placeholder.
+// The main nav on the public pages.
 export const PUBLIC_NAV = [
   { href: '/pricing', label: 'Pricing' },
   { href: '/log-in', label: 'Log in' },
 ];
 
-export function SiteHeader({ nav = PUBLIC_NAV, current }) {
+// signedIn: the header shows Account and a Sign out button (a POST carrying the session's CSRF token).
+export function SiteHeader({ nav = PUBLIC_NAV, current, signedIn = false, csrf }) {
   return (
     <>
       <a className="skip-link" href="#main">Skip to main content</a>
@@ -16,7 +17,15 @@ export function SiteHeader({ nav = PUBLIC_NAV, current }) {
         <div className="wrap site-header__inner">
           <a className="wordmark" href="/">Bluff</a>
           <nav className="site-nav" aria-label="Main">
-            {nav.map(({ href, label }) => (
+            {signedIn ? (
+              <>
+                <a className="link" href="/account" aria-current={current === '/account' ? 'page' : undefined}>Account</a>
+                <form className="sign-out" method="post" action="/auth/sign-out">
+                  <input type="hidden" name="csrf" value={csrf} />
+                  <button className="link link--button" type="submit">Sign out</button>
+                </form>
+              </>
+            ) : nav.map(({ href, label }) => (
               <a key={href} className="link" href={href} aria-current={href === current ? 'page' : undefined}>{label}</a>
             ))}
           </nav>

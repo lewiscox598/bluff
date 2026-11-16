@@ -2,58 +2,17 @@
 // Lewis opens chrome-extension://<id>/signin-test.html and signs in himself. The page shows only
 // non-secret claims, never the token itself. "Copy access token" is for infra/README.md step 2's
 // local check, which also never prints it.
-import { AUTH, isConfigured } from './auth-config.js';
-import { authorizeUrl, challengeFor, codeFromRedirect, endpointsFor, randomString, tokenRequestBody, webAuthFlowDetails } from './pkce.js';
+import { signIn as signInFlow } from './sign-in.js';
 
 const out = document.getElementById('out');
 const show = (lines) => { out.textContent = lines.join('\n'); };
 
-function claimsOf(token) {
-  const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-  return JSON.parse(atob(part));
-}
-
 async function signIn(interactive) {
-  if (!isConfigured()) throw new Error('auth-config.js still has placeholders.');
-  const { authorizationEndpoint, tokenEndpoint } = endpointsFor(AUTH.authority);
-  const redirectUri = chrome.identity.getRedirectURL();
-  if (redirectUri !== AUTH.redirectUri) throw new Error(`This copy of Bluff has the ID for ${redirectUri}, not the registered ${AUTH.redirectUri}. Reload the unpacked extension.`);
-  const verifier = randomString();
-  const state = randomString(16);
-  const url = authorizeUrl({
-    authorizationEndpoint, clientId: AUTH.clientId, scope: AUTH.apiScope, redirectUri,
-    challenge: await challengeFor(verifier), state, prompt: interactive ? undefined : 'none',
-  });
-
-  let redirect;
-  try {
-    redirect = await chrome.identity.launchWebAuthFlow(webAuthFlowDetails(url, interactive));
-  } catch (error) {
-    throw new Error(`launchWebAuthFlow failed: ${error.message}`);
-  }
-  const code = codeFromRedirect(redirect, state, redirectUri);
-
-  let response;
-  try {
-    response = await fetch(tokenEndpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: tokenRequestBody({ clientId: AUTH.clientId, scope: AUTH.apiScope, redirectUri, code, verifier }),
-    });
-  } catch (error) {
-    // A CORS refusal from the token endpoint shows up here, as a network error with no status.
-    throw new Error(`Token request was blocked before a response (likely CORS): ${error.message}`);
-  }
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(`Token request refused: HTTP ${response.status} ${body.error ?? ''} ${body.error_description?.split('\r\n')[0] ?? ''}`);
-
-  const expiresAt = Date.now() + body.expires_in * 1000;
-  await chrome.storage.session.set({ accessToken: body.access_token, expiresAt });
-  const c = claimsOf(body.access_token);
+  const { expiresIn, refreshToken, claims: c } = await signInFlow(interactive);
   show([
     `${interactive ? 'Signed in' : 'Renewed silently'} at ${new Date().toLocaleTimeString('en-GB')}.`,
-    `Refresh token returned: ${body.refresh_token ? 'yes (not kept)' : 'no'}`,
-    `Token lasts: ${Math.round(body.expires_in / 60)} minutes`,
+    `Refresh token returned: ${refreshToken ? 'yes (not kept)' : 'no'}`,
+    `Token lasts: ${Math.round(expiresIn / 60)} minutes`,
     `Claims: ver ${c.ver}, aud ${c.aud}, scp ${c.scp}, iss ${c.iss}`,
   ]);
 }

@@ -301,6 +301,35 @@ Steps marked **(Terminal)** need the Mac's Terminal; when you are on Remote Cont
 9. **Listen** (Mac muted) for about a minute: the badge shows ON.
 10. **Cancel.** In options, choose **Manage subscription (test)**, then **Cancel subscription** in the Stripe page. Within a minute, the badge shows OFF with "the test user has no active subscription".
 
+## Step 8: the site's sign-in (Cloud Shell, no cost, no secret)
+
+These two scripts give the website what it needs to sign people in:
+- `site-credential.sh` makes a signing certificate inside Key Vault. Its private key can never be copied out. It lets the site use that key, and gives the Bluff site registration the certificate's public part and the site's real sign-in address. There is no password or secret anywhere.
+- `site-settings.sh` makes the site's session key inside Key Vault, where it is never shown, and points the site's settings at Key Vault.
+
+Neither script deploys the site.
+
+1. Open https://shell.azure.com and choose **Bash**.
+2. Upload both files: choose **Manage files > Upload**, then pick `infra/site-credential.sh`, and again for `infra/site-settings.sh`.
+3. Optional: see every step first, with nothing changed:
+   ```
+   DRY_RUN=1 bash site-credential.sh "Azure for Students" 9d348d6b-409c-4c2c-9e03-4f63e0b8b830
+   ```
+4. Run the credential script:
+   ```
+   bash site-credential.sh "Azure for Students" 9d348d6b-409c-4c2c-9e03-4f63e0b8b830
+   ```
+   - If it shows a device code first, sign in with your **student** account.
+   - Part B shows a second device code: sign in with the account that created the Bluff tenant.
+   - When it shows the tenant's name **Bluff**, type `yes`.
+5. Run the settings script:
+   ```
+   bash site-settings.sh "Azure for Students"
+   ```
+6. Paste back what each script prints between `=== Paste everything` and `=== end ===`. None of it is secret.
+
+If either prints **STOP: paste this back to Claude Code**, paste back the lines above that and do nothing else. If your subscription has another name, use its ID instead: `az account list --output table` shows it.
+
 ## Later steps
 
 Stripe test mode, the site and the consent screen come in later tasks. Each will be added here with its own instructions.

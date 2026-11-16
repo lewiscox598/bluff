@@ -1,0 +1,75 @@
+// Sign-up and sign-in for the site through Bluff's External ID tenant (task P3-09b), with @azure/msal-node as
+// a confidential client and the authorisation code flow with PKCE.
+//
+// start(): a fresh state, nonce and PKCE verifier are sealed into the short-lived __Host-bluff-auth cookie,
+// and the browser goes to the tenant's authorise page; sign-up adds prompt=create, which Microsoft documents
+// for External ID sign-up.
+// finish(): the callback is accepted only if its state matches the cookie's; the code is exchanged with the
+// cookie's verifier; msal-node rejects an ID token whose nonce is not the cookie's; and the token must be
+// for this app and this tenant, with an object ID. The user is then known by 'entra:<oid>': the oid is the
+// same for the site and the extension, while sub differs per app.
+//
+// Nothing here logs a token, a code, a claim or an email address.
+import crypto from 'node:crypto';
+import { AUTH } from './auth-config.js';
+import { AUTH_SECONDS, seal, unseal } from './session.js';
+
+export const SCOPES = ['openid', 'profile'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const random = () => crypto.randomBytes(32).toString('base64url');
+
+// The verifier and its S256 challenge (RFC 7636).
+export function pkce() {
+  const verifier = random();
+  return { verifier, challenge: crypto.createHash('sha256').update(verifier).digest('base64url') };
+}
+
+// The msal-node client, made once per process. credential: { clientSecret } | { clientCertificate } |
+// { clientAssertion }, chosen by the deployment (credential.js). Logging is off: msal's messages could
+// carry account details.
+export async function createClient(credential) {
+  const { ConfidentialClientApplication, LogLevel } = await import('@azure/msal-node');
+  return new ConfidentialClientApplication({
+    auth: { clientId: AUTH.siteClientId, authority: AUTH.authority, ...credential },
+    system: { loggerOptions: { logLevel: LogLevel.Error, piiLoggingEnabled: false, loggerCallback: () => {} } },
+  });
+}
+
+// The address to send the browser to, and the sealed cookie value for the callback.
+export async function start(client, { redirectUri, signUp, keyBase64, now = Date.now() }) {
+  const { verifier, challenge } = pkce();
+  const state = random();
+  const nonce = random();
+  const url = await client.getAuthCodeUrl({
+    scopes: SCOPES, redirectUri, state, nonce, codeChallenge: challenge, codeChallengeMethod: 'S256', responseMode: 'query',
+    ...(signUp ? { prompt: 'create' } : {}),
+  });
+  const cookieValue = seal({ state, nonce, verifier, exp: Math.floor(now / 1000) + AUTH_SECONDS }, keyBase64);
+  return { url, cookieValue };
+}
+
+export class SignInError extends Error {}
+
+// The signed-in subject, 'entra:<oid>', or a SignInError saying why not (the reason is safe to log).
+export async function finish(client, { query, cookieValue, redirectUri, keyBase64, now = Date.now() }) {
+  const saved = unseal(cookieValue, keyBase64, now);
+  if (!saved) throw new SignInError('no sign-in in progress in this browser, or it expired');
+  if (typeof query.state !== 'string' || query.state !== saved.state) throw new SignInError('state did not match');
+  if (query.error) throw new SignInError(`the tenant refused: ${String(query.error).slice(0, 60)}`);
+  if (typeof query.code !== 'string' || !query.code) throw new SignInError('no code');
+  let result;
+  try {
+    result = await client.acquireTokenByCode({
+      code: query.code, scopes: SCOPES, redirectUri, codeVerifier: saved.verifier, nonce: saved.nonce, state: saved.state,
+    });
+  } catch (error) {
+    throw new SignInError(`the code exchange failed: ${error.errorCode ?? error.name}`);
+  }
+  const claims = result?.idTokenClaims ?? {};
+  if (claims.nonce !== saved.nonce) throw new SignInError('nonce did not match');
+  if (claims.aud !== AUTH.siteClientId) throw new SignInError('the token is not for this site');
+  if (claims.tid !== AUTH.tenantId) throw new SignInError('the token is from another tenant');
+  if (claims.iss !== AUTH.issuer) throw new SignInError('the token has another issuer');
+  if (!UUID.test(claims.oid ?? '')) throw new SignInError('the token has no object ID');
+  return `entra:${claims.oid}`;
+}

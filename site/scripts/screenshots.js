@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { SITE_DIR, startSite } from '../test/server.js';
 import { CONTRAST, DIFF, openBrowser } from './browser.js';
 
-const PAGES = [['04-landing', '/'], ['05-pricing', '/pricing'], ['08-install', '/install'], ['log-in', '/log-in'], ['privacy', '/privacy'], ['terms', '/terms']];
+const PAGES = [['04-landing', '/'], ['05-pricing', '/pricing'], ['08-install', '/install'], ['06-sign-up', '/sign-up'], ['06-log-in', '/log-in'], ['privacy', '/privacy'], ['terms', '/terms']];
 const THEMES = ['light', 'dark'];
 const DEVICES = [['desktop', 1440, 900, false], ['phone', 390, 844, true]];
 const OUT = join(SITE_DIR, 'screenshots');

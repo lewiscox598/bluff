@@ -18,6 +18,17 @@
     <a class="link" id="settings" href="options.html" target="_blank">Settings</a>
   </div>
 
+  <!-- Signed out (task P3-09b), from design/mockups/02-popup.html. Accounts are made on the website. -->
+  <div class="panel__body" id="signed-out" hidden>
+    <h1 class="heading">Sign in to use Bluff</h1>
+    <!-- DRAFT WORDING for Lewis: describes when audio is captured. -->
+    <p class="copy" data-draft="legal">Bluff listens to a tab only when you ask it to, and points out possible fallacies as they are spoken.</p>
+    <button class="button button--primary" id="sign-in" type="button">Sign in</button>
+    <p class="note">Opens Bluff’s sign-in page in a separate window.</p>
+    <p class="note">New to Bluff? <a class="link" id="create-account" href="#" target="_blank">Create an account on the website</a></p>
+    <p class="problem" id="sign-in-problem" role="status" hidden></p>
+  </div>
+
   <div class="panel__body" id="consent" hidden>
     <h1 class="heading">Before you start</h1>
     <!-- DRAFT WORDING for Lewis: the consent notice (security item 7). Changing it needs a new CONSENT_VERSION. -->

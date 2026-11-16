@@ -48,7 +48,7 @@ const PANEL_STUB = `(() => {
     refusal: { capturedTabId: 1, granted: true, problem: null, flags: flags.slice(1), elapsed: 900 },
     'needs-click': { capturedTabId: null, granted: false, problem: null, flags: null },
   };
-  let state = states[scenario] ?? (scenario === 'explain' ? states.flags : states.stopped);
+  let state = states[scenario] ?? (scenario === 'explain' ? states.flags : scenario === 'signed-out' ? states.ready : states.stopped);
   window.__bluffEnd = (next) => { state = next; listeners.forEach((l) => l({ target: 'panel', type: 'changed', tabId: 1 })); };
   window.__bluffStates = states;
   Object.defineProperty(window, 'chrome', { value: {
@@ -57,7 +57,12 @@ const PANEL_STUB = `(() => {
       onMessage: { addListener: (l) => listeners.push(l) },
       connect: () => ({ onDisconnect: { addListener() {} } }),
     },
-    storage: { local: { get: async () => (scenario === 'consent' ? {} : { acceptedConsentVersion: 'draft-2026-11-16', testPass: 'stand-in' }) }, onChanged: { addListener() {} } },
+    storage: {
+      local: { get: async () => (scenario === 'consent' ? {} : { acceptedConsentVersion: 'draft-2026-11-16', testPass: 'stand-in' }) },
+      // Signed in (a stand-in token that is not a real one) for every state but signed-out (task P3-09b).
+      session: { get: async () => (scenario === 'signed-out' ? {} : { accessToken: 'stand-in', expiresAt: Date.now() + 3600000 }) },
+      onChanged: { addListener() {} },
+    },
   } });
   // A stand-in for the API's review connection (task P3-12b): nothing leaves the page.
   const explain = ${JSON.stringify(EXPLAIN)};
@@ -150,7 +155,7 @@ async function main() {
       // The panel, states a to g, with one flag hidden in d and e.
       await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 866, deviceScaleFactor: 1, mobile: false });
       const panelStub = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: PANEL_STUB });
-      for (const scenario of ['consent', 'ready', 'listening', 'flags', 'stopped', 'refusal', 'needs-click', 'explain', 'breakdown', 'chat', 'chat-answer', 'chat-none-left']) {
+      for (const scenario of ['signed-out', 'consent', 'ready', 'listening', 'flags', 'stopped', 'refusal', 'needs-click', 'explain', 'breakdown', 'chat', 'chat-answer', 'chat-none-left']) {
         errors.length = 0;
         await go(`${base}/panel.html?tab=1&scenario=${scenario}`);
         await sleep(200);
@@ -176,7 +181,7 @@ async function main() {
         if (scenario === 'refusal') await value(`__bluffEnd({ ...__bluffStates.ready, capturedTabId: null, problem: { code: 4408, text: 'the monthly listening limit has been reached.' } })`);
         await sleep(200);
         const state = await value(`({
-          view: ['consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click', 'breakdown-view'].filter((id) => !document.getElementById(id).hidden),
+          view: ['signed-out', 'consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click', 'breakdown-view'].filter((id) => !document.getElementById(id).hidden),
           flags: document.querySelectorAll('.flag').length, hidden: document.querySelectorAll('.flag-hidden').length,
           confidence: [...document.querySelectorAll('.flag__confidence')].map((e) => e.textContent).join(' | '),
           drafts: [...document.querySelectorAll('[data-draft="legal"]')].filter((el) => el.getBoundingClientRect().height > 0).length,

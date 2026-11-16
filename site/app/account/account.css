@@ -1,0 +1,105 @@
+/* Account page only, from design/mockups/07-account.html. */
+button:focus-visible,
+input:focus-visible {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset);
+}
+
+.button {
+  border: var(--border-width) solid transparent;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.button--outline {
+  border-color: var(--input);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.button--outline:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.page-title {
+  padding-top: var(--space-8);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--account-max-width);
+  margin-top: var(--space-6);
+}
+
+.stack h2 {
+  font-size: var(--text-xl);
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+  gap: var(--space-3) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+
+.details dt {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+.details dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status__marker {
+  flex-shrink: 0;
+  width: var(--status-marker-size);
+  height: var(--status-marker-size);
+  border-radius: var(--radius-full);
+  background-color: var(--annotation);
+}
+
+.card__note {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.separate {
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.separate p {
+  margin-top: var(--space-2);
+}
+
+/* The header's Sign out is a form button styled as a link (task P3-09b). */
+.sign-out {
+  display: inline;
+  margin: 0;
+}
+
+.link--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}

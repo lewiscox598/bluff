@@ -57,6 +57,10 @@ test('the panel shows the right view for every state', () => {
     ['g. no grant', { ...s, granted: false }, 'needs-click'],
     ['g. no grant, flags kept', { ...s, granted: false, hasFlags: true }, 'needs-click'],
     ['listening wins over a stale problem', { ...s, capturedTabId: 5, problem: { code: 4408, text: 'x' } }, 'listening'],
+    ['signed out (task P3-09b)', { ...s, signedIn: false }, 'signed-out'],
+    ['signed out comes before the notice', { ...s, signedIn: false, acceptedVersion: undefined }, 'signed-out'],
+    ['signed in', { ...s, signedIn: true }, 'ready'],
+    ['listening goes on whatever the sign-in', { ...s, capturedTabId: 5, signedIn: false }, 'listening'],
   ];
   for (const [name, state, view] of cases) assert.equal(panelView(state), view, name);
 });
@@ -206,4 +210,18 @@ test('audio seconds from the API become wall times from the frames\' send times'
   assert.equal(clock.wallAt(1.05), 11050);
   assert.equal(clock.wallAt(2.5), 13000, 'after the stall');
   assert.equal(Math.round(clock.sinceStart(13100) * 10) / 10, 3.1, 'audio began one frame before the first send');
+});
+
+test('signed out, the panel signs in through Chrome\'s window and sends account creation to the website', () => {
+  const html = read('panel.html');
+  const view = html.split('id="signed-out"')[1].split('</div>')[0];
+  assert.match(view, /id="sign-in"[^>]*>Sign in</);
+  assert.match(view, /<a class="link" id="create-account" href="#" target="_blank">Create an account on the website<\/a>/);
+  assert.match(read('panel.js'), /\$\('create-account'\)\.href = `\$\{SITE_URL\}\/sign-up`;/);
+  // Sign-up never runs in Chrome's sign-in window (P3-02d): nothing in the extension asks for prompt=create.
+  for (const file of ['panel.js', 'sign-in.js', 'pkce.js', 'signin-test.js']) assert.doesNotMatch(read(file), /prompt[=:]\s*['"]?create/, file);
+  // One sign-in implementation, used by the panel and the test page.
+  for (const file of ['panel.js', 'signin-test.js']) assert.match(read(file), /from '\.\/sign-in\.js'/, file);
+  assert.match(read('sign-in.js'), /chrome\.storage\.session\.set\(\{ accessToken: body\.access_token, expiresAt: /, 'only the token and its expiry, in session storage');
+  assert.doesNotMatch(read('sign-in.js'), /refresh_token\b[^)]*storage|storage[^;]*refresh_token/, 'no refresh token is kept');
 });

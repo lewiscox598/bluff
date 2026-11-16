@@ -9,10 +9,12 @@ export const LIMIT_REACHED = 4408;
 // capturedTabId: the tab being listened to, or null. tabId: the panel's own tab.
 // granted: Chrome lets Bluff capture this tab, because the icon was clicked on it and the page has not
 // loaded anew since (activeTab). problem: the last refusal for this tab, { code, text }, or null.
-// hasFlags: the panel still holds flags from a session that ended.
-export function panelView({ acceptedVersion, capturedTabId, tabId, granted, problem, hasFlags }) {
+// hasFlags: the panel still holds flags from a session that ended. signedIn: false when the extension
+// holds no unexpired sign-in token (task P3-09b); then the panel offers Sign in and Create an account.
+export function panelView({ acceptedVersion, capturedTabId, tabId, granted, problem, hasFlags, signedIn }) {
   if (capturedTabId !== null && capturedTabId === tabId) return 'listening';
   if (problem?.code === LIMIT_REACHED) return 'refusal';
+  if (signedIn === false) return 'signed-out';
   if (acceptedVersion !== CONSENT_VERSION) return 'consent';
   if (!granted) return 'needs-click';
   if (hasFlags) return 'stopped';

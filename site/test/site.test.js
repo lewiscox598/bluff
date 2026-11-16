@@ -44,7 +44,10 @@ test('each page renders with its heading, and none has a form', () => {
     assert.ok(html.includes(`<h1>${heading}</h1>`), `${path}: h1 "${heading}"`);
     assert.equal(tags(html, 'form').length + tags(html, 'input').length, 0, `${path}: no form or input`);
   }
-  for (const path of ['/sign-up', '/log-in']) assert.ok(pages.get(path).html.includes('Sign-in is coming soon.'), path);
+  // Sign-up and log-in send the browser to the tenant's own page (task P3-09b): a link, never a password field.
+  assert.ok(pages.get('/sign-up').html.includes('href="/auth/sign-up"'));
+  assert.ok(pages.get('/log-in').html.includes('href="/auth/log-in"'));
+  for (const path of ['/sign-up', '/log-in']) assert.doesNotMatch(pages.get(path).html, /type="password"/, path);
 });
 
 test('every response carries the security headers, including the 404 page and static files', async () => {

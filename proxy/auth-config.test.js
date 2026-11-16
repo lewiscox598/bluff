@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import { AUTH, isConfigured } from './auth-config.js';
 import { endpointsFor } from '../extension/pkce.js';
 
-test('the proxy copy of auth-config.js is exact', () => {
-  assert.equal(readFileSync(new URL('./auth-config.js', import.meta.url), 'utf8'), readFileSync(new URL('../extension/auth-config.js', import.meta.url), 'utf8'));
+test('the proxy and site copies of auth-config.js are exact', () => {
+  const original = readFileSync(new URL('../extension/auth-config.js', import.meta.url), 'utf8');
+  for (const copy of ['./auth-config.js', '../site/lib/auth-config.js']) assert.equal(readFileSync(new URL(copy, import.meta.url), 'utf8'), original, copy);
 });
 
 test('the settings are the tenant\'s, and its endpoints are as its metadata states', () => {
@@ -30,5 +31,5 @@ test('the settings are the tenant\'s, and its endpoints are as its metadata stat
   assert.equal(AUTH.siteClientId, '5baf5887-ae14-49c3-9b2b-9a47fb71ad1f');
   // The extension's key in the manifest gives it the ID the redirect address is registered for.
   assert.match(AUTH.redirectUri, /^https:\/\/ijmnaofgeenpabmhgglmpcibjnepacgf\.chromiumapp\.org\/$/);
-  assert.match(readFileSync(new URL('../extension/signin-test.js', import.meta.url), 'utf8'), /endpointsFor\(AUTH\.authority\)/);
+  assert.match(readFileSync(new URL('../extension/sign-in.js', import.meta.url), 'utf8'), /endpointsFor\(AUTH\.authority\)/);
 });

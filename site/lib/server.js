@@ -1,0 +1,100 @@
+// The site's server side for sign-in and the account page (task P3-09b): settings, the database as
+// bluff_app, Stripe, and the steps the route handlers share. Settings come from App Service app settings,
+// the secret ones as Key Vault references (infra/site-settings.sh):
+//   BLUFF_SITE_URL        the site's own origin, e.g. https://bluff-site-3e5ed6.azurewebsites.net
+//   SESSION_KEY           32 random bytes, base64, made in Key Vault and never printed
+//   SITE_KEY_ID, SITE_CERT_X5T_S256   the Key Vault signing key and its certificate's thumbprint (credential.js)
+//   PGHOST, PGDATABASE, BLUFF_APP_DB_PASSWORD   the database, as bluff_app
+//   STRIPE_RESTRICTED_KEY a restricted test-mode key (rk_test_), for the customer portal only
+// Nothing here logs a token, a code, a claim, an email address or a Stripe ID.
+import pg from 'pg';
+import { AUTH } from './auth-config.js';
+import { createClient, finish, start, SignInError } from './auth.js';
+import { keyVaultAssertion } from './credential.js';
+import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, seal, sessionUser } from './session.js';
+
+const need = (name) => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set.`);
+  return value;
+};
+
+export const siteOrigin = () => need('BLUFF_SITE_URL').replace(/\/$/, '');
+export const sessionKey = () => need('SESSION_KEY');
+export const redirectUri = () => `${siteOrigin()}/auth/callback`;
+
+let clientPromise = null;
+export function authClient() {
+  clientPromise ??= createClient({
+    clientAssertion: keyVaultAssertion({
+      keyId: need('SITE_KEY_ID'), x5tS256: need('SITE_CERT_X5T_S256'), fallbackTokenEndpoint: `${AUTH.authority}oauth2/v2.0/token`,
+    }),
+  });
+  return clientPromise;
+}
+
+let pool = null;
+function db() {
+  if (!pool) {
+    pool = new pg.Pool({
+      host: need('PGHOST'), database: need('PGDATABASE'), user: 'bluff_app', password: need('BLUFF_APP_DB_PASSWORD'),
+      ssl: { rejectUnauthorized: true }, max: 5,
+    });
+    pool.on('error', (error) => console.log(`site database pool: ${error.message}`));
+  }
+  return pool;
+}
+
+// The user for a verified subject, created with a subscription (status none) on first sign-in, through
+// sign_in_user (migration 005), the only way bluff_app can find a user by subject.
+export async function userFor(subject, database = db()) {
+  const { rows } = await database.query('SELECT sign_in_user($1) AS id', [subject]);
+  return rows[0].id;
+}
+
+// The signed-in user's subscription, read under row-level security as that user only.
+export async function subscriptionOf(uid, database = db()) {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.user_id', $1, true)", [uid]);
+    const { rows } = await client.query('SELECT status, stripe_customer_id FROM subscriptions WHERE user_id = $1', [uid]);
+    await client.query('COMMIT');
+    return rows[0] ?? null;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// The signed-in user's ID from the request's cookie, or null.
+export function currentUser(cookieValue) {
+  try { return sessionUser(cookieValue, sessionKey()); } catch { return null; }
+}
+
+// GET /auth/sign-up and /auth/log-in: off to the tenant, with this browser's sign-in cookie.
+export async function beginSignIn(signUp, deps = {}) {
+  const client = await (deps.client ?? authClient());
+  const { url, cookieValue } = await start(client, { redirectUri: deps.redirectUri ?? redirectUri(), signUp, keyBase64: deps.key ?? sessionKey() });
+  return { location: url, setCookies: [cookie(AUTH_COOKIE, cookieValue, AUTH_SECONDS)] };
+}
+
+// GET /auth/callback: the session for this browser, or back to the log-in page with a problem. The reason
+// logged is the SignInError's own words, which hold no token or user detail.
+export async function completeSignIn(query, authCookie, deps = {}) {
+  const clear = cookie(AUTH_COOKIE, '', 0);
+  const log = deps.log ?? console.log;
+  try {
+    const client = await (deps.client ?? authClient());
+    const key = deps.key ?? sessionKey();
+    const subject = await finish(client, { query, cookieValue: authCookie, redirectUri: deps.redirectUri ?? redirectUri(), keyBase64: key });
+    const uid = await (deps.userFor ?? userFor)(subject);
+    log('sign-in: signed in');
+    return { location: '/account', setCookies: [clear, cookie(SESSION_COOKIE, seal(newSession(uid), key), SESSION_SECONDS)] };
+  } catch (error) {
+    log(error instanceof SignInError ? `sign-in: refused: ${error.message}` : `sign-in: failed: ${error.constructor?.name ?? 'Error'}`);
+    return { location: '/log-in?problem=sign-in', setCookies: [clear] };
+  }
+}
