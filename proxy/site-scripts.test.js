@@ -57,7 +57,8 @@ test('the credential script\'s dry run shows both sign-ins and every call, and m
     'az rest --method GET --uri https://graph.microsoft.com/v1.0/organization',
     "az rest --method GET --uri https://graph.microsoft.com/v1.0/applications?$filter=appId%20eq%20'5baf5887-ae14-49c3-9b2b-9a47fb71ad1f'",
     'az rest --method PATCH --uri https://graph.microsoft.com/v1.0/applications/<B4._find_the_Bluff_site_registration> --headers Content-Type=application/json --body @',
-    "az rest --method PATCH --uri 'https://graph.microsoft.com/v1.0/applications/{id}' --body '{\"web\":{...the same, with redirectUris + https://bluff-site-3e5ed6.azurewebsites.net/auth/callback}}'",
+    'az rest --method GET --uri https://graph.microsoft.com/v1.0/applications/<B4._find_the_Bluff_site_registration>?$select=web --query web.redirectUris',
+    'az rest --method PATCH --uri https://graph.microsoft.com/v1.0/applications/<B4._find_the_Bluff_site_registration> --headers Content-Type=application/json --body @<the body above>',
   ];
   let at = 0;
   for (const expected of order) {
@@ -66,6 +67,12 @@ test('the credential script\'s dry run shows both sign-ins and every call, and m
     at = found + 1;
   }
   assert.match(run.stderr, /the body: \{"keyCredentials":\[\{"type":"AsymmetricX509Cert","usage":"Verify","key":"<the public certificate, base64>"/);
+  assert.match(run.stderr, /"startDateTime":"<A1\._read_when_the_certificate_starts>","endDateTime":"<A1\._read_when_the_certificate_expires>"/);
+  // Only the redirect list is sent, never the whole web object.
+  assert.match(run.stderr, /the body: \{"web":\{"redirectUris":\[\.\.\.the existing ones, \+ "https:\/\/bluff-site-3e5ed6\.azurewebsites\.net\/auth\/callback"\]\}\}/);
+  // The tenant is checked by its ID alone, read with a plain query (no join with a literal separator).
+  assert.match(run.stderr, /organization\?\$select=id --query value\[0\]\.id --output tsv/);
+  assert.doesNotMatch(source('site-credential.sh'), /join\(/);
   for (const label of ['Key Vault:', 'Signing key ID:', 'Certificate thumbprint:', 'Site app:', 'Bluff site:']) assert.ok(run.stdout.includes(label), label);
 });
 
@@ -76,7 +83,7 @@ test('the settings script\'s dry run makes the session key through a pipe and se
   assert.match(run.stderr, /az keyvault secret set --vault-name kv-bluff-97d22f --name site-session-key --file <\(openssl rand -base64 32\)/);
   const settings = run.stderr.split('\n').find((l) => l.includes('appsettings set'));
   for (const name of ['SESSION_KEY', 'BLUFF_APP_DB_PASSWORD', 'STRIPE_RESTRICTED_KEY']) {
-    assert.match(settings, new RegExp(`${name}=@Microsoft\\.KeyVault\\(SecretUri=https://kv-bluff-97d22f\\.vault\\.azure\\.net/secrets/`), name);
+    assert.match(settings, new RegExp(`${name}=@Microsoft\\.KeyVault\\(SecretUri=https://kv-bluff-97d22f\\.vault\\.azure\\.net/secrets/[a-z-]+\\) `), name);
   }
   assert.match(settings, /BLUFF_SITE_URL=https:\/\/bluff-site-97d22f\.azurewebsites\.net/);
 });
@@ -103,4 +110,45 @@ test('no secret is made or shown, the key cannot be exported, and every call has
     'learn.microsoft.com/en-us/graph/api/application-addkey?view=graph-rest-1.0',
   ]) assert.ok(source('site-credential.sh').includes(page), page);
   assert.ok(source('site-settings.sh').includes('learn.microsoft.com/en-us/azure/app-service/app-service-key-vault-references'));
+});
+
+// A stand-in az for real (not dry) runs: answers by command, and fails anything not listed with the given error.
+function standIn(bin, answers, error) {
+  const cases = Object.entries(answers).map(([pattern, reply]) => `  ${pattern}) ${reply} ;;`).join('\n');
+  writeFileSync(join(bin, 'az'), `#!/bin/sh\ncase "$*" in\n${cases}\nesac\necho "${error}" >&2\nexit 1\n`);
+  chmodSync(join(bin, 'az'), 0o755);
+}
+function realRun(name, args, answers, error) {
+  const bin = mkdtempSync(join(tmpdir(), 'site-scripts-'));
+  standIn(bin, answers, error);
+  const result = spawnSync('bash', [script(name), ...args], { env: { PATH: `${bin}:/usr/bin:/bin`, HOME: bin, WAIT_SECONDS: '0' }, encoding: 'utf8' });
+  rmSync(bin, { recursive: true, force: true });
+  return result;
+}
+
+test('a failure inside a command substitution still prints STOP, on stderr, in both scripts', () => {
+  const signedIn = { '"account set"*': 'exit 0', '"account show"*': `echo ${SUB}; exit 0` };
+  for (const name of ['site-settings.sh', 'site-credential.sh']) {
+    const run = realRun(name, name === 'site-settings.sh' ? [SUB] : [SUB, TENANT], signedIn, 'ERROR: AuthorizationFailed');
+    assert.notEqual(run.status, 0, name);
+    assert.match(run.stderr, /FAILED at: (A\. )?check the subscription\naz said: ERROR: AuthorizationFailed\nSTOP: paste this back to Claude Code/, name);
+  }
+});
+
+test('the certificate is treated as missing only on "not found"; any other error stops before creating one', () => {
+  const upToCertificate = {
+    '"account set"*': 'exit 0',
+    '"account show"*': `echo ${SUB}; exit 0`,
+    '"rest --method get"*': 'echo AzureForStudents_2014-09-01; exit 0',
+    '"keyvault show"*': 'echo /subscriptions/x/vaults/kv; exit 0',
+    '"ad signed-in-user show"*': 'echo me-id; exit 0',
+    '"role assignment list"*': 'echo 1; exit 0',
+  };
+  const forbidden = realRun('site-credential.sh', [SUB, TENANT], upToCertificate, 'ERROR: (Forbidden) The user does not have certificates get permission');
+  assert.notEqual(forbidden.status, 0);
+  assert.match(forbidden.stderr, /FAILED at: A1\. find the signing certificate\naz said: ERROR: \(Forbidden\)/);
+  assert.doesNotMatch(forbidden.stdout + forbidden.stderr, /created the signing certificate/);
+  // Not found: it goes on to create one (and here the stand-in refuses that too, so it stops at the create).
+  const missing = realRun('site-credential.sh', [SUB, TENANT], { ...upToCertificate, '"keyvault certificate show"*': 'echo "ERROR: (CertificateNotFound) A certificate with (name/id) bluff-site-signin was not found" >&2; exit 1' }, 'ERROR: (BadParameter) policy');
+  assert.match(missing.stderr, /FAILED at: A1\. create the signing certificate\n[\s\S]*The last error: ERROR: \(BadParameter\) policy/);
 });

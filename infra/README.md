@@ -309,7 +309,7 @@ These two scripts give the website what it needs to sign people in:
 
 Neither script deploys the site.
 
-1. Open https://shell.azure.com and choose **Bash**.
+1. Open https://shell.azure.com **signed in as your student account**, so Part A needs no extra sign-in, and choose **Bash**.
 2. Upload both files: choose **Manage files > Upload**, then pick `infra/site-credential.sh`, and again for `infra/site-settings.sh`.
 3. Optional: see every step first, with nothing changed:
    ```
@@ -320,7 +320,8 @@ Neither script deploys the site.
    bash site-credential.sh "Azure for Students" 9d348d6b-409c-4c2c-9e03-4f63e0b8b830
    ```
    - If it shows a device code first, sign in with your **student** account.
-   - Part B shows a second device code: sign in with the account that created the Bluff tenant.
+   - Part B shows a device code: sign in with the account that created the Bluff tenant.
+   - If az then shows a subscription picker, press **Enter**.
    - When it shows the tenant's name **Bluff**, type `yes`.
 5. Run the settings script:
    ```

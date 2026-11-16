@@ -32,6 +32,7 @@ RESOURCE_GROUP=rg-bluff
 CRYPTO_USER=12338af0-0e69-4776-bea7-57ae8d297424   # Key Vault Crypto User (rbac-guide, above)
 CERT_OFFICER='Key Vault Certificates Officer'
 DRY_RUN=${DRY_RUN:-}
+WAIT_SECONDS=${WAIT_SECONDS:-15}   # between tries while a new role applies (the tests set 0)
 STEP='starting'
 
 if [ $# -ne 2 ]; then
@@ -41,11 +42,14 @@ fi
 SUB=$1
 TENANT=$2
 
+# To stderr: most calls run inside $(...), where stdout would be captured and the message lost.
 stop() {
-  echo
-  echo "FAILED at: $STEP"
-  [ -n "${1:-}" ] && printf '%s\n' "$1"
-  echo 'STOP: paste this back to Claude Code'
+  {
+    echo
+    echo "FAILED at: $STEP"
+    [ -n "${1:-}" ] && printf '%s\n' "$1"
+    echo 'STOP: paste this back to Claude Code'
+  } >&2
   exit 1
 }
 
@@ -95,7 +99,7 @@ me=$(az_do 'A. find your account' az ad signed-in-user show --query id --output 
 
 # You need to create certificates in the vault: Key Vault Certificates Officer, for you, on this vault only.
 # https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-guide
-have=$(az_do 'A. check your certificate role' az role assignment list --assignee "$me" --role "$CERT_OFFICER" --scope "$vault_id" --query 'length(@)' --output tsv)
+have=$(az_do 'A. check your certificate role' az role assignment list --assignee-object-id "$me" --role "$CERT_OFFICER" --scope "$vault_id" --query 'length(@)' --output tsv)
 if [ -n "$DRY_RUN" ] || [ "$have" = 0 ]; then
   az_do 'A. give you Key Vault Certificates Officer on the vault' az role assignment create --assignee-object-id "$me" \
     --assignee-principal-type User --role "$CERT_OFFICER" --scope "$vault_id" --output none > /dev/null
@@ -105,9 +109,17 @@ fi
 STEP='A1. find the signing certificate'
 exists=no
 if [ -n "$DRY_RUN" ]; then
-  echo "DRY RUN: az keyvault certificate show --vault-name $VAULT --name $CERT" >&2
-elif az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --output none 2>/dev/null; then
-  exists=yes
+  echo "DRY RUN: az keyvault certificate show --vault-name $VAULT --name $CERT --output none" >&2
+else
+  # Only "not found" means there is none. Any other error (no permission, say) stops here: creating a new
+  # version would give a key that no longer matches the one Entra has.
+  err=$(mktemp)
+  if az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --output none 2>"$err"; then
+    exists=yes
+  elif ! grep -Eqi 'not ?found|CertificateNotFound' "$err"; then
+    message=$(cat "$err"); rm -f "$err"; stop "az said: $message"
+  fi
+  rm -f "$err"
 fi
 if [ "$exists" = no ]; then
   policy=$(mktemp)
@@ -120,19 +132,24 @@ if [ "$exists" = no ]; then
   "lifetimeActions": [{ "trigger": { "daysBeforeExpiry": 30 }, "action": { "actionType": "EmailContacts" } }]
 }
 POLICY
+  last=$(mktemp)
+  STEP='A1. create the signing certificate'
   for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
     [ -n "$DRY_RUN" ] && { echo "DRY RUN: az keyvault certificate create --vault-name $VAULT --name $CERT --policy @<the policy above: exportable false, RSA 2048, signing>" >&2; break; }
-    if az keyvault certificate create --vault-name "$VAULT" --name "$CERT" --policy "@$policy" --output none 2>/dev/null; then break; fi
-    [ "$attempt" = 12 ] && stop 'Key Vault would not create the certificate (a new role can take a few minutes; run the script again).'
+    if az keyvault certificate create --vault-name "$VAULT" --name "$CERT" --policy "@$policy" --output none 2>"$last"; then break; fi
+    if [ "$attempt" = 12 ]; then message=$(cat "$last"); rm -f "$last" "$policy"; stop "Key Vault would not create the certificate after 12 tries (a new role can take a few minutes; run the script again). The last error: $message"; fi
     echo "   waiting for the new role to apply (attempt $attempt of 12)"
-    sleep 15
+    sleep "$WAIT_SECONDS"
   done
+  rm -f "$last"
   rm -f "$policy"
   echo '   created the signing certificate (its key cannot leave Key Vault)'
 else
   echo '   found the signing certificate: reusing it'
 fi
 KEY_ID=$(az_do 'A1. read the key ID' az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --query kid --output tsv)
+NOT_BEFORE=$(az_do 'A1. read when the certificate starts' az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --query attributes.notBefore --output tsv)
+EXPIRES=$(az_do 'A1. read when the certificate expires' az keyvault certificate show --vault-name "$VAULT" --name "$CERT" --query attributes.expires --output tsv)
 der=$(mktemp)
 rm -f "$der"
 az_do 'A1. download the public certificate' az keyvault certificate download --vault-name "$VAULT" --name "$CERT" --encoding DER --file "$der" > /dev/null
@@ -147,7 +164,7 @@ fi
 
 # 2. The site may ask Key Vault to sign with it.
 principal=$(az_do 'A2. find the site s identity' az webapp identity show --name "$SITE_APP" --resource-group "$RESOURCE_GROUP" --query principalId --output tsv)
-have=$(az_do 'A2. check the site s signing role' az role assignment list --assignee "$principal" --role "$CRYPTO_USER" --scope "$vault_id" --query 'length(@)' --output tsv)
+have=$(az_do 'A2. check the site s signing role' az role assignment list --assignee-object-id "$principal" --role "$CRYPTO_USER" --scope "$vault_id" --query 'length(@)' --output tsv)
 if [ -n "$DRY_RUN" ] || [ "$have" = 0 ]; then
   az_do 'A2. give the site Key Vault Crypto User on the vault' az role assignment create --assignee-object-id "$principal" \
     --assignee-principal-type ServicePrincipal --role "$CRYPTO_USER" --scope "$vault_id" --output none > /dev/null
@@ -170,10 +187,11 @@ else
   az account set --subscription "$TENANT" 2>/dev/null || true
 fi
 # https://learn.microsoft.com/en-us/graph/api/organization-list?view=graph-rest-1.0
-name=$(az_do 'B. read the tenant' az rest --method GET --uri "$GRAPH/organization?\$select=id,displayName" --query 'value[0].[id, displayName] | join(` `, @)' --output tsv)
+tenant_id=$(az_do 'B. read the tenant ID' az rest --method GET --uri "$GRAPH/organization?\$select=id" --query 'value[0].id' --output tsv)
+tenant_name=$(az_do 'B. read the tenant name' az rest --method GET --uri "$GRAPH/organization?\$select=displayName" --query 'value[0].displayName' --output tsv)
 if [ -z "$DRY_RUN" ]; then
-  case "$name" in "$TENANT "*) ;; *) stop "Signed in to another tenant ($name)." ;; esac
-  echo "Signed in to: ${name#* }"
+  [ "$tenant_id" = "$TENANT" ] || stop "Signed in to another tenant ($tenant_id, $tenant_name)."
+  echo "Signed in to: $tenant_name"
   printf 'Is this the Bluff tenant? Type yes to continue: '
   read -r answer < /dev/tty
   [ "$answer" = yes ] || { echo 'Stopped. Part A is done; nothing in the tenant was changed.'; exit 1; }
@@ -188,7 +206,8 @@ app=$(az_do 'B4. find the Bluff site registration' az rest --method GET --uri "$
 keys=$(az_do 'B4. read its certificates' az rest --method GET --uri "$GRAPH/applications/$app?\$select=keyCredentials" --query 'keyCredentials[].displayName' --output tsv)
 if [ -n "$DRY_RUN" ] || [ -z "$keys" ]; then
   body=$(mktemp)
-  printf '{"keyCredentials":[{"type":"AsymmetricX509Cert","usage":"Verify","key":"%s","displayName":"%s (Key Vault %s)"}]}' "$PUBLIC" "$CERT" "$VAULT" > "$body"
+  printf '{"keyCredentials":[{"type":"AsymmetricX509Cert","usage":"Verify","key":"%s","displayName":"%s (Key Vault %s)","startDateTime":"%s","endDateTime":"%s"}]}' \
+    "$PUBLIC" "$CERT" "$VAULT" "$NOT_BEFORE" "$EXPIRES" > "$body"
   [ -z "$DRY_RUN" ] || echo "DRY RUN: the body: $(cat "$body")" >&2
   az_do 'B4. add the public certificate to Bluff site' az rest --method PATCH --uri "$GRAPH/applications/$app" --headers 'Content-Type=application/json' --body "@$body" --output none > /dev/null
   rm -f "$body"
@@ -199,21 +218,18 @@ else
   stop "Bluff site already has other certificates ($keys). Replacing them could lock something out; tell Claude Code."
 fi
 
-# 5. The hosted sign-in address, keeping the rest of the web settings as they are.
-web=$(az_do 'B5. read its web settings' az rest --method GET --uri "$GRAPH/applications/$app?\$select=web" --query web --output json)
+# 5. The hosted sign-in address. Only web.redirectUris is sent: sending the whole web object fails when it
+# holds redirectUriSettings, and a narrow PATCH replaces just the list (azure-cli issue 20875).
+uris=$(az_do 'B5. read its web sign-in addresses' az rest --method GET --uri "$GRAPH/applications/$app?\$select=web" --query web.redirectUris --output json)
 if [ -n "$DRY_RUN" ]; then
-  echo "DRY RUN: az rest --method PATCH --uri '$GRAPH/applications/{id}' --body '{\"web\":{...the same, with redirectUris + $HOSTED_REDIRECT}}'" >&2
+  echo "DRY RUN: the body: {\"web\":{\"redirectUris\":[...the existing ones, + \"$HOSTED_REDIRECT\"]}}" >&2
+  az_do 'B5. add the hosted sign-in address' az rest --method PATCH --uri "$GRAPH/applications/$app" --headers 'Content-Type=application/json' --body '@<the body above>' --output none > /dev/null
 else
-  patch=$(printf '%s' "$web" | python3 -c '
+  patch=$(printf '%s' "$uris" | python3 -c '
 import json, sys
-web = json.load(sys.stdin)
-uris = web.get("redirectUris") or []
+uris = json.load(sys.stdin) or []
 add = sys.argv[1]
-if add in uris:
-    print("")
-else:
-    web["redirectUris"] = uris + [add]
-    print(json.dumps({"web": web}))
+print("" if add in uris else json.dumps({"web": {"redirectUris": uris + [add]}}))
 ' "$HOSTED_REDIRECT")
   if [ -z "$patch" ]; then
     echo '   Bluff site already has the hosted sign-in address'

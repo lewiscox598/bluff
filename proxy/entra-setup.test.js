@@ -124,7 +124,7 @@ test('a "not found" answer from Graph is retried, and any other error stops at o
     assert.equal(run.status, status, `${name}: ${run.stdout}${run.stderr}`);
     assert.equal(run.calls, calls, name);
     if (status === 0) assert.equal(run.stdout.trim(), '0000-flow', name);
-    else assert.match(run.stdout, /FAILED at: read something[\s\S]*Graph said: ERROR: .*\nSTOP: paste this back to Claude Code/, name);
+    else assert.match(run.stderr, /FAILED at: read something[\s\S]*Graph said: ERROR: .*\nSTOP: paste this back to Claude Code/, name);
   }
 });
 
@@ -146,4 +146,15 @@ test('without the tenant argument it stops before doing anything', () => {
   assert.equal(run.status, 1);
   assert.match(run.stdout, /Usage: bash entra-setup\.sh/);
   assert.equal(run.called, '');
+});
+
+test('a failure inside a command substitution still prints STOP, on stderr', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'entra-'));
+  // az: not signed in yet, a login that works, then every Graph call fails.
+  writeFileSync(join(bin, 'az'), '#!/bin/sh\ncase "$1 $2" in\n  "account show") exit 1 ;;\n  "login --tenant") exit 0 ;;\nesac\necho "ERROR: Authorization_RequestDenied" >&2\nexit 1\n');
+  chmodSync(join(bin, 'az'), 0o755);
+  const run = spawnSync('bash', [SCRIPT, 'bluffcustomers.onmicrosoft.com'], { env: { PATH: `${bin}:/usr/bin:/bin`, HOME: bin, RETRY_SECONDS: '0' }, encoding: 'utf8' });
+  rmSync(bin, { recursive: true, force: true });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /FAILED at: 1\. read the tenant\nGraph said: ERROR: Authorization_RequestDenied\nSTOP: paste this back to Claude Code/);
 });

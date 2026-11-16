@@ -27,11 +27,14 @@ if [ $# -ne 1 ]; then
 fi
 SUB=$1
 
+# To stderr: most calls run inside $(...), where stdout would be captured and the message lost.
 stop() {
-  echo
-  echo "FAILED at: $STEP"
-  [ -n "${1:-}" ] && printf '%s\n' "$1"
-  echo 'STOP: paste this back to Claude Code'
+  {
+    echo
+    echo "FAILED at: $STEP"
+    [ -n "${1:-}" ] && printf '%s\n' "$1"
+    echo 'STOP: paste this back to Claude Code'
+  } >&2
   exit 1
 }
 
@@ -99,7 +102,8 @@ else
 fi
 
 # 2. The settings. https://learn.microsoft.com/en-us/cli/azure/webapp/config/appsettings
-ref() { printf '@Microsoft.KeyVault(SecretUri=https://%s.vault.azure.net/secrets/%s/)' "$VAULT" "$1"; }
+# The form the docs show: https://<vault>.vault.azure.net/secrets/<name>, with no version, so the newest is used.
+ref() { printf '@Microsoft.KeyVault(SecretUri=https://%s.vault.azure.net/secrets/%s)' "$VAULT" "$1"; }
 az_do 'set the site s settings' az webapp config appsettings set --name "$SITE_APP" --resource-group "$RESOURCE_GROUP" --output none --settings \
   "BLUFF_SITE_URL=https://$SITE_APP.azurewebsites.net" \
   "SESSION_KEY=$(ref site-session-key)" \

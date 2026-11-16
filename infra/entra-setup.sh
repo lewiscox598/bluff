@@ -31,11 +31,14 @@ if [ $# -ne 1 ] || [ -z "$1" ]; then
 fi
 TENANT_ARG=$1
 
+# To stderr: most calls run inside $(...), where stdout would be captured and the message lost.
 stop() {
-  echo
-  echo "FAILED at: $STEP"
-  [ -n "${1:-}" ] && printf '%s\n' "$1"
-  echo 'STOP: paste this back to Claude Code'
+  {
+    echo
+    echo "FAILED at: $STEP"
+    [ -n "${1:-}" ] && printf '%s\n' "$1"
+    echo 'STOP: paste this back to Claude Code'
+  } >&2
   exit 1
 }
 
