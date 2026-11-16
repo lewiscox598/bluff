@@ -10,6 +10,7 @@ import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS, analyse, createAnalyser } from './an
 import { createReadyText } from './stable-partials.js';
 import { createScribeRelay } from './scribe-relay.js';
 import { createLatencyLog } from './latency.js';
+import { SILENCE_PEAK } from './limits.js';
 import { createFlagTimes } from './flag-times.js';
 
 const EXPECTED_BYTES_PER_SECOND = 32000; // 16 kHz, mono, 16-bit.
@@ -47,7 +48,8 @@ function summaryLine(id, summary, label) {
 }
 
 // settings: { intervalMs, retryAfterMs, holdMs, showText, apiKey }. Near-miss logging (quotes) follows showText.
-// onForwarded(bytes) is told of each frame sent to Scribe, for usage metering (api.js, plan task 6).
+// onForwarded(bytes, audible) is told of each frame sent to Scribe, for usage metering (api.js, plan task 6):
+// audible is whether the frame's peak reached SILENCE_PEAK, so time with no sound is not counted.
 // relay and run can be replaced in tests, so no real Scribe or Claude call is made.
 export function startSession(client, id, {
   write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {},
@@ -88,7 +90,7 @@ export function startSession(client, id, {
     apiKey,
     client,
     log,
-    onSent: onForwarded,
+    onSent: (bytes, frame) => onForwarded(bytes, frame ? peakOf(frame) >= SILENCE_PEAK : true),
     onPartial: (partial) => {
       log(`partial: ${text(partial)}`);
       latency.partial(partial);

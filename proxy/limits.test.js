@@ -6,7 +6,9 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { EXTENSION_ORIGIN, TEST_USER_ID, createApi } from './api.js';
-import { BYTES_PER_SECOND, DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
+import { BYTES_PER_SECOND, DEFAULT_LIMITS, HANGOVER_SECONDS, SILENCE_PEAK, createMeter, createSessionCounter, periodStart } from './limits.js';
+import WebSocketLib from 'ws';
+import { startSession } from './session.js';
 
 const PASS = 'a'.repeat(64);
 const CHECK_MS = 40;
@@ -18,7 +20,7 @@ const clients = [];
 after(() => { clients.forEach((ws) => ws.terminate()); servers.forEach((s) => s.close()); });
 
 async function harness({ limits = {}, sessionSlots, billingPeriod } = {}) {
-  const h = { entitled: true, failCheck: false, store: new Map(), adds: [], sessions: [] };
+  const h = { entitled: true, failCheck: false, store: new Map(), adds: [], sessions: [], logs: [], audible: null };
   const key = (userId, period) => `${userId}|${period}`;
   h.setUsed = (seconds) => h.store.set(key(TEST_USER_ID, periodStart(Date.now())), seconds);
   h.used = () => h.store.get(key(TEST_USER_ID, periodStart(Date.now()))) ?? 0;
@@ -36,9 +38,9 @@ async function harness({ limits = {}, sessionSlots, billingPeriod } = {}) {
     startSession: (client, id, { onForwarded }) => {
       const s = { closed: false };
       h.sessions.push(s);
-      return { onAudio: (frame) => onForwarded(frame.length), onText() {}, close() { s.closed = true; } };
+      return { onAudio: (frame) => onForwarded(frame.length, h.audible ? h.audible(frame) : undefined), onText() {}, close() { s.closed = true; } };
     },
-    log: () => {},
+    log: (line) => h.logs.push(line),
     limits: { checkIntervalMs: CHECK_MS, ...limits },
     sessionSlots,
     ...(billingPeriod ? { billingPeriod } : {}),
@@ -204,4 +206,69 @@ test('while listening: the cap, a lapsed subscription, a failed check and the se
     await wait(30);
     assert.equal(h.sessions[0].closed, true, `${name}: session not closed`);
   }
+});
+
+// Silence is not counted (option A of the silence design note, 2026-11-17).
+const FRAME_BYTES = BYTES_PER_SECOND / 10; // 100 ms
+function meterFrames(pattern) {
+  const meter = createMeter({ userId: 'u', add: async () => {} });
+  for (const audible of pattern) meter.count(FRAME_BYTES, audible);
+  return meter;
+}
+const repeat = (value, frames) => Array(frames).fill(value);
+
+test('only audible time counts, with a 3-second hangover after the last sound', () => {
+  assert.equal(SILENCE_PEAK, 0.01);
+  assert.equal(HANGOVER_SECONDS, 3);
+  const cases = [
+    ['a muted tab for 10 minutes', repeat(false, 6000), 0, 600],
+    ['10 s of sound', repeat(true, 100), 10, 10],
+    ['sound, then 3 s of silence (all counted)', [...repeat(true, 10), ...repeat(false, 30)], 4, 4],
+    ['sound, then 3.1 s of silence (the last 0.1 s not)', [...repeat(true, 10), ...repeat(false, 31)], 4, 5],
+    ['sound, a long silence, sound again', [...repeat(true, 10), ...repeat(false, 600), ...repeat(true, 10)], 5, 62],
+    ['silence first, then sound', [...repeat(false, 50), ...repeat(true, 10)], 1, 6],
+  ];
+  for (const [name, pattern, metered, streamed] of cases) {
+    const { meteredSeconds, streamedSeconds } = meterFrames(pattern).totals;
+    assert.deepEqual([meteredSeconds, streamedSeconds], [metered, streamed], name);
+  }
+  // Speech with 2-second gaps meters continuously: every frame counts.
+  const speech = [];
+  for (let i = 0; i < 30; i += 1) speech.push(...repeat(true, 20), ...repeat(false, 20));
+  const meter = meterFrames(speech);
+  assert.equal(meter.pendingSeconds, meter.totals.streamedSeconds);
+  // Without the flag a frame counts, as before.
+  const plain = createMeter({ userId: 'u', add: async () => {} });
+  plain.count(FRAME_BYTES);
+  assert.equal(plain.pendingSeconds, 0.1);
+});
+
+test('a frame is audible from its peak level, and only audible frames reach the cap', async () => {
+  const forwarded = [];
+  let relay;
+  const client = { readyState: WebSocketLib.OPEN, send: () => {}, close: () => {} };
+  const session = startSession(client, 1, {
+    write: () => {}, settings: { apiKey: 'unused' },
+    relay: (options) => { relay = options; return { push: () => {}, close: () => {} }; },
+    run: async () => [],
+    onForwarded: (bytes, audible) => forwarded.push([bytes, audible]),
+  });
+  // 16-bit samples: 327/32768 is just under SILENCE_PEAK (0.01 x 32768 = 327.68) and 328/32768 just over it.
+  const frame = (sample) => { const b = Buffer.alloc(FRAME_BYTES); b.writeInt16LE(sample, 0); return b; };
+  for (const sample of [0, 327, 328, 19660]) relay.onSent(FRAME_BYTES, frame(sample));
+  session.close();
+  assert.deepEqual(forwarded.map(([, audible]) => audible), [false, false, true, true]);
+
+  // Through the API: a muted session writes no usage, logs its counts at close, and never reaches the cap.
+  const h = await harness({ limits: { capSeconds: 1 } });
+  h.audible = () => false;
+  const c = connect(h.url, { frames: 30 }); // 3 s of silence against a 1-second cap
+  assert.equal(await c.ready, true);
+  await wait(30 * 5 + 3 * CHECK_MS);
+  c.ws.close(1000);
+  const closed = await c.closed;
+  await wait(50);
+  assert.notEqual(closed.code, 4408, 'silence does not reach the cap');
+  assert.equal(h.used(), 0);
+  assert.ok(h.logs.some((l) => /^\[\d+\] metered 0 s of 3 s streamed$/.test(l)), h.logs.join(' | '));
 });

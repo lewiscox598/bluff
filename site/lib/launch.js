@@ -11,3 +11,7 @@ export const CAP = '20 hours a month';
 
 // LAUNCH: the Chrome Web Store listing's address, once Bluff is published (task 12).
 export const CHROME_WEB_STORE_URL = '#';
+
+// How usage is counted (silence design note, option A, 2026-11-17). Wording for Lewis to approve; not shown
+// on any page yet. It goes on the account page and in the extension's panel once he has.
+export const USAGE_NOTE = 'Time with no sound isn’t counted towards your 20 hours.';

@@ -112,7 +112,8 @@ export function clientAddress(request, trustProxy) {
 //   usage period is that, or else the UTC calendar month.
 // http(request, response): extra plain-HTTP routes (billing.js); resolves true if it handled the request.
 // startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
-//   { onAudio, onText, close }; it calls onForwarded(bytes) for each frame actually sent to Scribe.
+//   { onAudio, onText, close }; it calls onForwarded(bytes, audible) for each frame actually sent to Scribe,
+//   and only audible time (limits.js SILENCE_PEAK) counts towards the cap.
 // review: { explainFn, answerFn } replace the Claude calls in tests. callBudget: model calls per account
 //   per hour, shared by every connection (review.js).
 // build: a short, non-secret build ID shown by /healthz, so deploy.sh can tell the new code is running.
@@ -196,8 +197,8 @@ export function createApi({
     const overCap = () => usedSeconds + meter.pendingSeconds >= capSeconds;
 
     // Counted as Scribe receives it; crossing the cap closes at once, not at the next check.
-    const onForwarded = (bytes) => {
-      meter.count(bytes);
+    const onForwarded = (bytes, audible = true) => {
+      meter.count(bytes, audible);
       if (state === 'live' && overCap()) end(REFUSALS.capReached);
     };
 
@@ -377,6 +378,8 @@ export function createApi({
       // the full total.
       if (meter) {
         try { await meter.flush({ final: true }); } catch (error) { log(`[${id}] usage write on close failed: ${error.message}`); }
+        const { meteredSeconds, streamedSeconds } = meter.totals;
+        log(`[${id}] metered ${meteredSeconds} s of ${streamedSeconds} s streamed`);
       }
       if (userId && listening.get(userId) === id) listening.delete(userId);
     });
