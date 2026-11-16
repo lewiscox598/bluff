@@ -37,3 +37,59 @@ export const undo = (list, id) => list.map((f) => (f.id === id ? { ...f, hidden:
 export function countLine(list, listening) {
   return `${list.length} ${listening ? 'so far' : 'this session'}`;
 }
+
+// --- Explanations, "Let's break it down" and questions (task P3-12b) ---
+
+// The API takes at most 16 KB a message (MAX_MESSAGE_BYTES in proxy/api.js) and 30 flags a request, with
+// quotes and reasons up to 600 characters and context up to 700 (proxy/review.js). The flags go newest
+// first and get at most REVIEW_BYTES, which leaves room for a question and its short history (chatHistory).
+// If they would be bigger, the oldest flags lose their context first, then their reason, then the oldest
+// flags are left out.
+export const MAX_REVIEW_FLAGS = 30;
+export const REVIEW_BYTES = 11000;
+const clip = (text, max) => (typeof text === 'string' && text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+export function reviewPayload(list, at = () => undefined, budget = REVIEW_BYTES) {
+  const flags = list.slice(0, MAX_REVIEW_FLAGS).map((f) => ({
+    id: f.id, fallacy: f.fallacy, quote: clip(f.quote, 600), reason: clip(f.explanation, 600), confidence: f.confidence,
+    at: clip(at(f), 40), context: clip(f.context, 700),
+  }));
+  const size = () => new TextEncoder().encode(JSON.stringify(flags)).length;
+  for (const field of ['context', 'reason']) {
+    for (let i = flags.length - 1; i >= 0 && size() > budget; i -= 1) delete flags[i][field];
+  }
+  while (flags.length > 1 && size() > budget) flags.pop();
+  return flags;
+}
+
+// The earlier messages sent with a question: the last four, each at most 800 characters.
+export function chatHistory(log) {
+  return log.slice(-4).map(({ role, text }) => ({ role, text: clip(text, 800) }));
+}
+
+// The breakdown's groups: one per fallacy, in the order they first appear in the list (newest first).
+export function groupByType(list) {
+  const groups = new Map();
+  for (const f of list) {
+    if (!groups.has(f.fallacy)) groups.set(f.fallacy, []);
+    groups.get(f.fallacy).push(f);
+  }
+  return [...groups].map(([fallacy, flags]) => ({ fallacy, flags, heading: `Possible ${fallacy} · ${flags.length} ${flags.length === 1 ? 'flag' : 'flags'}` }));
+}
+
+// "18:40 of listening · 3 possible fallacies of 3 types"
+export function breakdownLine(listened, list) {
+  const types = new Set(list.map((f) => f.fallacy)).size;
+  return `${listened} of listening · ${list.length} possible ${list.length === 1 ? 'fallacy' : 'fallacies'} of ${types} ${types === 1 ? 'type' : 'types'}`;
+}
+
+// The question box: before the first question, after some, or with none left.
+export function chatState(questionsLeft, log) {
+  if (questionsLeft === 0) return 'none-left';
+  return log.length ? 'answered' : 'empty';
+}
+export const questionsLeftText = (n) => `${n} ${n === 1 ? 'question' : 'questions'} left`;
+// Three suggested questions (design 09 state j); the first names the newest flag's fallacy.
+export function suggestions(list) {
+  return [`Why is this a ${list[0]?.fallacy ?? 'possible fallacy'}?`, 'What would a fair version sound like?', 'Which flag matters most?'];
+}

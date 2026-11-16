@@ -6,19 +6,8 @@
 import { CONSENT_VERSION } from './consent-version.js';
 import { onReady } from './consent-flow.js';
 import { createAudioClock } from './audio-clock.js';
-
-// The hosted Bluff API (plan task 7). A development copy can use the API on this Mac instead, switched on
-// in the options page; that address lives only in dev/local-api.js, which the published build leaves out.
-const API_URL = 'wss://bluff-api-3e5ed6.azurewebsites.net';
-
-async function apiUrl(useLocalApi) {
-  if (!useLocalApi) return API_URL;
-  try {
-    return (await import('./dev/local-api.js')).LOCAL_API_URL;
-  } catch {
-    return API_URL;
-  }
-}
+import { apiUrl } from './api-url.js';
+import { reviewPayload } from './panel-view.js';
 
 let capture = null;
 
@@ -78,6 +67,12 @@ async function startStreaming(current, testPass, useLocalApi) {
       if (flag) Object.assign(flag, times);
       chrome.runtime.sendMessage({ target: 'background', type: 'flag-times', tabId: current.tabId, id: message.id, ...times });
     }
+    // An explanation the page's B asked for (task P3-12b), or why there is none.
+    if ((message.type === 'explanations' || message.type === 'review-error') && current.explaining.has(message.requestId)) {
+      const settle = current.explaining.get(message.requestId);
+      current.explaining.delete(message.requestId);
+      settle(message.type === 'explanations' ? message.items?.[0]?.text ?? null : null);
+    }
     // A flag the analyser withdrew because the transcript changed.
     if (message.type === 'retract' && typeof message.id === 'number') {
       current.flags = current.flags.filter((f) => f.id !== message.id);
@@ -119,13 +114,32 @@ async function startCapture(tabId, streamId, testPass, useLocalApi, acceptedNow)
   connectPlayback(context, source);
 
   // flags: this session's flags, for a side panel opened while listening. In memory only.
-  capture = { tabId, stream, context, source, socket: null, acceptedNow, clock: createAudioClock(), flags: [] };
+  // explained: flag id -> a promise for its plain explanation, so each flag is explained once.
+  capture = {
+    tabId, stream, context, source, socket: null, acceptedNow, clock: createAudioClock(), flags: [],
+    explained: new Map(), explaining: new Map(), nextRequest: 1,
+  };
 
   stream.getAudioTracks()[0].addEventListener('ended', () => {
     chrome.runtime.sendMessage({ target: 'background', type: 'capture-ended', tabId });
   });
 
   startStreaming(capture, testPass, useLocalApi).catch((error) => console.error('Bluff: streaming did not start.', error));
+}
+
+function explainFlag(id) {
+  const current = capture;
+  const flag = current?.flags.find((f) => f.id === id);
+  if (!flag || current.socket?.readyState !== WebSocket.OPEN || !current.ready) return Promise.resolve(null);
+  if (!current.explained.has(id)) {
+    const requestId = current.nextRequest;
+    current.nextRequest += 1;
+    const answer = new Promise((resolve) => { current.explaining.set(requestId, resolve); });
+    current.socket.send(JSON.stringify({ type: 'explain', requestId, flags: reviewPayload([flag]), overall: false }));
+    // A failed explanation is not kept, so a later Jump can try again.
+    current.explained.set(id, answer.then((text) => { if (text === null) current.explained.delete(id); return text; }));
+  }
+  return current.explained.get(id);
 }
 
 async function stopCapture() {
@@ -148,6 +162,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'flags') {
     sendResponse({ flags: capture ? capture.flags : [], elapsed: capture ? capture.clock.sinceStart(Date.now()) : 0 });
     return false;
+  }
+
+  // A plain explanation of one flag, over the listening connection (task P3-12b). Null if there is none.
+  if (message.type === 'explain') {
+    explainFlag(message.id).then((text) => sendResponse({ text }), () => sendResponse({ text: null }));
+    return true;
   }
 
   if (message.type === 'start') {

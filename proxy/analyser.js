@@ -328,10 +328,12 @@ export function createAnalyser({
     analysedVersion = version;
     try {
       const callStart = now();
-      const found = await run({ text: windowText() }, { seen, log });
+      const text = windowText();
+      const found = await run({ text }, { seen, log });
       const callEnd = now();
-      // Each flag gets an id, so it can be retracted, and its render reported, later.
-      const flags = found.map((flag) => ({ id: nextId++, ...flag }));
+      // Each flag gets an id, so it can be retracted, and its render reported, later, and the words around
+      // its quote, for explaining it later.
+      const flags = found.map((flag) => ({ id: nextId++, ...flag, context: contextAround(text, flag.quote) }));
       const committed = committedText();
       for (const flag of flags) {
         const key = normaliseQuote(flag.quote);

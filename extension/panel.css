@@ -579,3 +579,8 @@ textarea:focus-visible {
   outline-offset: var(--focus-offset);
 }
 
+
+/* While an explanation is on its way (task P3-12b). */
+.is-loading {
+  color: var(--muted-foreground);
+}

@@ -296,7 +296,7 @@
     parts.next.setAttribute('aria-label', `Next flag, ${Math.min(n, view.index + 2)} of ${n}`);
     parts.title.replaceChildren('Possible ', element('span', 'flag__name', flag.fallacy));
     parts.quote.textContent = `“${flag.quote}”`;
-    parts.reason.textContent = flag.explanation;
+    showExplanation(flag);
     const c = confidenceLabel(flag.confidence);
     parts.confidence.replaceChildren(element('span', 'flag__marker'), c.text);
     parts.dropdown.classList.toggle('flag--lower', c.lower);
@@ -322,6 +322,23 @@
       parts.keepButton.textContent = 'Done';
       parts.progress.hidden = true;
     }
+  }
+
+  // The plain explanation (task P3-12b), asked for once per flag; "Explaining…" while it comes, and the
+  // one-line reason if it cannot be had.
+  function showExplanation(flag) {
+    parts.reason.classList.toggle('is-loading', flag.plain === undefined);
+    if (flag.plain !== undefined) { parts.reason.textContent = flag.plain ?? flag.explanation; return; }
+    parts.reason.textContent = 'Explaining…';
+    if (flag.asking) return;
+    flag.asking = true;
+    chrome.runtime.sendMessage({ target: 'background', type: 'explain', id: flag.id })
+      .then((answer) => answer?.text ?? null, () => null)
+      .then((text) => {
+        flag.asking = false;
+        flag.plain = text;
+        if (view && view.list[view.index] === flag.id) showExplanation(flag);
+      });
   }
 
   function showTime(flag, ended) {
@@ -390,6 +407,8 @@
       sendResponse(Object.fromEntries([...flags.values()].map((f) => [f.id, videoTimes(f)])));
       return false;
     }
+    // Listening stopped: no more flags come, and the B stays quiet so Jump still works from the panel.
+    if (message.type === 'stopped' && host) { for (const f of flags.values()) f.seen = true; updateCount(); }
     if (message.type === 'clear') destroy();
     return false;
   });

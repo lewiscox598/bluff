@@ -47,7 +47,8 @@ test('the published build talks only to the hosted API, and the local address li
   const manifest = JSON.parse(published.get('manifest.json'));
   // The tenant's sign-in host, for the token request (plan task 2).
   assert.equal(manifest.content_security_policy.extension_pages, `script-src 'self'; object-src 'self'; connect-src 'self' ${HOSTED_API} https://bluffauth.ciamlogin.com`);
-  assert.match(published.get('offscreen.js').toString('utf8'), new RegExp(`const API_URL = '${HOSTED_API}';`));
+  assert.match(published.get('api-url.js').toString('utf8'), new RegExp(`export const API_URL = '${HOSTED_API}';`));
+  for (const user of ['offscreen.js', 'panel.js']) assert.match(published.get(user).toString('utf8'), /from '\.\/api-url\.js'/, `${user} uses the shared address`);
 
   // In the development copy, the only places with a local address are dev/ and the CSP entries the build removes.
   for (const file of fs.readdirSync(EXTENSION).filter((f) => !['manifest.json', 'dev'].includes(f))) {

@@ -1,27 +1,53 @@
-// The side panel (task P3-12a). It belongs to one tab, given in its address (panel.html?tab=ID). It shows
-// the consent notice until the API has recorded the current version, then Start; while that tab is being
-// listened to, Stop and the flags, newest first. The flags stay here until the panel closes: Bluff saves
-// nothing. Starting and stopping are done by the service worker; which view shows is decided by
-// panel-view.js, so the rules are tested in Node.
+// The side panel (tasks P3-12a and P3-12b). It belongs to one tab, given in its address
+// (panel.html?tab=ID). It shows the consent notice until the API has recorded the current version, then
+// Start; while that tab is being listened to, Stop and the flags, newest first. Jump replays a flag and
+// opens its plain explanation; after Stop, "Let's break it down" groups the flags with their explanations
+// and an overview, and takes questions. Everything stays in this page's memory until the panel closes:
+// Bluff saves nothing. Starting and stopping are done by the service worker; which view shows, and the
+// rules behind the breakdown and questions, are in panel-view.js, so they are tested in Node.
+import { API_URL, apiUrl } from './api-url.js';
 import { CONSENT_VERSION } from './consent-version.js';
 import { SITE_URL } from './site-url.js';
-import { addFlags, countLine, hide, panelView, retract, setVideo, undo } from './panel-view.js';
+import {
+  addFlags, breakdownLine, chatHistory, chatState, countLine, groupByType, hide, panelView, questionsLeftText, retract, reviewPayload,
+  setVideo, suggestions, undo,
+} from './panel-view.js';
+import { createReviewClient } from './review-client.js';
 
 const { confidenceLabel, clock, resetDate, timeLabel } = globalThis.BluffLabels;
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click'];
 const tabId = Number(new URLSearchParams(location.search).get('tab'));
 const SVG = 'http://www.w3.org/2000/svg';
+const MAX_QUESTIONS = 20;
 
 let flags = [];
 let current = null; // the last state from the service worker
 let elapsed = 0; // seconds listened in this session
 let ticker = null;
 
+// Explanations, the breakdown and questions (task P3-12b), all in memory.
+const explanations = new Map(); // flag id -> { status: 'loading' | 'done' | 'failed', text }
+let expandedId = null; // the flag whose explanation is open (state h)
+let breakdownOpen = false;
+let overall = { status: 'idle', text: '' };
+let chat = { log: [], questionsLeft: MAX_QUESTIONS, asking: false, problem: '' };
+
+let reviewUrl = API_URL;
+chrome.storage.local.get('useLocalApi').then(async ({ useLocalApi }) => { reviewUrl = await apiUrl(useLocalApi === true); });
+let review = newReview();
+function newReview() {
+  return createReviewClient({
+    open: () => new WebSocket(reviewUrl),
+    getPass: async () => (await chrome.storage.local.get('testPass')).testPass,
+    onQuestionsLeft: (n) => { if (Number.isInteger(n)) chat.questionsLeft = n; },
+  });
+}
+
 for (const link of document.querySelectorAll('.privacy-link')) link.href = `${SITE_URL}/privacy`;
 $('consent-version').textContent = CONSENT_VERSION;
 
-function ask(message) {
+function toWorker(message) {
   return chrome.runtime.sendMessage({ target: 'background', tabId, ...message }).catch(() => ({}));
 }
 
@@ -50,51 +76,114 @@ function showTab(tab) {
   for (const el of document.querySelectorAll('.tab__host')) el.textContent = host;
 }
 
-// One flag, as in 09-side-panel.html state d. Text is inserted as text, never as HTML.
+const visible = () => flags.filter((f) => !f.hidden);
+const payload = (list) => reviewPayload(list, (f) => timeLabel(f).text);
+
+// --- Explanations ---
+
+// The plain explanation of one flag, asked for once. While listening, the listening connection asks
+// (through the service worker, shared with the page's B); afterwards, this panel's review connection.
+async function explainOne(flag) {
+  const known = explanations.get(flag.id);
+  if (known && known.status !== 'failed') return known.status === 'done' ? known.text : null;
+  explanations.set(flag.id, { status: 'loading' });
+  draw();
+  let text = null;
+  try {
+    if (current?.view === 'listening') text = (await toWorker({ type: 'explain', id: flag.id }))?.text ?? null;
+    else text = (await review.explain(payload([flag]), false)).items?.find((i) => i.id === flag.id)?.text ?? null;
+  } catch { /* the one-line reason shows instead */ }
+  explanations.set(flag.id, text ? { status: 'done', text } : { status: 'failed' });
+  draw();
+  return text;
+}
+
+// The explanation, or "Explaining…" while it comes, or the one-line reason if it could not be had.
+function explanationText(flag) {
+  const e = explanations.get(flag.id);
+  if (e?.status === 'done') return { text: e.text, loading: false };
+  if (e?.status === 'loading') return { text: 'Explaining…', loading: true };
+  return { text: flag.explanation, loading: false };
+}
+
+function jumpButton(flag) {
+  const jump = element('button', 'button button--outline button--small');
+  jump.type = 'button';
+  jump.setAttribute('aria-label', `Jump to ${clock(flag.video.start)} in the video`);
+  jump.append(icon('M3 8h9M8 4l4 4-4 4'), `Jump to ${clock(flag.video.start)}`);
+  jump.addEventListener('click', () => {
+    toWorker({ type: 'jump', id: flag.id });
+    expandedId = flag.id;
+    explainOne(flag);
+    draw();
+  });
+  return jump;
+}
+
+function confidenceLine(flag) {
+  const c = confidenceLabel(flag.confidence);
+  const p = element('p', 'flag__confidence');
+  p.append(element('span', 'flag__marker'), c.text);
+  return p;
+}
+
+// --- The list of flags (states c, d, e, f, h) ---
+
 function flagItem(flag, newest) {
   if (flag.hidden) {
     const li = element('li', 'flag-hidden', 'Hidden. ');
     const undoButton = element('button', 'text-button', 'Undo');
     undoButton.type = 'button';
     undoButton.setAttribute('aria-label', `Undo hiding possible ${flag.fallacy}`);
-    undoButton.addEventListener('click', () => { flags = undo(flags, flag.id); drawFlags(); });
+    undoButton.addEventListener('click', () => { flags = undo(flags, flag.id); draw(); });
     li.append(undoButton);
     return li;
   }
   const c = confidenceLabel(flag.confidence);
   const where = timeLabel(flag);
-  const li = element('li', `flag${c.lower ? ' flag--lower' : ''}${newest ? ' flag--new' : ''}`);
-  li.setAttribute('aria-label', `Possible ${flag.fallacy}${c.lower ? ', less sure' : ''}`);
+  const expanded = flag.id === expandedId;
+  const li = element('li', `flag${c.lower ? ' flag--lower' : ''}${expanded ? ' flag--expanded' : newest ? ' flag--new' : ''}`);
+  li.setAttribute('aria-label', `Possible ${flag.fallacy}${c.lower ? ', less sure' : ''}${expanded ? ', explained' : ''}`);
   const header = element('div', 'flag__header');
   const heading = element('div');
+  const time = element('p', 'flag__time', where.text);
+  if (expanded && where.jump) time.append(' · ', element('span', 'flag__jumped', 'Playing from here'));
   const title = element('h3', 'flag__title', 'Possible ');
   title.append(element('span', 'flag__name', flag.fallacy));
-  heading.append(element('p', 'flag__time', where.text), title);
+  heading.append(time, title);
   const dismiss = element('button', 'flag__dismiss');
   dismiss.type = 'button';
   dismiss.setAttribute('aria-label', 'Hide this flag');
   dismiss.append(icon('M4 4l8 8M12 4l-8 8'));
-  dismiss.addEventListener('click', () => { flags = hide(flags, flag.id); drawFlags(); });
+  dismiss.addEventListener('click', () => { flags = hide(flags, flag.id); if (expandedId === flag.id) expandedId = null; draw(); });
   header.append(heading, dismiss);
   const footer = element('div', 'flag__footer');
-  const confidence = element('p', 'flag__confidence');
-  confidence.append(element('span', 'flag__marker'), c.text);
-  footer.append(confidence);
-  if (where.jump) {
-    const jump = element('button', 'button button--outline button--small');
-    jump.type = 'button';
-    jump.setAttribute('aria-label', `Jump to ${clock(flag.video.start)} in the video`);
-    jump.append(icon('M3 8h9M8 4l4 4-4 4'), `Jump to ${clock(flag.video.start)}`);
-    jump.addEventListener('click', () => ask({ type: 'jump', id: flag.id }));
-    footer.append(jump);
+  footer.append(confidenceLine(flag));
+  if (where.jump) footer.append(jumpButton(flag));
+  const quote = element('blockquote', 'flag__quote', `“${flag.quote}”`);
+  if (!expanded) {
+    li.append(header, quote, element('p', 'flag__reason', flag.explanation), footer);
+    return li;
   }
-  li.append(header, element('blockquote', 'flag__quote', `“${flag.quote}”`), element('p', 'flag__reason', flag.explanation), footer);
+  // State h: the plain explanation, in place of the one-line reason.
+  const box = element('div', 'explain');
+  const e = explanationText(flag);
+  const text = element('p', `explain__text${e.loading ? ' is-loading' : ''}`, e.text);
+  text.setAttribute('aria-live', 'polite');
+  const note = element('p', 'note', 'A possible fallacy, not a ruling on who is right. ');
+  const hideButton = element('button', 'text-button', 'Hide this');
+  hideButton.type = 'button';
+  hideButton.setAttribute('aria-expanded', 'true');
+  hideButton.addEventListener('click', () => { expandedId = null; draw(); });
+  note.append(hideButton);
+  box.append(element('h4', 'explain__heading', 'What this means'), text, note);
+  li.append(header, quote, box, footer);
   return li;
 }
 
 function drawFlags() {
   const listening = current?.view === 'listening';
-  const show = ['listening', 'stopped', 'refusal'].includes(current?.view);
+  const show = ['listening', 'stopped', 'refusal'].includes(current?.view) && !breakdownOpen;
   $('flags-section').hidden = !show;
   $('flags-count').textContent = countLine(flags, listening);
   $('flags-empty').hidden = flags.length > 0 || !listening;
@@ -102,12 +191,128 @@ function drawFlags() {
   $('listening-tab').hidden = flags.length > 0;
 }
 
+// --- Let's break it down (states i, j, j1, j2) ---
+
+async function openBreakdown() {
+  breakdownOpen = true;
+  draw();
+  if (overall.status === 'loading' || overall.status === 'done') return;
+  const list = visible();
+  overall = { status: 'loading', text: '' };
+  for (const f of list) if (explanations.get(f.id)?.status !== 'done') explanations.set(f.id, { status: 'loading' });
+  draw();
+  try {
+    const result = await review.explain(payload(list), true);
+    for (const item of result.items ?? []) explanations.set(item.id, { status: 'done', text: item.text });
+    overall = result.overall ? { status: 'done', text: result.overall } : { status: 'failed', text: '' };
+  } catch {
+    overall = { status: 'failed', text: '' };
+  }
+  for (const f of list) if (explanations.get(f.id)?.status === 'loading') explanations.set(f.id, { status: 'failed' });
+  draw();
+}
+
+function groupItem(flag) {
+  const c = confidenceLabel(flag.confidence);
+  const where = timeLabel(flag);
+  const item = element('div', `group__item${c.lower ? ' flag--lower' : ''}`);
+  const e = explanationText(flag);
+  const footer = element('div', 'flag__footer');
+  footer.append(confidenceLine(flag));
+  if (where.jump) footer.append(jumpButton(flag));
+  item.append(element('p', 'flag__time', where.text), element('blockquote', 'flag__quote', `“${flag.quote}”`),
+    element('p', `explain__text${e.loading ? ' is-loading' : ''}`, e.text), footer);
+  return item;
+}
+
+async function askQuestion(raw) {
+  const question = raw.trim().slice(0, 500);
+  if (!question || chat.asking || chat.questionsLeft === 0) return;
+  const history = chatHistory(chat.log);
+  chat.log.push({ role: 'you', text: question });
+  chat.asking = true;
+  chat.problem = '';
+  $('ask').value = '';
+  draw();
+  try {
+    const answer = await review.ask(question, payload(visible()), history);
+    chat.log.push({ role: 'bluff', text: answer.text });
+  } catch (error) {
+    if (error.code === 4413) {
+      chat.questionsLeft = 0;
+    } else {
+      chat.log.pop(); // not answered, so not used up
+      $('ask').value = question;
+      chat.problem = 'Bluff could not answer just now. Try again in a moment.';
+    }
+  }
+  chat.asking = false;
+  draw();
+}
+
+function drawBreakdown() {
+  const show = breakdownOpen && current?.view === 'stopped';
+  $('breakdown-view').hidden = !show;
+  if (!show) return;
+  const list = visible();
+  $('breakdown-line').textContent = breakdownLine(clock(elapsed), list);
+  const o = $('overall');
+  o.classList.toggle('is-loading', overall.status === 'loading');
+  o.textContent = overall.status === 'done' ? overall.text
+    : overall.status === 'loading' ? 'Bluff is writing an overview of these flags…'
+      : 'The overview could not be written just now.';
+  $('groups').replaceChildren(...groupByType(list).map((g) => {
+    const section = element('section', 'group');
+    section.setAttribute('aria-label', `Possible ${g.fallacy}`);
+    const heading = element('h2', 'group__heading', 'Possible ');
+    heading.append(element('span', 'flag__name', g.fallacy), ` · ${g.flags.length} ${g.flags.length === 1 ? 'flag' : 'flags'}`);
+    section.append(heading, ...g.flags.map(groupItem));
+    return section;
+  }));
+
+  const state = chatState(chat.questionsLeft, chat.log);
+  $('questions-left').textContent = questionsLeftText(chat.questionsLeft);
+  $('chat-empty').hidden = state !== 'empty';
+  $('suggestions').replaceChildren(...suggestions(list).map((text) => {
+    const b = element('button', 'button button--outline button--small', text);
+    b.type = 'button';
+    b.disabled = chat.asking;
+    b.addEventListener('click', () => askQuestion(text));
+    return b;
+  }));
+  const entries = chat.log.map((m) => {
+    const li = element('li', `chat__message chat__message--${m.role === 'you' ? 'you' : 'bluff'}`);
+    li.append(element('span', 'chat__who', m.role === 'you' ? 'You' : 'Bluff (AI)'), m.text);
+    return li;
+  });
+  if (chat.asking) {
+    const li = element('li', 'chat__message chat__message--bluff is-loading');
+    li.append(element('span', 'chat__who', 'Bluff (AI)'), 'Answering…');
+    entries.push(li);
+  }
+  $('chat-log').replaceChildren(...entries);
+  $('chat-log').hidden = entries.length === 0;
+  const noneLeft = state === 'none-left';
+  $('chat-problem').hidden = !noneLeft && !chat.problem;
+  $('chat-problem').textContent = noneLeft
+    ? `You have used this session’s ${MAX_QUESTIONS} questions. The flags and explanations stay here until you close the panel.`
+    : chat.problem;
+  $('ask').disabled = noneLeft || chat.asking;
+  $('ask-button').disabled = noneLeft || chat.asking;
+}
+
+function draw() {
+  drawFlags();
+  drawBreakdown();
+  if (current?.view === 'stopped') $('stopped').hidden = breakdownOpen;
+}
+
 function tick() {
   $('elapsed').textContent = clock(elapsed);
 }
 
 async function render() {
-  const [{ acceptedConsentVersion }, state] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), ask({ type: 'state' })]);
+  const [{ acceptedConsentVersion }, state] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), toWorker({ type: 'state' })]);
   const capturedTabId = state?.capturedTabId ?? null;
   if (capturedTabId === tabId && Array.isArray(state.flags)) {
     flags = addFlags(flags, state.flags.slice().sort((a, b) => a.id - b.id));
@@ -116,10 +321,12 @@ async function render() {
   const view = panelView({
     acceptedVersion: acceptedConsentVersion, capturedTabId, tabId, granted: Boolean(state?.granted), problem: state?.problem ?? null, hasFlags: flags.length > 0,
   });
+  if (view !== 'stopped') breakdownOpen = false;
   current = { ...state, view };
   for (const id of VIEWS) $(id).hidden = id !== view;
   $('start').disabled = view !== 'ready';
   for (const id of ['accept', 'stop', 'restart']) $(id).disabled = false;
+  $('breakdown').disabled = visible().length === 0;
   showTab(state?.tab);
   $('refusal-text').textContent = `Bluff stopped: ${state?.problem?.text ?? ''} Listening is available again on ${resetDate(Date.now())}.`;
   // Other refusals show as a line under the view, in the words the service worker gives.
@@ -129,13 +336,23 @@ async function render() {
   $('stopped-after').textContent = elapsed ? `Stopped after ${clock(elapsed)}` : 'Stopped';
   clearInterval(ticker);
   if (view === 'listening') { tick(); ticker = setInterval(() => { elapsed += 1; tick(); }, 1000); }
-  drawFlags();
+  draw();
 }
 
+// A new session starts with nothing from the last one, and a new review connection with its own questions.
 async function start(acceptedNow) {
   for (const id of ['accept', 'start', 'restart']) $(id).disabled = true;
-  const result = await ask({ type: 'start', acceptedNow });
-  if (result?.started) { flags = []; elapsed = 0; }
+  const result = await toWorker({ type: 'start', acceptedNow });
+  if (result?.started) {
+    flags = [];
+    elapsed = 0;
+    explanations.clear();
+    expandedId = null;
+    overall = { status: 'idle', text: '' };
+    chat = { log: [], questionsLeft: MAX_QUESTIONS, asking: false, problem: '' };
+    review.close();
+    review = newReview();
+  }
   await render();
 }
 
@@ -144,16 +361,29 @@ async function start(acceptedNow) {
 $('accept').addEventListener('click', () => start(CONSENT_VERSION));
 $('start').addEventListener('click', () => start(null));
 $('restart').addEventListener('click', () => start(null));
-$('stop').addEventListener('click', async () => { $('stop').disabled = true; await ask({ type: 'stop' }); await render(); });
+$('stop').addEventListener('click', async () => { $('stop').disabled = true; await toWorker({ type: 'stop' }); await render(); });
+$('breakdown').addEventListener('click', () => openBreakdown());
+$('back').addEventListener('click', () => { breakdownOpen = false; draw(); });
+$('ask-button').addEventListener('click', () => askQuestion($('ask').value));
+$('ask').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); askQuestion($('ask').value); }
+});
 chrome.storage.onChanged.addListener((changes) => { if ('acceptedConsentVersion' in changes) render(); });
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.target !== 'panel' || message.tabId !== tabId) return false;
   if (message.type === 'changed') render();
-  if (message.type === 'flags' && Array.isArray(message.flags)) { flags = addFlags(flags, message.flags); drawFlags(); }
-  if (message.type === 'flag-times') { flags = flags.map((f) => (f.id === message.id ? { ...f, sinceStart: message.sinceStart } : f)); drawFlags(); }
-  if (message.type === 'flag-video') { flags = setVideo(flags, message.id, message.video); drawFlags(); }
-  if (message.type === 'retract') { flags = retract(flags, message.id); drawFlags(); }
+  if (message.type === 'flags' && Array.isArray(message.flags)) { flags = addFlags(flags, message.flags); draw(); }
+  if (message.type === 'flag-times') { flags = flags.map((f) => (f.id === message.id ? { ...f, sinceStart: message.sinceStart } : f)); draw(); }
+  if (message.type === 'flag-video') { flags = setVideo(flags, message.id, message.video); draw(); }
+  if (message.type === 'retract') { flags = retract(flags, message.id); draw(); }
+  // The page's B wants a flag explained after listening has stopped: this panel holds the flags.
+  if (message.type === 'explain-request') {
+    const flag = flags.find((f) => f.id === message.id);
+    if (!flag) { sendResponse({ text: null }); return false; }
+    explainOne(flag).then((text) => sendResponse({ text: text ?? null }), () => sendResponse({ text: null }));
+    return true;
+  }
   return false;
 });
 

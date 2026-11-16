@@ -159,7 +159,9 @@ async function stopListening() {
   if (capturedTabId === null) return;
   await closeCapture();
   await showBadge(capturedTabId, '');
-  await sendToContent(capturedTabId, 'clear').catch(() => {});
+  // The B stays on the page, quiet, so the panel's Jump still works after Stop. It goes when the panel
+  // closes (onConnect, below).
+  await sendToContent(capturedTabId, 'stopped').catch(() => {});
   toPanel('changed', { tabId: capturedTabId });
 }
 
@@ -211,14 +213,28 @@ chrome.runtime.onConnect.addListener((port) => {
   const tabId = Number(match[1]);
   sessionUpdate('panels', tabId, true);
   sendToContent(tabId, 'panel', { open: true }).catch(() => {});
-  port.onDisconnect.addListener(() => {
+  port.onDisconnect.addListener(async () => {
     sessionUpdate('panels', tabId, undefined);
-    sendToContent(tabId, 'panel', { open: false }).catch(() => {});
+    // Once listening has stopped, the panel closing ends the session's flags, so the B goes too.
+    const captured = await getCapturedTabId();
+    sendToContent(tabId, captured === tabId ? 'panel' : 'clear', { open: false }).catch(() => {});
   });
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== 'background') return false;
+
+  // A plain explanation of one flag (task P3-12b), for the B or the panel. While listening, the listening
+  // connection asks for it (offscreen.js); afterwards the panel, which holds the flags, does.
+  if (message.type === 'explain') {
+    const tabId = sender.tab?.id ?? message.tabId;
+    getCapturedTabId()
+      .then((captured) => (captured === tabId
+        ? sendToOffscreen('explain', { id: message.id })
+        : chrome.runtime.sendMessage({ target: 'panel', type: 'explain-request', tabId, id: message.id })))
+      .then((answer) => sendResponse({ text: answer?.text ?? null }), () => sendResponse({ text: null }));
+    return true;
+  }
 
   if (['state', 'start', 'stop', 'jump'].includes(message.type)) {
     fromPanel(message).then((result) => sendResponse(result ?? {}), (error) => {
@@ -281,7 +297,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'proxy-lost') {
     const why = REFUSALS[message.code] ?? 'lost the connection to the API.';
     closeCapture()
-      .then(() => sendToContent(message.tabId, 'clear').catch(() => {}))
+      .then(() => sendToContent(message.tabId, 'stopped').catch(() => {}))
       .then(() => showProblem(message.tabId, message.code ?? null, why))
       .catch(() => {});
   }
@@ -290,7 +306,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'capture-ended') {
     closeCapture()
       .then(() => showBadge(message.tabId, ''))
-      .then(() => sendToContent(message.tabId, 'clear'))
+      .then(() => sendToContent(message.tabId, 'stopped'))
       .then(() => toPanel('changed', { tabId: message.tabId }))
       .catch(() => {}); // The tab may already be gone, along with its badge.
   }

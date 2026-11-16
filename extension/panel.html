@@ -53,8 +53,7 @@
 
   <div class="panel__body" id="stopped" hidden>
     <p class="status"><span class="marker"></span><span id="stopped-after">Stopped</span></p>
-    <button class="button button--primary" id="breakdown" type="button" disabled aria-describedby="coming-soon">Let’s break it down</button>
-    <p class="note" id="coming-soon">Coming soon.</p>
+    <button class="button button--primary" id="breakdown" type="button">Let’s break it down</button>
     <button class="button button--outline" id="restart" type="button">Start listening again</button>
     <p class="note">These flags stay here until you close the panel. Bluff does not save them.</p>
   </div>
@@ -75,6 +74,33 @@
     </div>
     <p class="copy">To listen to this tab, click the Bluff icon in the toolbar. Chrome lets Bluff hear a tab only after you click the icon on it.</p>
     <p class="note">This shows when the page in this tab has changed since you last clicked the icon.</p>
+  </div>
+
+  <!-- Let's break it down (task P3-12b; design 09 states i, j, j1, j2). -->
+  <div class="panel__body" id="breakdown-view" hidden>
+    <p class="back"><button class="text-button" id="back" type="button">‹ Back to the flags</button></p>
+    <h1 class="heading">Let’s break it down</h1>
+    <p class="note" id="breakdown-line"></p>
+    <div class="overall"><p class="copy" id="overall" aria-live="polite"></p></div>
+    <div id="groups"></div>
+    <div class="chat">
+      <div class="flags__header">
+        <label class="subheading" for="ask">Ask about these flags</label>
+        <span class="flags__count" id="questions-left">20 questions left</span>
+      </div>
+      <div class="chat__empty" id="chat-empty">
+        <p class="copy">Bluff can explain these flags in more detail, or how a point could be made more fairly. It answers about this session’s flags only.</p>
+        <div class="chat__suggestions" id="suggestions" role="group" aria-label="Suggested questions"></div>
+      </div>
+      <ol class="chat__log" id="chat-log" aria-live="polite"></ol>
+      <p class="problem" id="chat-problem" role="status" hidden></p>
+      <div class="chat__compose">
+        <textarea class="chat__input" id="ask" rows="2" aria-describedby="questions-left"></textarea>
+        <button class="button button--primary" id="ask-button" type="button">Ask</button>
+      </div>
+      <!-- DRAFT WORDING for Lewis: data handling and disclosure. -->
+      <p class="note" data-draft="legal">Each question sends only the flagged quotes and the words around them to Anthropic. Nothing here is saved when the panel closes.</p>
+    </div>
   </div>
 
   <p class="problem" id="problem" role="status" hidden></p>

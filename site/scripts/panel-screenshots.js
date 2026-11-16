@@ -24,6 +24,14 @@ const FLAGS = [
   { id: 5, quote: 'Either we build the new bridge or this town has no future.', fallacy: 'false dilemma', explanation: 'It offers only two options when others may exist.', confidence: 0.91, sinceStart: 587, video: { replayable: true, start: 587, end: 591 } },
   { id: 8, quote: 'So they want every car off the road by next summer.', fallacy: 'straw man', explanation: 'This seems to answer a stronger position than the one under discussion.', confidence: 0.86, sinceStart: 724, video: { replayable: true, start: 724, end: 728.4 } },
 ];
+// The plain explanations from design P3-D2, as the stand-in API gives them.
+const EXPLAIN = {
+  8: 'The speaker said the other side wants every car off the road by next summer. That may be a bigger claim than the other side really made, and a bigger claim is easier to knock down. Listen for what the other side actually said, and whether the speaker answers that.',
+  5: 'The speaker said there are only two choices: build the new bridge, or the town has no future. There may be other choices, such as mending the old bridge or running more buses. Listen for whether other choices are talked about or left out.',
+  3: 'The speaker said a famous chef thinks the bypass is a bad idea, and that this settles it. Being good at cooking does not make someone an expert on roads. Listen for real reasons about the roads, not just a famous name.',
+};
+const OVERALL = 'Bluff noticed three possible fallacies, each of a different type. All three came between 6 and 13 minutes in, while the bypass was being argued about. They are worth a second listen, but they do not show who is right about the bypass.';
+const ANSWER = 'A strong opinion on its own is fine. It may be a false dilemma because the speaker gave only two choices, when there could be more, like mending the old bridge. If the speaker had explained why the other choices would not work, it would be less likely to be one.';
 const TAB = { title: 'Harbour Street bypass: public meeting', url: 'https://stream.example/meeting' };
 
 // The stand-in for the panel: the scenario comes from the page address.
@@ -40,17 +48,33 @@ const PANEL_STUB = `(() => {
     refusal: { capturedTabId: 1, granted: true, problem: null, flags: flags.slice(1), elapsed: 900 },
     'needs-click': { capturedTabId: null, granted: false, problem: null, flags: null },
   };
-  let state = states[scenario];
+  let state = states[scenario] ?? (scenario === 'explain' ? states.flags : states.stopped);
   window.__bluffEnd = (next) => { state = next; listeners.forEach((l) => l({ target: 'panel', type: 'changed', tabId: 1 })); };
   window.__bluffStates = states;
   Object.defineProperty(window, 'chrome', { value: {
     runtime: {
-      sendMessage: async (m) => (m.type === 'state' ? { ...state, tab: ${JSON.stringify(TAB)} } : {}),
+      sendMessage: async (m) => (m.type === 'state' ? { ...state, tab: ${JSON.stringify(TAB)} } : m.type === 'explain' ? { text: explain[m.id] } : {}),
       onMessage: { addListener: (l) => listeners.push(l) },
       connect: () => ({ onDisconnect: { addListener() {} } }),
     },
-    storage: { local: { get: async () => (scenario === 'consent' ? {} : { acceptedConsentVersion: 'draft-2026-11-16' }) }, onChanged: { addListener() {} } },
+    storage: { local: { get: async () => (scenario === 'consent' ? {} : { acceptedConsentVersion: 'draft-2026-11-16', testPass: 'stand-in' }) }, onChanged: { addListener() {} } },
   } });
+  // A stand-in for the API's review connection (task P3-12b): nothing leaves the page.
+  const explain = ${JSON.stringify(EXPLAIN)};
+  let left = scenario === 'chat-none-left' ? 1 : 20;
+  window.WebSocket = class {
+    constructor() { this.listeners = {}; setTimeout(() => this.emit('open', {}), 10); }
+    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+    emit(type, event) { (this.listeners[type] ?? []).forEach((fn) => fn(event)); }
+    reply(message) { setTimeout(() => this.emit('message', { data: JSON.stringify(message) }), 50); }
+    send(text) {
+      const m = JSON.parse(text);
+      if (m.type === 'auth') this.reply({ type: 'ready', mode: 'review', questionsLeft: left });
+      if (m.type === 'explain') this.reply({ type: 'explanations', requestId: m.requestId, items: m.flags.map((f) => ({ id: f.id, text: explain[f.id] })), overall: m.overall ? ${JSON.stringify(OVERALL)} : null });
+      if (m.type === 'ask') { left -= 1; this.reply({ type: 'answer', requestId: m.requestId, text: ${JSON.stringify(ANSWER)}, questionsLeft: left }); }
+    }
+    close() {}
+  };
 })();`;
 
 // The placeholder page for the B, in the mockups' layout, with a stand-in video clock: the <video> has no
@@ -126,23 +150,42 @@ async function main() {
       // The panel, states a to g, with one flag hidden in d and e.
       await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 866, deviceScaleFactor: 1, mobile: false });
       const panelStub = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: PANEL_STUB });
-      for (const scenario of ['consent', 'ready', 'listening', 'flags', 'stopped', 'refusal', 'needs-click']) {
+      for (const scenario of ['consent', 'ready', 'listening', 'flags', 'stopped', 'refusal', 'needs-click', 'explain', 'breakdown', 'chat', 'chat-answer', 'chat-none-left']) {
         errors.length = 0;
         await go(`${base}/panel.html?tab=1&scenario=${scenario}`);
         await sleep(200);
+        // h: Jump on the newest flag opens its plain explanation (one hidden, as in the mockup).
+        if (scenario === 'explain') {
+          await value(`document.querySelectorAll('.flag__dismiss')[1].click()`);
+          await value(`document.querySelector('.flag .button--small').click()`);
+        }
+        // i, j, j1, j2: after Stop, "Let's break it down", then the questions.
+        const review = ['breakdown', 'chat', 'chat-answer', 'chat-none-left'].includes(scenario);
+        if (review) {
+          await value(`__bluffEnd({ ...__bluffStates.ready, capturedTabId: null })`);
+          await sleep(200);
+          await value(`document.getElementById('breakdown').click()`);
+          await sleep(400);
+          if (scenario === 'chat-answer' || scenario === 'chat-none-left') {
+            await value(`document.querySelector('#suggestions button:nth-child(1)').click()`);
+            await sleep(400);
+          }
+        }
         if (scenario === 'flags' || scenario === 'stopped') await value(`document.querySelectorAll('.flag__dismiss')[1].click()`);
         if (scenario === 'stopped') await value(`__bluffEnd({ ...__bluffStates.ready, capturedTabId: null })`);
         if (scenario === 'refusal') await value(`__bluffEnd({ ...__bluffStates.ready, capturedTabId: null, problem: { code: 4408, text: 'the monthly listening limit has been reached.' } })`);
         await sleep(200);
         const state = await value(`({
-          view: ['consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click'].filter((id) => !document.getElementById(id).hidden),
+          view: ['consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click', 'breakdown-view'].filter((id) => !document.getElementById(id).hidden),
           flags: document.querySelectorAll('.flag').length, hidden: document.querySelectorAll('.flag-hidden').length,
           confidence: [...document.querySelectorAll('.flag__confidence')].map((e) => e.textContent).join(' | '),
           drafts: [...document.querySelectorAll('[data-draft="legal"]')].filter((el) => el.getBoundingClientRect().height > 0).length,
         })`);
         const contrast = await value(CONTRAST);
         const file = `panel-${scenario}-${theme}.png`;
-        await shot(file, { x: 0, y: 0, width: 360, height: 866 });
+        // The question box is at the end of the breakdown, so those show the panel scrolled to the end.
+        const top = scenario.startsWith('chat') ? await value('Math.max(0, document.documentElement.scrollHeight - 866)') : 0;
+        await shot(file, { x: 0, y: top, width: 360, height: 866 });
         results.push({ file, ...state, contrast, errors: [...errors] });
       }
       await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: panelStub.identifier });

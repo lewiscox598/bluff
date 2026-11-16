@@ -14,11 +14,17 @@
 // no Scribe session opens: the client must send {type:'consent', version} (the popup's "I understand"),
 // which is recorded in consents, and the API then answers ready again with recorded: true. Audio before
 // that closes with 4412, and so does any other version. Audio is accepted only after ready says recorded.
+//
+// Review (task P3-12b): {type:'auth', pass, mode:'review'} opens a review connection instead, for the side
+// panel's explanations and questions (review.js). It passes the same pass, entitlement and consent checks
+// but opens no Scribe session, counts no listening time and does not hold the account's one listening
+// session. A listening connection may also ask for explanations, for the on-page B. Nothing is stored.
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CONSENT_VERSION } from './consent-version.js';
 import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
+import { REVIEW_ERRORS, createCallBudget, createReview } from './review.js';
 
 export const EXTENSION_ORIGIN = 'chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf';
 export const TEST_USER_ID = '00000000-0000-4000-8000-000000000001';
@@ -39,6 +45,10 @@ export const REFUSALS = {
   consentRequired: [4412, 'consent required'],
   consentVersion: [4412, 'consent version not current'],
   consentFailed: [4500, 'consent could not be recorded'],
+  // Sent as {type:'review-error', code, reason} for one request; the connection stays open (review.js).
+  noQuestionsLeft: REVIEW_ERRORS.noQuestionsLeft,
+  reviewBusy: REVIEW_ERRORS.busy,
+  reviewFailed: REVIEW_ERRORS.failed,
 };
 
 // Constant-time comparison: both sides are hashed to equal-length digests first, so neither the content
@@ -103,6 +113,8 @@ export function clientAddress(request, trustProxy) {
 // http(request, response): extra plain-HTTP routes (billing.js); resolves true if it handled the request.
 // startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
 //   { onAudio, onText, close }; it calls onForwarded(bytes) for each frame actually sent to Scribe.
+// review: { explainFn, answerFn } replace the Claude calls in tests. callBudget: model calls per account
+//   per hour, shared by every connection (review.js).
 // build: a short, non-secret build ID shown by /healthz, so deploy.sh can tell the new code is running.
 // trustProxy: take the client address from X-Forwarded-For as above (BLUFF_TRUST_PROXY=1 on App Service).
 // limits: overrides for DEFAULT_LIMITS. sessionSlots: the open-session counter (made from maxSessions by
@@ -111,7 +123,7 @@ export function createApi({
   testPass, isEntitled, usage, consent, startSession, log = console.log,
   authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
-  billingPeriod = async () => null, http = async () => false,
+  billingPeriod = async () => null, http = async () => false, review = {}, callBudget = createCallBudget(),
 }) {
   if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
     throw new Error('createApi needs usage.secondsUsed and usage.add.');
@@ -167,9 +179,10 @@ export function createApi({
     if (!testPass) return refuse(REFUSALS.notConfigured);
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
-    let state = 'waiting'; // waiting -> checking -> live, or checking -> consent -> recording -> live; or closed
+    let state = 'waiting'; // waiting -> checking -> live, or checking -> consent -> recording -> live, or checking -> review; or closed
     let userId = null; // set once this connection holds the account's one session
     let session = null;
+    let reviewer = null; // explanations (and on a review connection, questions)
     let meter = null;
     let usedSeconds = 0; // this period's usage as last read, plus what this session has written since
     let period = null; // the usage period, as last read
@@ -223,7 +236,13 @@ export function createApi({
       state = 'live';
       checkTimer = setInterval(check, checkIntervalMs);
       lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
+      reviewer = makeReviewer(false);
       client.send(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: true } }));
+    }
+
+    function makeReviewer(canAsk) {
+      const send = (message) => { if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message)); };
+      return createReview({ userId, id, send, budget: callBudget, canAsk, log, ...review });
     }
 
     const parse = (data, isBinary) => {
@@ -241,8 +260,15 @@ export function createApi({
         const message = parse(data, false);
         // A repeated consent for the current version is harmless; any other version is refused.
         if (message?.type === 'consent') return message.version === CONSENT_VERSION ? undefined : end(REFUSALS.consentVersion);
+        if (message?.type === 'explain') return reviewer.handle(message) ? undefined : end(REFUSALS.badMessage);
         if (!message || !['frame', 'rendered'].includes(message.type)) return end(REFUSALS.badMessage);
         return session.onText(message);
+      }
+      // A review connection takes explanation and question requests only.
+      if (state === 'review') {
+        const message = parse(data, isBinary);
+        if (!message || !['explain', 'ask'].includes(message.type) || !reviewer.handle(message)) return end(REFUSALS.badMessage);
+        return undefined;
       }
       // Waiting for consent: nothing reaches Scribe, which is not open yet. Audio is refused.
       if (state === 'consent' || state === 'recording') {
@@ -274,6 +300,7 @@ export function createApi({
         state = 'closed';
         return refuse(limiter.blocked(ip) ? REFUSALS.rateLimited : REFUSALS.wrongPass);
       }
+      if (message.mode === 'review') return startReview();
       // One session per account: the first connection keeps it, and is held from here, so two sockets
       // that authenticate at the same moment cannot both get through the checks below.
       if (listening.has(TEST_USER_ID)) { state = 'closed'; return refuse(REFUSALS.alreadyListening); }
@@ -304,6 +331,32 @@ export function createApi({
       consentTimer = setTimeout(() => end(REFUSALS.consentRequired), consentTimeoutMs);
       client.send(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: false } }));
     });
+
+    // A review connection: the same entitlement and consent checks, then explanations and questions only.
+    // No Scribe session, no listening time, and the account's listening session is not held.
+    async function startReview() {
+      // userId is not added to `listening`, so this connection never holds the listening session.
+      userId = TEST_USER_ID;
+      const reviewUser = userId;
+      let entitled;
+      let consented;
+      try {
+        entitled = await isEntitled(reviewUser);
+        consented = entitled && await consent.has(reviewUser, CONSENT_VERSION);
+      } catch (error) {
+        log(`[${id}] review check failed: ${error.message}`);
+        state = 'closed';
+        return refuse(REFUSALS.checkFailed);
+      }
+      if (state === 'closed' || client.readyState !== WebSocket.OPEN) return undefined;
+      if (!entitled) { state = 'closed'; return refuse(REFUSALS.notEntitled); }
+      if (!consented) { state = 'closed'; return refuse(REFUSALS.consentRequired); }
+      reviewer = makeReviewer(true);
+      state = 'review';
+      lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
+      log(`[${id}] review connection: test user, entitled`);
+      return client.send(JSON.stringify({ type: 'ready', mode: 'review', questionsLeft: reviewer.questionsLeft }));
+    }
 
     client.on('pong', () => { answeredPing = true; });
     // ws reports an oversized message (and closes with 1009) as an error on the socket. It must be
