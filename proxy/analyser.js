@@ -124,7 +124,8 @@ const sameQuote = (a, b) => a.includes(b) || b.includes(a)
 // (task P3-13). logNearMisses (debug transcript logging only, never production) also logs the quote, as
 // "analyser: near miss: {...}" (task P2-08d). A confidence outside 0 to 1 is logged, never dropped silently.
 // Proxy log only; nothing extra is shown.
-export function validateFlags(candidates, text, seen, log = () => {}, { logNearMisses = false } = {}) {
+// floor: the confidence floor; only the offline scoring harness (eval/score-transcript.js) passes another.
+export function validateFlags(candidates, text, seen, log = () => {}, { logNearMisses = false, floor = CONFIDENCE_FLOOR } = {}) {
   if (!Array.isArray(candidates)) {
     log('analyser: response had no list of flags');
     return [];
@@ -147,7 +148,7 @@ export function validateFlags(candidates, text, seen, log = () => {}, { logNearM
       log('analyser: dropped a flag with confidence out of range');
       continue;
     }
-    if (confidence < CONFIDENCE_FLOOR) {
+    if (confidence < floor) {
       log(`analyser: below floor: ${name} ${confidence}`);
       if (logNearMisses) log(`analyser: near miss: ${JSON.stringify({ quote, fallacy: name, confidence })}`);
       continue;
@@ -266,6 +267,22 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
   }
 }
 
+// About CONTEXT_CHARS of the window around a flagged quote, cut at word boundaries, so the side panel can
+// explain the flag later without the API keeping any transcript (task P3-12b), and for the offline
+// scoring harness's candidates file (task P3-13b). If the quote is not found
+// word for word, the end of the window, where it came from.
+export const CONTEXT_CHARS = 600;
+export function contextAround(text, quote, max = CONTEXT_CHARS) {
+  if (text.length <= max) return text;
+  const at = text.toLowerCase().indexOf(quote.toLowerCase().slice(0, 40));
+  const centre = at === -1 ? text.length - max / 2 : at + Math.min(quote.length, max) / 2;
+  let start = Math.max(0, Math.min(text.length - max, Math.round(centre - max / 2)));
+  let end = start + max;
+  if (start > 0) start = text.indexOf(' ', start) + 1 || start;
+  if (end < text.length) end = text.lastIndexOf(' ', end) > start ? text.lastIndexOf(' ', end) : end;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+}
+
 // Holds the rolling window for one connection and calls the model at most once every
 // MIN_INTERVAL_MS, and only when new text has arrived since the last call.
 // One call at a time; text that arrives during a call is picked up afterwards.
@@ -278,9 +295,11 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
 // Ready text can still be revised by Scribe. A flag whose quote came from partial text and has gone
 // from a later partial, or from the committed text, is retracted through onRetract and logged.
 // showText: include quote text in log lines. Off in production (task P3-05), where logs hold no transcript.
+// now: the clock for the window and the call spacing; the offline scoring harness replays speech on its own
+// clock (eval/score-transcript.js).
 export function createAnalyser({
   onFlags, onRetract = () => {}, run = analyse, log = console.log, intervalMs = MIN_INTERVAL_MS, windowMs = WINDOW_MS,
-  showText = true,
+  showText = true, now = () => Date.now(),
 } = {}) {
   const seen = new Map();
   let segments = [];
@@ -295,7 +314,7 @@ export function createAnalyser({
   let closed = false;
 
   const windowText = () => {
-    const cutoff = Date.now() - windowMs;
+    const cutoff = now() - windowMs;
     // Keep the newest segment even if it is older than the window, so a long segment is not lost.
     segments = segments.filter((s, i) => s.at >= cutoff || i === segments.length - 1);
     return [...segments.map((s) => s.text), partial].filter(Boolean).join(' ');
@@ -305,12 +324,12 @@ export function createAnalyser({
 
   const call = async () => {
     inFlight = true;
-    lastCallAt = Date.now();
+    lastCallAt = now();
     analysedVersion = version;
     try {
-      const callStart = Date.now();
+      const callStart = now();
       const found = await run({ text: windowText() }, { seen, log });
-      const callEnd = Date.now();
+      const callEnd = now();
       // Each flag gets an id, so it can be retracted, and its render reported, later.
       const flags = found.map((flag) => ({ id: nextId++, ...flag }));
       const committed = committedText();
@@ -338,7 +357,7 @@ export function createAnalyser({
 
   function schedule() {
     if (closed || inFlight || timer || version === analysedVersion) return;
-    const wait = lastCallAt + intervalMs - Date.now();
+    const wait = lastCallAt + intervalMs - now();
     if (wait > 0) {
       timer = setTimeout(() => { timer = null; schedule(); }, wait);
     } else {
@@ -347,6 +366,9 @@ export function createAnalyser({
   }
 
   return {
+    // True while a call runs, one is waiting for its slot, or new text has not been analysed yet. For the
+    // offline scoring harness, which waits for the analyser before feeding the next sentence.
+    get busy() { return inFlight || timer !== null || version !== analysedVersion; },
     // The complete sentences of the current partial (ready text), and the whole partial. Called on
     // every partial; only new ready text counts. A pending flag whose quote has gone from the whole
     // partial is retracted.
@@ -371,7 +393,7 @@ export function createAnalyser({
       // New only if the commit says more than the ready text it replaces.
       const isNew = committed !== normaliseQuote(partial);
       partial = '';
-      segments.push({ text: text.trim(), at: Date.now() });
+      segments.push({ text: text.trim(), at: now() });
       const all = committedText();
       for (const entry of [...pending]) {
         if (wordOverlap(entry.key, all) < SAME_QUOTE_OVERLAP) retract(entry, 'the committed text');
