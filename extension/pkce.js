@@ -24,6 +24,18 @@ export function endpointsFor(authority) {
   return { authorizationEndpoint: `${base}oauth2/v2.0/authorize`, tokenEndpoint: `${base}oauth2/v2.0/token` };
 }
 
+// The details for chrome.identity.launchWebAuthFlow. Only the documented WebAuthFlowDetails properties
+// (https://developer.chrome.com/docs/extensions/reference/api/identity): url, interactive, and, for a silent
+// renewal, abortOnLoadForNonInteractive and timeoutMsForNonInteractive (both Chrome 113+). Silent renewal
+// keeps the window from closing as soon as the first page loads, so the provider's redirects can finish,
+// and gives the whole attempt at most timeoutMs.
+export const WEB_AUTH_FLOW_PROPERTIES = ['url', 'interactive', 'abortOnLoadForNonInteractive', 'timeoutMsForNonInteractive'];
+export function webAuthFlowDetails(url, interactive, timeoutMs = 10000) {
+  return interactive
+    ? { url, interactive: true }
+    : { url, interactive: false, abortOnLoadForNonInteractive: false, timeoutMsForNonInteractive: timeoutMs };
+}
+
 export function authorizeUrl({ authorizationEndpoint, clientId, scope, redirectUri, challenge, state, prompt }) {
   const url = new URL(authorizationEndpoint);
   url.search = new URLSearchParams({

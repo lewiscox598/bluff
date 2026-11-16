@@ -3,7 +3,7 @@
 // non-secret claims, never the token itself. "Copy access token" is for infra/README.md step 2's
 // local check, which also never prints it.
 import { AUTH, isConfigured } from './auth-config.js';
-import { authorizeUrl, challengeFor, codeFromRedirect, endpointsFor, randomString, tokenRequestBody } from './pkce.js';
+import { authorizeUrl, challengeFor, codeFromRedirect, endpointsFor, randomString, tokenRequestBody, webAuthFlowDetails } from './pkce.js';
 
 const out = document.getElementById('out');
 const show = (lines) => { out.textContent = lines.join('\n'); };
@@ -27,9 +27,7 @@ async function signIn(interactive) {
 
   let redirect;
   try {
-    redirect = await chrome.identity.launchWebAuthFlow(interactive
-      ? { url, interactive: true }
-      : { url, interactive: false, abortOnLoadForNonInteractive: false, timeoutMsAfterLoad: 10000 });
+    redirect = await chrome.identity.launchWebAuthFlow(webAuthFlowDetails(url, interactive));
   } catch (error) {
     throw new Error(`launchWebAuthFlow failed: ${error.message}`);
   }

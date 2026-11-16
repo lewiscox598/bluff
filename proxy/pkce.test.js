@@ -1,7 +1,8 @@
 // Unit tests for the extension's PKCE and state handling (plan task 2). No network, no Chrome.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeUrl, challengeFor, codeFromRedirect, randomString, tokenRequestBody } from '../extension/pkce.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { WEB_AUTH_FLOW_PROPERTIES, authorizeUrl, challengeFor, codeFromRedirect, randomString, tokenRequestBody, webAuthFlowDetails } from '../extension/pkce.js';
 
 const REDIRECT = 'https://ijmnaofgeenpabmhgglmpcibjnepacgf.chromiumapp.org/';
 
@@ -44,4 +45,25 @@ test('the token request sends the code and verifier, and never a client secret',
   assert.equal(body.get('code'), 'abc');
   assert.equal(body.get('code_verifier'), 'v');
   assert.equal(body.has('client_secret'), false);
+});
+
+test('launchWebAuthFlow gets only documented WebAuthFlowDetails properties, and only through webAuthFlowDetails', () => {
+  // https://developer.chrome.com/docs/extensions/reference/api/identity, read 2026-11-16.
+  assert.deepEqual(WEB_AUTH_FLOW_PROPERTIES, ['url', 'interactive', 'abortOnLoadForNonInteractive', 'timeoutMsForNonInteractive']);
+  const cases = [
+    [true, { url: 'u', interactive: true }],
+    [false, { url: 'u', interactive: false, abortOnLoadForNonInteractive: false, timeoutMsForNonInteractive: 10000 }],
+  ];
+  for (const [interactive, expected] of cases) {
+    const details = webAuthFlowDetails('u', interactive);
+    assert.deepEqual(details, expected);
+    for (const key of Object.keys(details)) assert.ok(WEB_AUTH_FLOW_PROPERTIES.includes(key), key);
+  }
+  // Every call in the extension passes webAuthFlowDetails(...), never an object written in place.
+  const dir = new URL('../extension/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    for (const call of readFileSync(new URL(file, dir), 'utf8').matchAll(/launchWebAuthFlow\(([^)]*)\)/g)) {
+      assert.match(call[1], /^webAuthFlowDetails\(/, `${file}: ${call[0]}`);
+    }
+  }
 });
