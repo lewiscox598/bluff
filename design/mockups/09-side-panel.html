@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side panel mockup</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="side-panel.css">
+</head>
+<body>
+<h1>Side panel: states</h1>
+<!-- Elements marked data-draft="legal" hold draft wording for Lewis, who owns legal sign-off. Sample quotes are invented and attributed to nobody. Static mockup: nothing here captures audio. -->
+<svg width="0" height="0" hidden>
+  <symbol id="art" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+    <rect x="250" y="400" width="170" height="320"/>
+    <circle cx="335" cy="320" r="62"/>
+    <rect x="700" y="400" width="170" height="320"/>
+    <circle cx="785" cy="320" r="62"/>
+  </symbol>
+  <symbol id="x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="jump" viewBox="0 0 16 16"><path d="M3 8h9M8 4l4 4-4 4"/></symbol>
+  <symbol id="play" viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z"/></symbol>
+  <symbol id="volume" viewBox="0 0 20 20"><path d="M3 8v4h3l4 3V5L6 8zM13 7.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="captions" viewBox="0 0 20 20"><path d="M3 5h14v10H3zM6 9h4M6 12h8"/></symbol>
+  <symbol id="expand" viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></symbol>
+</svg>
+<section class="state light">
+  <h2 class="state__label">a. Consent: the current draft notice and “I understand”, light</h2>
+  <div class="mock-window" id="consent-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <h1 class="heading">Before you start</h1>
+          <!-- DRAFT WORDING for Lewis: the consent notice (security item 7), as in extension/popup.html. -->
+          <p class="copy" data-draft="legal">While Bluff is listening, the audio of the tab is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
+          <p class="copy" data-draft="legal">The audio can include other people’s voices, such as the speakers in a video. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+          <p class="note"><a class="link" href="#privacy">How Bluff handles audio</a></p>
+          <button class="button button--primary" type="button">I understand</button>
+          <p class="note">Pressing “I understand” records that you have read this notice (version draft-2026-11-16) and starts listening to this tab.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">a. Consent: the current draft notice and “I understand”, dark</h2>
+  <div class="mock-window" id="consent-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <h1 class="heading">Before you start</h1>
+          <!-- DRAFT WORDING for Lewis: the consent notice (security item 7), as in extension/popup.html. -->
+          <p class="copy" data-draft="legal">While Bluff is listening, the audio of the tab is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
+          <p class="copy" data-draft="legal">The audio can include other people’s voices, such as the speakers in a video. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+          <p class="note"><a class="link" href="#privacy">How Bluff handles audio</a></p>
+          <button class="button button--primary" type="button">I understand</button>
+          <p class="note">Pressing “I understand” records that you have read this notice (version draft-2026-11-16) and starts listening to this tab.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">b. Ready to listen, light</h2>
+  <div class="mock-window" id="ready-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Not listening</p>
+          <div class="tab">
+            <p class="tab__eyebrow">Ready to listen to this tab</p>
+            <p class="tab__title">Harbour Street bypass: public meeting</p>
+            <p class="tab__host">stream.example</p>
+          </div>
+          <button class="button button--primary" type="button">Start listening to this tab</button>
+          <!-- DRAFT WORDING for Lewis: data handling and disclosure. -->
+          <p class="note" data-draft="legal">Nothing is captured until you press start. While listening, audio from this tab is sent for transcription and analysis. <a class="link" href="#privacy">How Bluff handles audio</a></p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">b. Ready to listen, dark</h2>
+  <div class="mock-window" id="ready-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Not listening</p>
+          <div class="tab">
+            <p class="tab__eyebrow">Ready to listen to this tab</p>
+            <p class="tab__title">Harbour Street bypass: public meeting</p>
+            <p class="tab__host">stream.example</p>
+          </div>
+          <button class="button button--primary" type="button">Start listening to this tab</button>
+          <!-- DRAFT WORDING for Lewis: data handling and disclosure. -->
+          <p class="note" data-draft="legal">Nothing is captured until you press start. While listening, audio from this tab is sent for transcription and analysis. <a class="link" href="#privacy">How Bluff handles audio</a></p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">c. Listening, no flags yet, light</h2>
+  <div class="mock-window" id="listening-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status status--live"><span class="status__label"><span class="marker marker--live"></span>Listening</span><span class="status__time">00:42</span></p>
+          <div class="tab">
+            <!-- DRAFT WORDING for Lewis: states what is captured. -->
+            <p class="tab__eyebrow" data-draft="legal">Capturing audio from this tab only</p>
+            <p class="tab__title">Harbour Street bypass: public meeting</p>
+            <p class="tab__host">stream.example</p>
+          </div>
+          <button class="button button--primary" type="button"><span class="button__stop"></span>Stop listening</button>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">0 so far</span>
+          </div>
+          <p class="flags__empty">None yet. Possible fallacies will appear here, newest first, as they are spoken.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">c. Listening, no flags yet, dark</h2>
+  <div class="mock-window" id="listening-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status status--live"><span class="status__label"><span class="marker marker--live"></span>Listening</span><span class="status__time">00:42</span></p>
+          <div class="tab">
+            <!-- DRAFT WORDING for Lewis: states what is captured. -->
+            <p class="tab__eyebrow" data-draft="legal">Capturing audio from this tab only</p>
+            <p class="tab__title">Harbour Street bypass: public meeting</p>
+            <p class="tab__host">stream.example</p>
+          </div>
+          <button class="button button--primary" type="button"><span class="button__stop"></span>Stop listening</button>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">0 so far</span>
+          </div>
+          <p class="flags__empty">None yet. Possible fallacies will appear here, newest first, as they are spoken.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">d. Listening, three flags, newest at the top (the oldest is lower confidence), light</h2>
+  <div class="mock-window" id="flags-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status status--live"><span class="status__label"><span class="marker marker--live"></span>Listening</span><span class="status__time">12:10</span></p>
+          <button class="button button--primary" type="button"><span class="button__stop"></span>Stop listening</button>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">3 so far</span>
+          </div>
+          <ol class="flags" aria-live="polite">
+            <li class="flag flag--new" aria-label="Possible straw man at 12:04">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 12:04 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">straw man</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“So they want every car off the road by next summer.”</blockquote>
+              <p class="flag__reason">This seems to answer a stronger position than the one under discussion.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 86%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 12:04 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 12:04</button>
+              </div>
+            </li>
+            <li class="flag" aria-label="Possible false dilemma at 09:47">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 09:47 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">false dilemma</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+              <p class="flag__reason">It offers only two options when others may exist.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 91%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 09:47 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 09:47</button>
+              </div>
+            </li>
+            <li class="flag flag--lower" aria-label="Possible appeal to authority at 06:12, lower confidence">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 06:12 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">appeal to authority</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“A famous chef told me the bypass is a bad idea, so that settles it.”</blockquote>
+              <p class="flag__reason">Fame in cooking may not be good evidence about road planning.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Lower confidence 74%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 06:12 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 06:12</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">d. Listening, three flags, newest at the top (the oldest is lower confidence), dark</h2>
+  <div class="mock-window" id="flags-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status status--live"><span class="status__label"><span class="marker marker--live"></span>Listening</span><span class="status__time">12:10</span></p>
+          <button class="button button--primary" type="button"><span class="button__stop"></span>Stop listening</button>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">3 so far</span>
+          </div>
+          <ol class="flags" aria-live="polite">
+            <li class="flag flag--new" aria-label="Possible straw man at 12:04">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 12:04 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">straw man</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“So they want every car off the road by next summer.”</blockquote>
+              <p class="flag__reason">This seems to answer a stronger position than the one under discussion.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 86%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 12:04 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 12:04</button>
+              </div>
+            </li>
+            <li class="flag" aria-label="Possible false dilemma at 09:47">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 09:47 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">false dilemma</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+              <p class="flag__reason">It offers only two options when others may exist.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 91%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 09:47 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 09:47</button>
+              </div>
+            </li>
+            <li class="flag flag--lower" aria-label="Possible appeal to authority at 06:12, lower confidence">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 06:12 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">appeal to authority</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“A famous chef told me the bypass is a bad idea, so that settles it.”</blockquote>
+              <p class="flag__reason">Fame in cooking may not be good evidence about road planning.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Lower confidence 74%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 06:12 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 06:12</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">e. Stopped, with the session’s flags kept until the panel closes, light</h2>
+  <div class="mock-window" id="stopped-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Stopped after 18:40</p>
+          <button class="button button--primary" type="button">Start listening again</button>
+          <p class="note">These flags stay here until you close the panel. Bluff does not save them.</p>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">3 this session</span>
+          </div>
+          <ol class="flags" aria-live="polite">
+            <li class="flag" aria-label="Possible straw man at 12:04">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 12:04 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">straw man</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“So they want every car off the road by next summer.”</blockquote>
+              <p class="flag__reason">This seems to answer a stronger position than the one under discussion.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 86%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 12:04 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 12:04</button>
+              </div>
+            </li>
+            <li class="flag" aria-label="Possible false dilemma at 09:47">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 09:47 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">false dilemma</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+              <p class="flag__reason">It offers only two options when others may exist.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 91%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 09:47 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 09:47</button>
+              </div>
+            </li>
+            <li class="flag flag--lower" aria-label="Possible appeal to authority at 06:12, lower confidence">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 06:12 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">appeal to authority</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“A famous chef told me the bypass is a bad idea, so that settles it.”</blockquote>
+              <p class="flag__reason">Fame in cooking may not be good evidence about road planning.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Lower confidence 74%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 06:12 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 06:12</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">e. Stopped, with the session’s flags kept until the panel closes, dark</h2>
+  <div class="mock-window" id="stopped-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Stopped after 18:40</p>
+          <button class="button button--primary" type="button">Start listening again</button>
+          <p class="note">These flags stay here until you close the panel. Bluff does not save them.</p>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">3 this session</span>
+          </div>
+          <ol class="flags" aria-live="polite">
+            <li class="flag" aria-label="Possible straw man at 12:04">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 12:04 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">straw man</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“So they want every car off the road by next summer.”</blockquote>
+              <p class="flag__reason">This seems to answer a stronger position than the one under discussion.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 86%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 12:04 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 12:04</button>
+              </div>
+            </li>
+            <li class="flag" aria-label="Possible false dilemma at 09:47">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 09:47 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">false dilemma</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+              <p class="flag__reason">It offers only two options when others may exist.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 91%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 09:47 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 09:47</button>
+              </div>
+            </li>
+            <li class="flag flag--lower" aria-label="Possible appeal to authority at 06:12, lower confidence">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 06:12 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">appeal to authority</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“A famous chef told me the bypass is a bad idea, so that settles it.”</blockquote>
+              <p class="flag__reason">Fame in cooking may not be good evidence about road planning.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Lower confidence 74%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 06:12 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 06:12</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">f. Refused: monthly limit reached (4408), with the existing wording, light</h2>
+  <div class="mock-window" id="refusal-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Listening is off</p>
+          <h1 class="heading">Monthly limit reached</h1>
+          <p class="problem" role="status">Bluff stopped: the monthly listening limit has been reached. Listening is available again next month.</p>
+          <p class="note">Your plan includes 20 hours a month. <a class="link" href="#account">Check your usage on your account page</a></p>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">2 this session</span>
+          </div>
+          <ol class="flags" aria-live="polite">
+            <li class="flag" aria-label="Possible straw man at 12:04">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 12:04 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">straw man</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“So they want every car off the road by next summer.”</blockquote>
+              <p class="flag__reason">This seems to answer a stronger position than the one under discussion.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 86%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 12:04 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 12:04</button>
+              </div>
+            </li>
+            <li class="flag" aria-label="Possible false dilemma at 09:47">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 09:47 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">false dilemma</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+              <p class="flag__reason">It offers only two options when others may exist.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 91%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 09:47 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 09:47</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">f. Refused: monthly limit reached (4408), with the existing wording, dark</h2>
+  <div class="mock-window" id="refusal-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Listening is off</p>
+          <h1 class="heading">Monthly limit reached</h1>
+          <p class="problem" role="status">Bluff stopped: the monthly listening limit has been reached. Listening is available again next month.</p>
+          <p class="note">Your plan includes 20 hours a month. <a class="link" href="#account">Check your usage on your account page</a></p>
+          <div class="flags__header">
+            <h2 class="subheading">Possible fallacies</h2>
+            <span class="flags__count">2 this session</span>
+          </div>
+          <ol class="flags" aria-live="polite">
+            <li class="flag" aria-label="Possible straw man at 12:04">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 12:04 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">straw man</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“So they want every car off the road by next summer.”</blockquote>
+              <p class="flag__reason">This seems to answer a stronger position than the one under discussion.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 86%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 12:04 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 12:04</button>
+              </div>
+            </li>
+            <li class="flag" aria-label="Possible false dilemma at 09:47">
+              <div class="flag__header">
+                <div>
+                  <p class="flag__time">At 09:47 in the video</p>
+                  <h3 class="flag__title">Possible <span class="flag__name">false dilemma</span></h3>
+                </div>
+                <button class="flag__dismiss" type="button" aria-label="Dismiss this flag"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+              </div>
+              <blockquote class="flag__quote">“Either we build the new bridge or this town has no future.”</blockquote>
+              <p class="flag__reason">It offers only two options when others may exist.</p>
+              <div class="flag__footer">
+                <p class="flag__confidence"><span class="flag__marker"></span>Confidence 91%</p>
+                <button class="button button--outline button--small" type="button" aria-label="Jump to 09:47 in the video"><svg class="icon" aria-hidden="true"><use href="#jump"/></svg>Jump to 09:47</button>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">g. The tab has no grant: click the Bluff icon, light</h2>
+  <div class="mock-window" id="needs-click-light">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Not listening</p>
+          <div class="tab">
+            <p class="tab__eyebrow">Bluff cannot listen to this tab yet</p>
+            <p class="tab__title">Harbour Street bypass: public meeting</p>
+            <p class="tab__host">stream.example</p>
+          </div>
+          <p class="copy">To listen to this tab, click the Bluff icon in the toolbar. Chrome lets Bluff hear a tab only after you click the icon on it.</p>
+          <p class="note">This shows when the page in this tab has changed since you last clicked the icon.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">g. The tab has no grant: click the Bluff icon, dark</h2>
+  <div class="mock-window" id="needs-click-dark">
+    <div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action mock-action--open" aria-label="Bluff">B</span>
+    </div>
+    <div class="mock-body mock-body--panel">
+    <div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      
+    </div>
+    <div class="panel-frame">
+      <div class="mock-panel-chrome" data-mock><span>Bluff</span><svg class="mock-panel-chrome__close" aria-hidden="true"><use href="#x"/></svg></div>
+      <div class="panel">
+        <div class="panel__header">
+          <span class="wordmark">Bluff</span>
+          <a class="link" href="#settings">Settings</a>
+        </div>
+        <div class="panel__body">
+          <p class="status"><span class="marker"></span>Not listening</p>
+          <div class="tab">
+            <p class="tab__eyebrow">Bluff cannot listen to this tab yet</p>
+            <p class="tab__title">Harbour Street bypass: public meeting</p>
+            <p class="tab__host">stream.example</p>
+          </div>
+          <p class="copy">To listen to this tab, click the Bluff icon in the toolbar. Chrome lets Bluff hear a tab only after you click the icon on it.</p>
+          <p class="note">This shows when the page in this tab has changed since you last clicked the icon.</p>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section class="notes">
+<h2>How it would work (design note, nothing is built)</h2>
+<ul>
+  <li><strong>Opening.</strong> The toolbar button keeps <code>action.onClicked</code>, with no popup and <code>openPanelOnActionClick</code> off. The handler calls <code>sidePanel.setOptions({ tabId, path, enabled: true })</code> and then <code>sidePanel.open({ tabId })</code> with no <code>await</code> before it, so the click still counts. The default panel is disabled, so the panel belongs to that tab: Chrome hides it on other tabs and shows it again on return. <code>open()</code> “may only be called in response to a user action” and needs Chrome 116 (<a href="https://developer.chrome.com/docs/extensions/reference/api/sidePanel">https://developer.chrome.com/docs/extensions/reference/api/sidePanel</a>). Per-tab options “will only apply to the tab with this id” (same page).</li>
+  <li><strong>Why per tab.</strong> Starting uses <code>tabCapture.getMediaStreamId({ targetTabId })</code>, which works only for “tabs for which the extension has been granted the activeTab permission” (<a href="https://developer.chrome.com/docs/extensions/reference/api/tabCapture">https://developer.chrome.com/docs/extensions/reference/api/tabCapture</a>). activeTab comes from “Executing an action” and a few other gestures, not from a click inside the panel, and it “is revoked when the user navigates away or closes the tab” (<a href="https://developer.chrome.com/docs/extensions/develop/concepts/activeTab">https://developer.chrome.com/docs/extensions/develop/concepts/activeTab</a>). State g covers that last case.</li>
+  <li><strong>Flags.</strong> Newest at the top. They live only in the panel’s memory and go when the panel closes, as in state e. “Jump to” sets the video’s time through the same page script as the nudge (10-nudge.html).</li>
+  <li><strong>Permissions.</strong> New: <code>sidePanel</code>, which “Gives access to the chrome.sidePanel API.” The permissions list gives it no install warning (<a href="https://developer.chrome.com/docs/extensions/reference/permissions-list">https://developer.chrome.com/docs/extensions/reference/permissions-list</a>). Unchanged: <code>tabCapture</code>, <code>activeTab</code> (it “displays no warning message during installation”, <a href="https://developer.chrome.com/docs/extensions/develop/concepts/activeTab">https://developer.chrome.com/docs/extensions/develop/concepts/activeTab</a>), <code>scripting</code>, <code>offscreen</code>, <code>identity</code> and <code>storage</code>. The popup (<code>default_popup</code>) would go. No host permissions.</li>
+  <li><strong>Contrast.</strong> No new colour pairing in the panel: it uses the popup’s and the callout’s tokens. Figures are in the commit report.</li>
+</ul>
+</section>
+</body>
+</html>

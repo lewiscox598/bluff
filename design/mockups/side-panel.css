@@ -1,0 +1,686 @@
+/*
+    Shared by 09-side-panel.html and 10-nudge.html. The panel reuses the popup's anatomy (02-popup.html)
+    and the flag reuses the callout's (01-callout.html): Possible + name, italic serif quote with an ochre
+    rule, sans reason, confidence marker; lower confidence is a dashed rule, a hollow marker and the words.
+    No new colour tokens. Classes starting "mock-" draw the browser and the placeholder page, not the product.
+  */
+
+  /* The browser window, mockup only: a neutral toolbar, the page, and Chrome's side panel on the right. */
+  .mock-window {
+    display: grid;
+    grid-template-rows: var(--mock-toolbar-height) 1fr;
+    width: var(--mock-window-width);
+    height: var(--mock-window-height);
+    overflow: hidden;
+    border: var(--border-width) solid var(--border);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+
+  .mock-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-4);
+    border-bottom: var(--border-width) solid var(--border);
+    background-color: var(--muted);
+  }
+
+  .mock-address {
+    flex-grow: 1;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-full);
+    background-color: var(--card);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  /* The extension's toolbar button with its badge (action.setBadgeText). */
+  .mock-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius-full);
+    color: var(--foreground);
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    font-weight: var(--weight-semibold);
+  }
+
+  .mock-action--open {
+    background-color: var(--accent);
+  }
+
+  .badge {
+    position: absolute;
+    top: 0;
+    right: calc(var(--space-1) * -1);
+    min-width: var(--space-4);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-full);
+    background-color: var(--badge-background);
+    color: var(--badge-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-semibold);
+    line-height: var(--space-4);
+    text-align: center;
+  }
+
+  .mock-body {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .mock-body--panel {
+    grid-template-columns: 1fr var(--panel-width);
+  }
+
+  .mock-page {
+    position: relative;
+    min-width: 0;
+    padding: var(--space-6) var(--space-8);
+    overflow: hidden;
+  }
+
+  /* The placeholder page keeps its content at one width, with or without the panel open. */
+  .mock-page > :not(.nudge) {
+    max-width: var(--mock-content-width);
+  }
+
+  .mock-site {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: var(--mock-site-header);
+    margin-bottom: var(--space-4);
+  }
+
+  .mock-site__logo {
+    width: var(--space-24);
+    height: var(--space-4);
+    border-radius: var(--radius-sm);
+    background-color: var(--border);
+  }
+
+  .mock-site__nav {
+    width: var(--space-16);
+    height: var(--space-2-5);
+    border-radius: var(--radius-sm);
+    background-color: var(--border);
+  }
+
+  .mock-player {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: var(--mock-frame-ratio);
+    background-image: linear-gradient(to bottom right, var(--mock-video-from), var(--mock-video-to));
+  }
+
+  .mock-player__art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--mock-video-shape);
+  }
+
+  .mock-player__label {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    color: var(--mock-video-label);
+    font-size: var(--text-sm);
+  }
+
+  .mock-controls {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: var(--mock-controls-height);
+    padding: 0 var(--space-4);
+    box-sizing: border-box;
+    background-color: var(--mock-controls-bg);
+    color: var(--mock-controls-fg);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mock-controls__icon {
+    flex-shrink: 0;
+    width: var(--space-5);
+    height: var(--space-5);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linejoin: round;
+  }
+
+  .mock-controls__scrub {
+    flex-grow: 1;
+    height: var(--mock-scrub-height);
+    border-radius: var(--radius-full);
+    background-color: var(--mock-scrub-track);
+  }
+
+  .mock-controls__played {
+    width: var(--mock-scrub-played);
+    height: 100%;
+    border-radius: var(--radius-full);
+    background-color: var(--mock-controls-fg);
+  }
+
+  .mock-title {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+  }
+
+  .mock-meta {
+    margin: var(--space-1) 0 0;
+    color: var(--muted-foreground);
+  }
+
+  /* Full screen: the player fills the window and the browser's toolbar is gone. */
+  .mock-window--fullscreen {
+    grid-template-rows: 1fr;
+  }
+
+  .mock-window--fullscreen .mock-player {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  /* Chrome draws the side panel's own header (extension name, close). Neutral stand-in. */
+  .mock-panel-chrome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--mock-panel-chrome-height);
+    padding: 0 var(--space-3);
+    border-bottom: var(--border-width) solid var(--border);
+    background-color: var(--muted);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  .mock-panel-chrome__close {
+    width: var(--callout-icon-size);
+    height: var(--callout-icon-size);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linecap: round;
+  }
+
+  /* The side panel: the extension's own page, Chrome sets its width. */
+  .panel-frame {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-left: var(--border-width) solid var(--border);
+    background-color: var(--background);
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    padding: var(--space-4);
+    overflow: hidden;
+    color: var(--foreground);
+  }
+
+  .panel__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .panel__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .wordmark {
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  .heading {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+    line-height: var(--leading-tight);
+  }
+
+  .subheading {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+  }
+
+  .copy {
+    margin: 0;
+  }
+
+  .note {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-weight: var(--weight-semibold);
+  }
+
+  .status--live {
+    justify-content: space-between;
+    padding: var(--space-2-5) var(--space-3);
+    border: var(--border-width) solid var(--annotation);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+  }
+
+  .status__label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .status__time {
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-normal);
+  }
+
+  .marker {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: var(--status-marker-size);
+    height: var(--status-marker-size);
+    border: var(--focus-width) solid var(--muted-foreground);
+    border-radius: var(--radius-full);
+  }
+
+  .marker--live {
+    border-color: var(--annotation);
+    background-color: var(--annotation);
+  }
+
+  .tab {
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .tab__eyebrow {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  .tab__title {
+    margin: var(--space-0-5) 0 0;
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-tight);
+  }
+
+  .tab__host {
+    margin: var(--space-0-5) 0 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  .button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    min-height: var(--control-height);
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-width) solid transparent;
+    border-radius: var(--radius-md);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-tight);
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .button--primary {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  .button--outline {
+    border-color: var(--input);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .button--small {
+    min-height: var(--target-min);
+    padding: var(--space-1) var(--space-2-5);
+    font-size: var(--text-xs);
+  }
+
+  .button__stop {
+    width: var(--stop-icon-size);
+    height: var(--stop-icon-size);
+    border-radius: var(--space-0-5);
+    background-color: currentColor;
+  }
+
+  .link {
+    display: inline-block;
+    min-height: var(--target-min);
+    box-sizing: border-box;
+    padding: var(--space-1) 0;
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+    text-decoration: underline;
+    text-decoration-thickness: var(--border-width);
+    text-underline-offset: var(--space-0-5);
+  }
+
+  .problem {
+    margin: 0;
+    padding: var(--space-2-5) var(--space-3);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-md);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  /* The list of flags, newest at the top. Kept until the panel closes. */
+  .flags__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: var(--space-1) 0 0;
+  }
+
+  .flags__count {
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .flags {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .flags__empty {
+    margin: 0;
+    padding: var(--space-4) var(--space-3);
+    border: var(--border-width) dashed var(--border);
+    border-radius: var(--radius-md);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+
+  .flag {
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--border);
+    border-radius: var(--radius-lg);
+    background-color: var(--card);
+    color: var(--card-foreground);
+  }
+
+  .flag--new {
+    border-color: var(--callout-border);
+  }
+
+  .flag__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .flag__time {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-tight);
+  }
+
+  .flag__title {
+    margin: var(--space-0-5) 0 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-normal);
+    line-height: var(--leading-tight);
+  }
+
+  .flag__name {
+    font-weight: var(--weight-semibold);
+  }
+
+  .flag__dismiss {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--callout-dismiss-size);
+    height: var(--callout-dismiss-size);
+    margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted-foreground);
+  }
+
+  .icon {
+    width: var(--callout-icon-size);
+    height: var(--callout-icon-size);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--icon-stroke);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .flag__quote {
+    margin: var(--space-1-5) 0 0;
+    padding-left: var(--space-2-5);
+    border-left: var(--callout-rule-width) solid var(--annotation);
+    font-family: var(--font-serif);
+    font-size: var(--text-base);
+    font-style: italic;
+    line-height: var(--leading-tight);
+  }
+
+  .flag__reason {
+    margin: var(--space-2) 0 0;
+  }
+
+  .flag__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+  }
+
+  .flag__confidence {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--leading-tight);
+  }
+
+  .flag__marker {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: var(--callout-marker-size);
+    height: var(--callout-marker-size);
+    border: var(--space-0-5) solid var(--annotation);
+    border-radius: var(--radius-full);
+    background-color: var(--annotation);
+  }
+
+  .flag--lower .flag__quote {
+    border-left-style: dashed;
+  }
+
+  .flag--lower .flag__marker {
+    background-color: transparent;
+  }
+
+  /* The nudge: a small pill at the top right of the page, in a shadow root like the callout. */
+  .nudge {
+    position: absolute;
+    top: var(--callout-edge-gap);
+    right: var(--callout-edge-gap);
+    z-index: var(--z-overlay);
+    display: inline-flex;
+    align-items: center;
+    border: var(--border-width) solid var(--callout-border);
+    border-radius: var(--radius-full);
+    background-color: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--callout-shadow);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-tight);
+  }
+
+  .nudge__open {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--callout-dismiss-size);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nudge__dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--callout-dismiss-size);
+    height: var(--callout-dismiss-size);
+    margin-right: var(--space-1);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--muted-foreground);
+  }
+
+  .nudge .flag__marker {
+    width: var(--callout-marker-size);
+  }
+
+  /* Shared focus treatment, matching the callout's dismiss button. .is-focus-demo shows it in a still. */
+  a:focus-visible,
+  button:focus-visible,
+  .is-focus-demo {
+    outline: var(--focus-width) solid var(--ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* Mockup only: the page holding each state, and the notes. */
+  :root {
+    --panel-width: var(--popup-width);
+    /* The badge colour pair is passed to action.setBadgeBackgroundColor and setBadgeTextColor.
+       It is the light annotation and card colours, so no new token: one pair serves both themes. */
+    --badge-background: #9a5508;
+    --badge-foreground: #fffdf9;
+    --mock-window-width: 1440px;
+    --mock-window-height: 912px;
+    --mock-toolbar-height: 48px;
+    --mock-site-header: 32px;
+    --mock-panel-chrome-height: 36px;
+    --mock-content-width: 1016px;
+  }
+
+  body {
+    margin: 0;
+    padding: var(--mock-page-gap);
+    background-color: var(--muted);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-2xl);
+    font-weight: var(--weight-semibold);
+  }
+
+  .state {
+    margin: var(--mock-page-gap) 0 0;
+    color: var(--foreground);
+  }
+
+  .state__label {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-base);
+    font-weight: var(--weight-medium);
+  }
+
+  .notes {
+    max-width: var(--site-measure);
+    margin: var(--mock-page-gap) 0 0;
+    font-size: var(--text-sm);
+    line-height: var(--leading-relaxed);
+  }
+
+  .notes h2 {
+    margin: var(--space-6) 0 var(--space-2);
+    font-size: var(--text-lg);
+  }
+
+  .notes code {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }

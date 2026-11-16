@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nudge mockup</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="side-panel.css">
+</head>
+<body>
+<h1>Nudge: states</h1>
+<!-- Elements marked data-draft="legal" hold draft wording for Lewis, who owns legal sign-off. Sample quotes are invented and attributed to nobody. Static mockup: nothing here captures audio. -->
+<svg width="0" height="0" hidden>
+  <symbol id="art" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+    <rect x="250" y="400" width="170" height="320"/>
+    <circle cx="335" cy="320" r="62"/>
+    <rect x="700" y="400" width="170" height="320"/>
+    <circle cx="785" cy="320" r="62"/>
+  </symbol>
+  <symbol id="x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="jump" viewBox="0 0 16 16"><path d="M3 8h9M8 4l4 4-4 4"/></symbol>
+  <symbol id="play" viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z"/></symbol>
+  <symbol id="volume" viewBox="0 0 20 20"><path d="M3 8v4h3l4 3V5L6 8zM13 7.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="captions" viewBox="0 0 20 20"><path d="M3 5h14v10H3zM6 9h4M6 12h8"/></symbol>
+  <symbol id="expand" viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></symbol>
+</svg>
+<section class="state light">
+  <h2 class="state__label">One new flag, panel closed, light</h2>
+  <div class="mock-window" id="one-light"><div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action" aria-label="Bluff">B<span class="badge">1</span></span>
+    </div><div class="mock-body"><div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      <div class="nudge" role="status" aria-live="polite">
+        <button class="nudge__open" type="button" aria-label="1 new flag, open Bluff"><span class="flag__marker"></span>1 new flag</button>
+        <button class="nudge__dismiss" type="button" aria-label="Dismiss"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+      </div>
+    </div></div></div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">One new flag, panel closed, dark</h2>
+  <div class="mock-window" id="one-dark"><div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action" aria-label="Bluff">B<span class="badge">1</span></span>
+    </div><div class="mock-body"><div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      <div class="nudge" role="status" aria-live="polite">
+        <button class="nudge__open" type="button" aria-label="1 new flag, open Bluff"><span class="flag__marker"></span>1 new flag</button>
+        <button class="nudge__dismiss" type="button" aria-label="Dismiss"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+      </div>
+    </div></div></div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">Count grows to three, with the focus state on the pill, light</h2>
+  <div class="mock-window" id="three-light"><div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action" aria-label="Bluff">B<span class="badge">3</span></span>
+    </div><div class="mock-body"><div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      <div class="nudge" role="status" aria-live="polite">
+        <button class="nudge__open is-focus-demo" type="button" aria-label="3 new flags, open Bluff"><span class="flag__marker"></span>3 new flags</button>
+        <button class="nudge__dismiss" type="button" aria-label="Dismiss"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+      </div>
+    </div></div></div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">Count grows to three, with the focus state on the pill, dark</h2>
+  <div class="mock-window" id="three-dark"><div class="mock-toolbar" data-mock>
+      <span class="mock-address">stream.example/meeting</span>
+      <span class="mock-action" aria-label="Bluff">B<span class="badge">3</span></span>
+    </div><div class="mock-body"><div class="mock-page">
+      <div class="mock-site" data-mock><span class="mock-site__logo"></span><span class="mock-site__nav"></span><span class="mock-site__nav"></span></div>
+      <div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:04</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div>
+      <p class="mock-title" data-mock>Harbour Street bypass: public meeting</p>
+      <p class="mock-meta" data-mock>Placeholder page, recorded meeting</p>
+      <div class="nudge" role="status" aria-live="polite">
+        <button class="nudge__open is-focus-demo" type="button" aria-label="3 new flags, open Bluff"><span class="flag__marker"></span>3 new flags</button>
+        <button class="nudge__dismiss" type="button" aria-label="Dismiss"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+      </div>
+    </div></div></div>
+</section>
+
+<section class="state light">
+  <h2 class="state__label">Full screen: no nudge, the count waits for exit, light</h2>
+  <div class="mock-window mock-window--fullscreen" id="fullscreen-light"><div class="mock-body"><div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:20</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div></div></div>
+</section>
+
+<section class="state dark">
+  <h2 class="state__label">Full screen: no nudge, the count waits for exit, dark</h2>
+  <div class="mock-window mock-window--fullscreen" id="fullscreen-dark"><div class="mock-body"><div class="mock-player" data-mock>
+        <svg class="mock-player__art" aria-hidden="true"><use href="#art"/></svg>
+        <span class="mock-player__label">Placeholder video</span>
+        <div class="mock-controls" aria-hidden="true">
+          <svg class="mock-controls__icon"><use href="#play"/></svg><span>12:20</span>
+          <div class="mock-controls__scrub"><div class="mock-controls__played"></div></div>
+          <span>31:40</span>
+          <svg class="mock-controls__icon"><use href="#volume"/></svg>
+          <svg class="mock-controls__icon"><use href="#captions"/></svg>
+          <svg class="mock-controls__icon"><use href="#expand"/></svg>
+        </div>
+      </div></div></div>
+</section>
+
+<section class="notes">
+<h2>How it would work (design note, nothing is built)</h2>
+<ul>
+  <li><strong>When.</strong> The pill shows only while Bluff is listening, the side panel is closed and a flag has arrived. It sits at the top right of the page, 16 px in, the same gap as the callout. It is fixed to the window, not to the video, so it never covers the middle of the video. On pages where the video fills the full width it can sit over the video’s top right corner.</li>
+  <li><strong>Count.</strong> The count says how many flags arrived since the panel was last open: “1 new flag”, then “2 new flags” and so on. Clicking the pill opens the panel and clears the count. The × hides the pill until the next flag. The flags themselves are kept in the panel either way.</li>
+  <li><strong>Full screen (recommended).</strong> No nudge in full screen. The count waits and the pill appears with the total when full screen ends. The page script can tell from <code>document.fullscreenElement</code> and the <code>fullscreenchange</code> event.</li>
+  <li><strong>Backup: the badge.</strong> The same count shows on the toolbar button with <code>action.setBadgeText</code>, which needs no permission (<a href="https://developer.chrome.com/docs/extensions/reference/api/action">https://developer.chrome.com/docs/extensions/reference/api/action</a>). The badge is the only nudge when the pill cannot be shown, for example after a full page load in that tab (see below). The badge colours are #9a5508 with #fffdf9 text in both themes, the light annotation and card colours, so no new token. This is the one new colour pairing: the count reaches 5.62:1. The badge shape reaches 4.84:1 against the mock light toolbar but only 2.53:1 against the mock dark one. The number carries the meaning, so this passes, but Chrome’s own toolbar colours were not measured.</li>
+  <li><strong>How the pill gets on the page.</strong> The pill is drawn in a shadow root by a script that <code>chrome.scripting.executeScript</code> injects into the tab on the same click that opens the panel. The click’s activeTab grant allows this with no host permissions (<a href="https://developer.chrome.com/docs/extensions/develop/concepts/activeTab">https://developer.chrome.com/docs/extensions/develop/concepts/activeTab</a>). The grant “is revoked when the user navigates away or closes the tab”, so after a full page load the pill cannot come back until the icon is clicked again. The badge still counts.</li>
+  <li><strong>Opening the panel from the pill.</strong> The pill’s click goes to the service worker, which calls <code>sidePanel.open({ tabId })</code>. The sidePanel page lists “A user gesture on an extension page or content script” as allowed (<a href="https://developer.chrome.com/docs/extensions/reference/api/sidePanel">https://developer.chrome.com/docs/extensions/reference/api/sidePanel</a>). Whether the gesture survives the message from the page script to the service worker is not stated, so it needs a muted hosted check once built.</li>
+  <li><strong>Permissions.</strong> Nothing new for the pill. <code>scripting</code> is already in the manifest, because today’s callout is injected the same way (<code>injectOverlay</code> in background.js), and the permissions list gives it no install warning: it “Gives access to the chrome.scripting API.” (<a href="https://developer.chrome.com/docs/extensions/reference/permissions-list">https://developer.chrome.com/docs/extensions/reference/permissions-list</a>). The pill replaces the callout in that injected script. With <code>sidePanel</code> from 09 as the only new permission, there are no host permissions and no declared content scripts, so the install warning stays as it is today: the one <code>tabCapture</code> already brings.</li>
+  <li><strong>The badge today.</strong> The badge already shows “ON” while listening and “OFF” after a problem. With this design it would show the count of new flags while there are any, and “ON” otherwise.</li>
+</ul>
+</section>
+</body>
+</html>
