@@ -44,7 +44,7 @@ It shows your account name, the subscription's name and ID, any region rule, you
 
 ## Step 2: the sign-in tenant and its app registrations
 
-**On hold (2026-11-14).** Newcastle University blocks creating tenants, so 2b could not be done, and nothing was created. 2a is done. The rest is kept for when the sign-in provider is decided (plan task 2). Go on to step 3.
+**Status (2026-11-16).** Newcastle University blocked creating tenants on the student subscription, so you created the tenant yourself on your personal subscription (2b is done that way). 2a is done. Next: run the setup script, below, for 2c to 2i.
 
 This step sets up the sign-in service that Bluff's customers will use, Microsoft Entra External ID.
 - **A separate directory.** It is a new directory of Bluff's own, separate from the Newcastle University directory, and only linked to your student subscription for billing. Nothing is created inside the university directory.
@@ -84,11 +84,38 @@ The tenant has to be linked to a resource group, so create Bluff's first.
 - Copy the exact message and paste it back to Claude Code.
 - Do not ask the university for permission, and do not try another directory or the trial.
 
-### 2c. Switch into the new tenant
+### 2c to 2i. Run the setup script in Cloud Shell (no portal clicks)
+
+The tenant exists: **Bluff**, on your personal subscription "Azure subscription 1" (`4c922946-95e3-47c2-ac71-2772b9e01669`), resource group `rg-bluff-auth`. You created it, so you are its Global Administrator.
+
+`infra/entra-setup.sh` does 2c to 2i for you, through Microsoft Graph:
+- It creates the three app registrations, the API's `audio.stream` scope, the extension's admin consent and the SignUpSignIn user flow.
+- It finds anything that already exists by name and reuses it, so running it twice is safe.
+- It creates no secret and no Azure resource, and costs nothing.
+
+1. Open https://shell.azure.com and choose **Bash**.
+2. Upload `infra/entra-setup.sh`: choose **Manage files > Upload**. Then run the line below, with the tenant's domain (for example `bluffcustomers.onmicrosoft.com`) or its tenant ID:
+   ```
+   bash entra-setup.sh <tenant domain or ID>
+   ```
+   Upload the file rather than pasting its text: the script asks you a question, and pasted lines would answer it.
+3. It may show a device code: open the address it gives, enter the code, and sign in as the account that created the tenant.
+4. It shows the tenant's name. If it says **Bluff**, type `yes`.
+5. Paste back everything between `=== Paste everything` and `=== end ===`. None of it is secret.
+
+If it prints **STOP: paste this back to Claude Code**, paste back the lines above that, and do nothing else.
+
+To see what it would do without changing anything, run `DRY_RUN=1 bash entra-setup.sh <tenant>` first.
+
+### Fallback: the manual steps (only if Claude Code asks)
+
+These are the same steps by hand in the Entra admin centre.
+
+#### 2c. Switch into the new tenant
 
 Choose the **Settings** cog at the top right, then **Directories + subscriptions**. Find **Bluff customers** in the list and choose **Switch**. Everything from here on happens inside Bluff customers. Check its name shows at the top right before you go on.
 
-### 2d. The sign-up and sign-in flow
+#### 2d. The sign-up and sign-in flow
 
 1. Go to **Entra ID > External Identities > User flows**, and choose **New user flow**.
 2. Fill in:
@@ -96,7 +123,7 @@ Choose the **Settings** cog at the top right, then **Directories + subscriptions
    - **Identity providers:** tick **Email Accounts** and choose **Email with password**.
 3. Choose **Create**.
 
-### 2e. Register the API
+#### 2e. Register the API
 
 1. Go to **Entra ID > App registrations > New registration**.
 2. Fill in:
@@ -116,7 +143,7 @@ Choose the **Settings** cog at the top right, then **Directories + subscriptions
 6. Open **Manifest**. Find `"requestedAccessTokenVersion"`, change its value to `2` (no quotes), and choose **Save**. This makes the sign-in tokens use the current format.
 7. Open **Owners** and check your account is listed. If not, add yourself.
 
-### 2f. Register the extension
+#### 2f. Register the extension
 
 1. Go to **App registrations > New registration**.
 2. Fill in:
@@ -131,7 +158,7 @@ Choose the **Settings** cog at the top right, then **Directories + subscriptions
 5. Choose **Grant admin consent for Bluff customers**, then **Yes**. Choose **Refresh**: the status should say **Granted**.
 6. Do not create anything under **Certificates & secrets**. The extension must not have a secret.
 
-### 2g. Register the site
+#### 2g. Register the site
 
 1. Go to **App registrations > New registration**.
 2. Fill in:
@@ -142,12 +169,12 @@ Choose the **Settings** cog at the top right, then **Directories + subscriptions
 
 Do not create a secret now. The site's secret is made in a later task and goes straight into Key Vault.
 
-### 2h. Connect the apps to the sign-in flow
+#### 2h. Connect the apps to the sign-in flow
 
 1. Go to **Entra ID > External Identities > User flows**, and open **SignUpSignIn**.
 2. Open **Applications**, choose **Add application**, tick **Bluff extension** and **Bluff site**, then choose **Select**.
 
-### 2i. Paste back
+#### 2i. Paste back
 
 None of these are secrets. Copy them into Claude Code:
 - **Tenant ID:** the **Tenant ID** on **Entra ID > Overview**.
@@ -164,7 +191,7 @@ Claude Code will tell you when this is ready.
 2. **Sign in.** Open `chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf/signin-test.html` and choose **Sign in**. Sign up with your own email address the first time. This creates a customer account in Bluff customers, not in the university.
 3. **Renew silently.** Choose **Renew silently**. It should succeed without showing a window.
 4. **Paste back** the text the page shows. It shows no token or password.
-5. **Check the token.** Choose **Copy access token**, then in Terminal run the check below, with the values from 2i:
+5. **Check the token.** Choose **Copy access token**, then in Terminal run the check below, with the values the script printed (or from 2i):
    ```
    cd ~/Desktop/bluff/proxy
    pbpaste | node check-token.js '<metadata address>' <Bluff API client ID>
