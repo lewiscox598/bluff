@@ -50,6 +50,13 @@ BEGIN
 END
 $$;
 
+-- "To alter the owner, you must be able to SET ROLE to the new owning role, and that role must have CREATE
+-- privilege on the function's schema." (https://www.postgresql.org/docs/current/sql-alterfunction.html)
+-- bluff_signin gets CREATE on public for this one statement only, inside this migration's transaction, and
+-- loses it straight after: "revoking this privilege will not alter the existence or location of existing
+-- objects" (https://www.postgresql.org/docs/current/ddl-priv.html). signin.live.js checks it is gone.
+GRANT CREATE ON SCHEMA public TO bluff_signin;
 ALTER FUNCTION sign_in_user(text) OWNER TO bluff_signin;
+REVOKE CREATE ON SCHEMA public FROM bluff_signin;
 REVOKE ALL ON FUNCTION sign_in_user(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sign_in_user(text) TO bluff_app;

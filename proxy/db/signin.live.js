@@ -55,6 +55,7 @@ test('bluff_app still cannot create a subscription itself, and only bluff_app ma
   const grants = await app.query("SELECT has_function_privilege('public', 'sign_in_user(text)', 'EXECUTE') AS public_can, "
     + "(SELECT prosecdef FROM pg_proc WHERE proname = 'sign_in_user') AS definer, "
     + "(SELECT rolname FROM pg_roles r JOIN pg_proc p ON p.proowner = r.oid WHERE p.proname = 'sign_in_user') AS owner, "
-    + "(SELECT rolcanlogin FROM pg_roles WHERE rolname = 'bluff_signin') AS owner_logs_in");
-  assert.deepEqual(grants.rows[0], { public_can: false, definer: true, owner: 'bluff_signin', owner_logs_in: false });
+    + "(SELECT rolcanlogin FROM pg_roles WHERE rolname = 'bluff_signin') AS owner_logs_in, "
+    + "has_schema_privilege('bluff_signin', 'public', 'CREATE') AS owner_can_create");
+  assert.deepEqual(grants.rows[0], { public_can: false, definer: true, owner: 'bluff_signin', owner_logs_in: false, owner_can_create: false });
 });

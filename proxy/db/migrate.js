@@ -22,6 +22,43 @@ export function scramVerifier(password, salt = crypto.randomBytes(16), iteration
   return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
+// A migration file split into its statements, so a failure can say which one (task P3-09b). Semicolons
+// inside quotes ('…', "…"), dollar quotes ($$…$$, $tag$…$tag$) and comments (-- …, /* … */) do not split.
+// Each piece keeps the line it starts on. Empty pieces (only comments or space) are dropped.
+export function splitStatements(sql) {
+  const out = [];
+  let start = 0;
+  let i = 0;
+  const push = (end) => {
+    const text = sql.slice(start, end);
+    // Leading space and comments are not part of the statement's place in the file.
+    const lead = text.match(/^(?:\s+|--[^\n]*|\/\*[\s\S]*?\*\/)*/)[0];
+    if (text.slice(lead.length).trim()) {
+      out.push({ line: sql.slice(0, start + lead.length).split('\n').length, text: text.slice(lead.length).trim() });
+    }
+    start = end + 1;
+  };
+  while (i < sql.length) {
+    const c = sql[i];
+    if (c === '-' && sql[i + 1] === '-') { i = sql.indexOf('\n', i); if (i === -1) i = sql.length; continue; }
+    if (c === '/' && sql[i + 1] === '*') { const end = sql.indexOf('*/', i + 2); i = end === -1 ? sql.length : end + 2; continue; }
+    if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < sql.length && !(sql[j] === c && sql[j + 1] !== c)) j += sql[j] === c ? 2 : 1;
+      i = j + 1;
+      continue;
+    }
+    if (c === '$') {
+      const tag = sql.slice(i).match(/^\$[A-Za-z_]*\$/);
+      if (tag) { const end = sql.indexOf(tag[0], i + tag[0].length); i = end === -1 ? sql.length : end + tag[0].length; continue; }
+    }
+    if (c === ';') push(i);
+    i += 1;
+  }
+  push(sql.length);
+  return out;
+}
+
 async function main() {
   const db = client(process.env.BLUFF_DB_ADMIN_USER, process.env.BLUFF_DB_ADMIN_PASSWORD);
   await db.connect();
@@ -32,14 +69,22 @@ async function main() {
     for (const file of fs.readdirSync(DIR).filter((f) => /^\d{3}_[a-z0-9_]+\.sql$/.test(f)).sort()) {
       if (applied.has(file)) { console.log(`kept     ${file}`); continue; }
       const sql = fs.readFileSync(path.join(DIR, file), 'utf8');
+      const statements = splitStatements(sql);
       await db.query('BEGIN');
+      let current = null;
       try {
-        await db.query(sql);
+        for (const statement of statements) {
+          current = statement;
+          await db.query(statement.text);
+        }
+        current = null;
         await db.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
         await db.query('COMMIT');
       } catch (error) {
         await db.query('ROLLBACK').catch(() => {});
-        throw new Error(`${file} failed and was rolled back: ${error.message}`);
+        // Which statement failed: its number, its line in the file and its first line, which holds no secret.
+        const where = current ? ` at statement ${statements.indexOf(current) + 1} of ${statements.length} (line ${current.line}: ${current.text.split('\n')[0].slice(0, 100)})` : '';
+        throw new Error(`${file} failed${where} and was rolled back: ${error.message}`);
       }
       console.log(`applied  ${file}`);
     }
