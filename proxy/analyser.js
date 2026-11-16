@@ -295,11 +295,13 @@ export function contextAround(text, quote, max = CONTEXT_CHARS) {
 // Ready text can still be revised by Scribe. A flag whose quote came from partial text and has gone
 // from a later partial, or from the committed text, is retracted through onRetract and logged.
 // showText: include quote text in log lines. Off in production (task P3-05), where logs hold no transcript.
-// now: the clock for the window and the call spacing; the offline scoring harness replays speech on its own
-// clock (eval/score-transcript.js).
+// now and timers: the clock for the window and the call spacing, and the timers that wait on it. The
+// offline scoring harness replays speech on its own clock (eval/score-transcript.js), so it passes timers
+// that run on that clock too: a real setTimeout measured against a replay clock that only moves when the
+// next sentence is fed would wait for ever.
 export function createAnalyser({
   onFlags, onRetract = () => {}, run = analyse, log = console.log, intervalMs = MIN_INTERVAL_MS, windowMs = WINDOW_MS,
-  showText = true, now = () => Date.now(),
+  showText = true, now = () => Date.now(), timers = { set: setTimeout, clear: clearTimeout },
 } = {}) {
   const seen = new Map();
   let segments = [];
@@ -361,7 +363,7 @@ export function createAnalyser({
     if (closed || inFlight || timer || version === analysedVersion) return;
     const wait = lastCallAt + intervalMs - now();
     if (wait > 0) {
-      timer = setTimeout(() => { timer = null; schedule(); }, wait);
+      timer = timers.set(() => { timer = null; schedule(); }, wait);
     } else {
       call();
     }
@@ -408,7 +410,7 @@ export function createAnalyser({
     },
     close() {
       closed = true;
-      clearTimeout(timer);
+      timers.clear(timer);
       timer = null;
     },
   };

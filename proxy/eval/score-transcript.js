@@ -13,11 +13,14 @@
 //   --show-quotes           also print each candidate's quote (local review only; off by default)
 //   --segment-sentences <n> sentences per committed segment (default 2, as Scribe commits at short pauses)
 //   --words-per-second <n>  the speaking rate the replay assumes (default 2.5)
+//   --max-minutes <n>       stop the whole run after this many minutes of wall time (default 240)
+// Progress goes to stderr every 20 calls: calls made and the spend so far (counts only).
 //
 // How it replays: the transcript is split into sentences with the session's own splitter. Each sentence is
 // "spoken" on a replay clock at the speaking rate and fed to the session's own analyser (createAnalyser)
 // and ready-text code (createReadyText) exactly as session.js does with Scribe's partials, so the analyser
-// builds the same 30-second rolling windows and keeps its own call spacing on that clock. Calls also stay
+// builds the same 30-second rolling windows and keeps its own call spacing on that clock, with timers that
+// run on that clock too (a real timer measured against the replay clock would wait for ever). Calls also stay
 // at least MIN_INTERVAL_MS apart in real time, one at a time. Each call is the real analyse(), so the same
 // model, prompt, dedupe and floor apply; the raw candidates are read from the model's own answer before
 // the floor.
@@ -78,18 +81,32 @@ const words = (s) => s.split(/\s+/).filter(Boolean).length;
 // Replays one transcript. client: the Anthropic client (a fake in tests). budget: shared by the run.
 // onCandidate(candidate) is told of each raw candidate, with its quote and window, for --candidates-out
 // and --show-quotes only.
+// intervalMs: the analyser's spacing on the replay clock, as live. realIntervalMs: the spacing in real time
+// between model calls (the 2 s cap). deadline: a wall-clock time (ms) after which the run stops.
+// onCall(calls, costUsd) is told after each call, for the progress line.
 export async function scoreTranscript(text, {
-  client, budget, segmentSentences = 2, wordsPerSecond = 2.5, intervalMs = MIN_INTERVAL_MS, onCandidate = quiet,
+  client, budget, segmentSentences = 2, wordsPerSecond = 2.5, intervalMs = MIN_INTERVAL_MS, realIntervalMs = MIN_INTERVAL_MS,
+  onCandidate = quiet, onCall = quiet, deadline = Infinity,
 }) {
   const tally = createTally();
   const seenAt = new Map(FLOORS.map((x) => [x, new Map()])); // each floor dedupes on its own
   let clock = 0;
   let lastStart = -Infinity;
+  let inCall = false;
+  const timeUp = () => Date.now() > deadline;
+  // Timers on the replay clock: the analyser's wait for its next call slot. settle() moves the clock on to
+  // the earliest one and runs it, so a wait costs no real time.
+  const waiting = [];
+  const timers = {
+    set: (fn, ms) => { const t = { due: clock + Math.max(0, ms), fn }; waiting.push(t); return t; },
+    clear: (t) => { const i = waiting.indexOf(t); if (i !== -1) waiting.splice(i, 1); },
+  };
 
   // One analyser call: spaced in real time, capped by the budget, and recorded before the floor.
   const run = async (input, options) => {
-    if (!budget.allows()) return [];
-    const wait = lastStart + intervalMs - Date.now();
+    if (!budget.allows() || timeUp()) return [];
+    inCall = true;
+    const wait = lastStart + realIntervalMs - Date.now();
     if (wait > 0) await sleep(wait);
     lastStart = Date.now();
     let response = null;
@@ -117,16 +134,30 @@ export async function scoreTranscript(text, {
     for (const floor of FLOORS) {
       for (const flag of validateFlags(candidates, input.text, seenAt.get(floor), quiet, { floor })) tally.addKept(floor, flag.fallacy);
     }
+    inCall = false;
+    onCall(tally.calls, tally.costUsd);
     return kept;
   };
 
-  const analyser = createAnalyser({ onFlags: quiet, run, log: quiet, intervalMs, showText: false, now: () => clock });
+  const analyser = createAnalyser({ onFlags: quiet, run, log: quiet, intervalMs, showText: false, now: () => clock, timers });
   const readiness = createReadyText();
-  const settle = async () => { while (analyser.busy && !budget.stopped) await sleep(10); };
+  // Until the analyser has nothing left to do: wait out a call in progress, or move the replay clock on to
+  // its next call slot and run that at once.
+  const settle = async () => {
+    while (analyser.busy && !budget.stopped && !timeUp()) {
+      if (!inCall && waiting.length) {
+        waiting.sort((a, b) => a.due - b.due);
+        const next = waiting.shift();
+        clock = Math.max(clock, next.due);
+        next.fn();
+      }
+      await sleep(inCall ? 5 : 0);
+    }
+  };
   const sentences = splitSentences(text.replace(/\s+/g, ' ')).map((s) => s.text);
-  for (let i = 0; i < sentences.length && !budget.stopped; i += segmentSentences) {
+  for (let i = 0; i < sentences.length && !budget.stopped && !timeUp(); i += segmentSentences) {
     const segment = sentences.slice(i, i + segmentSentences);
-    for (let j = 0; j < segment.length && !budget.stopped; j += 1) {
+    for (let j = 0; j < segment.length && !budget.stopped && !timeUp(); j += 1) {
       clock += (words(segment[j]) / wordsPerSecond) * 1000;
       const partial = segment.slice(0, j + 1).join(' ');
       analyser.setPartial(readiness.update(partial, clock), partial);
@@ -138,6 +169,7 @@ export async function scoreTranscript(text, {
     await settle();
   }
   analyser.close();
+  tally.timedOut = timeUp();
   return tally;
 }
 
@@ -174,9 +206,11 @@ export function fileLine(name, tally) {
   return `${path.basename(name)}: ${raw} raw candidates, ${kept} kept at the current floor ${CONFIDENCE_FLOOR}; ${costLine(tally)}`;
 }
 
-const VALUE_FLAGS = ['--max-cost-gbp', '--usd-per-gbp', '--candidates-out', '--segment-sentences', '--words-per-second'];
+const VALUE_FLAGS = ['--max-cost-gbp', '--usd-per-gbp', '--candidates-out', '--segment-sentences', '--words-per-second', '--max-minutes'];
 
-export async function main(argv, { client, write = (line) => console.log(line), intervalMs = MIN_INTERVAL_MS } = {}) {
+export async function main(argv, {
+  client, write = (line) => console.log(line), progress = (line) => console.error(line), realIntervalMs = MIN_INTERVAL_MS, intervalMs = MIN_INTERVAL_MS,
+} = {}) {
   const { options, files } = parseArgs(argv, VALUE_FLAGS);
   if (!files.length) {
     write('Usage: node --env-file=../.env eval/score-transcript.js [--max-cost-gbp 1] [--summary-only] [--candidates-out <path>] [--show-quotes] <transcript.txt> ...');
@@ -187,10 +221,14 @@ export async function main(argv, { client, write = (line) => console.log(line), 
   if (out) writeFileSync(out, '');
   if (!client) client = new (await import('@anthropic-ai/sdk')).default();
   const total = createTally();
+  const deadline = Date.now() + Number(options['--max-minutes'] ?? 240) * 60 * 1000;
+  let timedOut = false;
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
+    progress(`score: ${path.basename(file)}: started`);
     const tally = await scoreTranscript(text, {
-      client, budget, intervalMs,
+      client, budget, intervalMs, realIntervalMs, deadline,
+      onCall: (calls) => { if (calls % 20 === 0) progress(`score: ${path.basename(file)}: ${calls} calls, spent about £${budget.spentGbp.toFixed(4)}`); },
       segmentSentences: Number(options['--segment-sentences'] ?? 2), wordsPerSecond: Number(options['--words-per-second'] ?? 2.5),
       onCandidate: (c) => {
         if (out) appendFileSync(out, `${JSON.stringify({ file: path.basename(file), ...c })}\n`);
@@ -198,11 +236,13 @@ export async function main(argv, { client, write = (line) => console.log(line), 
       },
     });
     total.merge(tally);
+    progress(`score: ${path.basename(file)}: done, ${tally.calls} calls`);
     write(options['--summary-only'] ? fileLine(file, tally) : formatTable(tally, path.basename(file)));
-    if (budget.stopped) break;
+    timedOut = tally.timedOut;
+    if (budget.stopped || timedOut) break;
   }
   if (options['--summary-only'] || files.length > 1) write(formatTable(total, `all ${files.length} files`));
-  write(`spent about £${budget.spentGbp.toFixed(4)} of the £${(budget.capUsd / budget.usdPerGbp).toFixed(2)} cap${budget.stopped ? ': CAP REACHED, the run stopped early' : ''}`);
+  write(`spent about £${budget.spentGbp.toFixed(4)} of the £${(budget.capUsd / budget.usdPerGbp).toFixed(2)} cap${budget.stopped ? ': CAP REACHED, the run stopped early' : ''}${timedOut ? ': TIME LIMIT REACHED, the run stopped early' : ''}`);
   return 0;
 }
 

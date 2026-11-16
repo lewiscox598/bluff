@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { BANDS, FLOORS, bandOf, main as score, scoreTranscript } from './score-transcript.js';
+import { MIN_INTERVAL_MS } from '../analyser.js';
 import { JUDGE_BANDS, main as judgeMain, stratifiedSample } from './judge-sample.js';
 import { costUsd, createBudget } from './money.js';
 
@@ -44,7 +45,7 @@ test('confidences fall in the right band, lower bound included', () => {
 test('raw candidates are counted every time, kept flags once per floor after dedupe, and the cost adds up', async () => {
   const client = analyserClient([[A, 'false dilemma', 0.62], [B, 'ad hominem', 0.85]]);
   const budget = createBudget(1);
-  const tally = await scoreTranscript(TRANSCRIPT, { client, budget, intervalMs: 1, segmentSentences: 2 });
+  const tally = await scoreTranscript(TRANSCRIPT, { client, budget, realIntervalMs: 0, segmentSentences: 2 });
   assert.ok(tally.calls >= 3, `calls ${tally.calls}`);
   const rawA = tally.raw['false dilemma'][3];
   assert.ok(rawA >= 2, 'the same sentence is seen by several windows and counted each time');
@@ -60,7 +61,7 @@ test('raw candidates are counted every time, kept flags once per floor after ded
 test('the cost cap stops the run before the next call', async () => {
   const client = analyserClient([[A, 'false dilemma', 0.62]], { input_tokens: 5_000_000, output_tokens: 0 }); // $0.50 a call
   const budget = createBudget(0.3, 1.25); // $0.375
-  const tally = await scoreTranscript(TRANSCRIPT, { client, budget, intervalMs: 1 });
+  const tally = await scoreTranscript(TRANSCRIPT, { client, budget, realIntervalMs: 0 });
   assert.equal(tally.calls, 1);
   assert.equal(client.calls.length, 1);
   assert.equal(budget.stopped, true);
@@ -77,7 +78,7 @@ test('default output holds no transcript text; quotes only with --show-quotes; c
   const script = [[A, 'false dilemma', 0.62], [B, 'ad hominem', 0.85]];
   const lines = [];
   const out = join(f.dir, 'candidates.jsonl');
-  assert.equal(await score(['--candidates-out', out, f.paths[0]], { client: analyserClient(script), write: (l) => lines.push(l), intervalMs: 1 }), 0);
+  assert.equal(await score(['--candidates-out', out, f.paths[0]], { client: analyserClient(script), write: (l) => lines.push(l), realIntervalMs: 0 }), 0);
   const stdout = lines.join('\n');
   for (const word of SECRET_WORDS) assert.equal(stdout.includes(word), false, `"${word}" printed`);
   assert.match(stdout, /^false dilemma +0 +0 +0 +[1-9]/m);
@@ -88,17 +89,17 @@ test('default output holds no transcript text; quotes only with --show-quotes; c
   assert.ok(candidates[0].window.includes(candidates[0].quote));
 
   const shown = [];
-  await score(['--show-quotes', f.paths[0]], { client: analyserClient(script), write: (l) => shown.push(l), intervalMs: 1 });
+  await score(['--show-quotes', f.paths[0]], { client: analyserClient(script), write: (l) => shown.push(l), realIntervalMs: 0 });
   assert.ok(shown.join('\n').includes(A), '--show-quotes prints the quote');
 
-  await assert.rejects(score(['--candidates-out', new URL('./inside.jsonl', import.meta.url).pathname, f.paths[0]], { client: analyserClient(script), write() {}, intervalMs: 1 }), /inside the repository/);
+  await assert.rejects(score(['--candidates-out', new URL('./inside.jsonl', import.meta.url).pathname, f.paths[0]], { client: analyserClient(script), write() {}, realIntervalMs: 0 }), /inside the repository/);
   f.done();
 });
 
 test('--summary-only prints one line per file and one combined table', async () => {
   const f = files([TRANSCRIPT, `${B} ${D}`]);
   const lines = [];
-  await score(['--summary-only', ...f.paths], { client: analyserClient([[A, 'false dilemma', 0.62], [B, 'ad hominem', 0.85]]), write: (l) => lines.push(l), intervalMs: 1 });
+  await score(['--summary-only', ...f.paths], { client: analyserClient([[A, 'false dilemma', 0.62], [B, 'ad hominem', 0.85]]), write: (l) => lines.push(l), realIntervalMs: 0 });
   const stdout = lines.join('\n');
   assert.match(stdout, /^debate-1\.txt: \d+ raw candidates, 1 kept at the current floor 0\.7; calls \d+/m);
   assert.match(stdout, /^debate-2\.txt: \d+ raw candidates, 1 kept at the current floor 0\.7; calls \d+/m);
@@ -153,4 +154,37 @@ test('the judge stops at its cap, prints counts without text, and writes reasons
   assert.equal(reviewed.length, 7);
   assert.ok(reviewed.every((r) => r.verdict && r.reason && r.quote && r.window));
   rmSync(dir, { recursive: true, force: true });
+});
+
+// The hang found on real runs (2026-11-17): a sentence shorter than the 2 s call spacing left the analyser
+// waiting on a real timer for a replay clock that never moved. With the live spacing on the replay clock, a
+// model that takes 50 ms a call, and no real-time spacing, 300 words of short sentences finish in seconds.
+test('a 300-word transcript of short sentences finishes in seconds, with progress every 20 calls', async () => {
+  const words = ['Yes.', 'No, never.', 'Right.', 'Absolutely not.', 'Fine.', 'Either we win or we lose everything.'];
+  const sentences = [];
+  for (let n = 0; sentences.join(' ').split(' ').length < 300; n += 1) sentences.push(words[n % words.length]);
+  const transcript = sentences.join(' ');
+  const slow = { messages: { stream: () => ({ on() {}, abort() {}, finalMessage: () => new Promise((r) => setTimeout(() => r({ stop_reason: 'end_turn', usage: USAGE, parsed_output: { flags: [] } }), 50)) }) } };
+  const f = files([transcript]);
+  const progress = [];
+  const started = Date.now();
+  await score([f.paths[0]], { client: slow, write() {}, progress: (l) => progress.push(l), realIntervalMs: 0 });
+  const seconds = (Date.now() - started) / 1000;
+  f.done();
+  assert.ok(seconds < 8, `took ${seconds} s`);
+  assert.equal(MIN_INTERVAL_MS, 2000, 'the replay keeps the live 2 s spacing on its own clock');
+  assert.match(progress[0], /^score: debate-1\.txt: started$/);
+  assert.ok(progress.some((l) => /^score: debate-1\.txt: 20 calls, spent about £0\.\d{4}$/.test(l)), progress.join(' | '));
+  assert.match(progress.at(-1), /^score: debate-1\.txt: done, \d+ calls$/);
+});
+
+test('--max-minutes stops a run that goes on too long', async () => {
+  const never = { messages: { stream: () => ({ on() {}, abort() {}, finalMessage: () => new Promise((r) => setTimeout(() => r({ stop_reason: 'end_turn', usage: USAGE, parsed_output: { flags: [] } }), 200)) }) } };
+  const f = files([`${A} ${B} ${C} ${D} `.repeat(40)]);
+  const lines = [];
+  const started = Date.now();
+  await score(['--max-minutes', '0.01', f.paths[0]], { client: never, write: (l) => lines.push(l), progress() {}, realIntervalMs: 0 });
+  f.done();
+  assert.ok(Date.now() - started < 5000);
+  assert.match(lines.join('\n'), /TIME LIMIT REACHED/);
 });
