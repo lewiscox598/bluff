@@ -101,7 +101,8 @@ The tenant exists: **Bluff**, on your personal subscription "Azure subscription 
    Upload the file rather than pasting its text: the script asks you a question, and pasted lines would answer it.
 3. It may show a device code: open the address it gives, enter the code, and sign in as the account that created the tenant.
 4. It shows the tenant's name. If it says **Bluff**, type `yes`.
-5. Paste back everything between `=== Paste everything` and `=== end ===`. None of it is secret.
+5. For the user flow it signs in a second time, through Microsoft Graph PowerShell, which Cloud Shell already has. Azure CLI cannot get the permission user flows need. You will see a second device code, then a Microsoft consent screen for **Microsoft Graph Command Line Tools** asking for EventListener.ReadWrite.All. Accept it. Ticking **Consent on behalf of your organization** is fine.
+6. Paste back everything between `=== Paste everything` and `=== end ===`. None of it is secret.
 
 If it prints **STOP: paste this back to Claude Code**, paste back the lines above that, and do nothing else.
 

@@ -46,7 +46,11 @@ new_guid() {
 
 # One Microsoft Graph call through az rest. graph METHOD PATH [BODY] [QUERY]: BODY is JSON text or empty,
 # QUERY a JMESPath for the value to print (tsv). In a dry run the call is only printed, and a placeholder
-# comes back instead.
+# comes back instead. A new object can briefly read as missing just after it is created, so a "not found"
+# answer is retried up to RETRIES times, RETRY_SECONDS apart; any other error stops at once.
+RETRIES=6
+RETRY_SECONDS=${RETRY_SECONDS:-10}
+NOT_FOUND='does not exist|NotFound|Request_ResourceNotFound'
 graph() {
   local method=$1 path=$2 body=${3:-} query=${4:-}
   if [ -n "$DRY_RUN" ]; then
@@ -60,21 +64,30 @@ graph() {
     bodyfile=$(mktemp)
     printf '%s' "$body" > "$bodyfile"
   fi
-  set +e
-  if [ -n "$query" ]; then
-    out=$(az rest --method "$method" --uri "$GRAPH$path" --headers 'Content-Type=application/json' ${bodyfile:+--body "@$bodyfile"} --query "$query" --output tsv 2>"$err")
-  else
-    out=$(az rest --method "$method" --uri "$GRAPH$path" --headers 'Content-Type=application/json' ${bodyfile:+--body "@$bodyfile"} --output none 2>"$err")
-  fi
-  status=$?
-  set -e
-  [ -n "$bodyfile" ] && rm -f "$bodyfile"
-  if [ $status -ne 0 ]; then
+  local attempt=1
+  while :; do
+    set +e
+    if [ -n "$query" ]; then
+      out=$(az rest --method "$method" --uri "$GRAPH$path" --headers 'Content-Type=application/json' ${bodyfile:+--body "@$bodyfile"} --query "$query" --output tsv 2>"$err")
+    else
+      out=$(az rest --method "$method" --uri "$GRAPH$path" --headers 'Content-Type=application/json' ${bodyfile:+--body "@$bodyfile"} --output none 2>"$err")
+    fi
+    status=$?
+    set -e
+    [ $status -eq 0 ] && break
+    if [ $attempt -lt $RETRIES ] && grep -Eq "$NOT_FOUND" "$err"; then
+      echo "Graph does not see it yet; trying again in $RETRY_SECONDS s ($attempt of $((RETRIES - 1)))." >&2
+      attempt=$((attempt + 1))
+      sleep "$RETRY_SECONDS"
+      continue
+    fi
     local message
     message=$(cat "$err")
     rm -f "$err"
+    [ -n "$bodyfile" ] && rm -f "$bodyfile"
     stop "Graph said: $message"
-  fi
+  done
+  [ -n "$bodyfile" ] && rm -f "$bodyfile"
   rm -f "$err"
   [ -n "$query" ] && printf '%s\n' "$out"
   return 0
@@ -93,6 +106,9 @@ one_or_none() {
   fi
   printf '%s' "${1:-}"
 }
+
+# For the offline tests only: load the functions above and do nothing else.
+if [ -n "${ENTRA_SETUP_FUNCTIONS_ONLY:-}" ]; then return 0 2>/dev/null || exit 0; fi
 
 # ---------------------------------------------------------------------------------------------------
 # 1. Sign in to the Bluff tenant, and make sure it is the right one.
@@ -235,36 +251,110 @@ fi
 SITE_APP_ID=$(app_id_of 'Bluff site' "$SITE_OBJECT")
 ensure_sp 'Bluff site' "$SITE_APP_ID" > /dev/null
 
-# 5. The SignUpSignIn user flow: email with password, sign-up allowed, collecting the email address.
+# 5 and 6. The SignUpSignIn user flow (email with password, sign-up allowed, collecting the email address),
+# then the extension and the site in it. Graph's only permission for user flows is
+# EventListener.ReadWrite.All, which Azure CLI's token cannot carry (its Graph scopes are fixed:
+# https://github.com/Azure/azure-cli/issues/22775), so these calls go through Microsoft Graph PowerShell,
+# which Cloud Shell has preinstalled (https://learn.microsoft.com/en-us/azure/cloud-shell/features), signed
+# in with that scope (https://learn.microsoft.com/en-us/powershell/microsoftgraph/authentication-commands).
+# The values go in through environment variables, never into the code, and the flow's id comes back in a
+# file. Same Graph v1.0 calls, bodies, find-first checks, retries and STOP as above.
 # https://learn.microsoft.com/en-us/graph/api/identitycontainer-list-authenticationeventsflows?view=graph-rest-1.0
-STEP="find the user flow $FLOW"
-FLOW_ID=$(one_or_none "$(graph GET /identity/authenticationEventsFlows '' "value[?displayName=='$FLOW'].id")" "user flow called $FLOW")
-if [ -z "$FLOW_ID" ]; then
-  # https://learn.microsoft.com/en-us/graph/api/identitycontainer-post-authenticationeventsflows?view=graph-rest-1.0
-  STEP="create the user flow $FLOW"
-  FLOW_ID=$(graph POST /identity/authenticationEventsFlows "{\"@odata.type\":\"#microsoft.graph.externalUsersSelfServiceSignUpEventsFlow\",\"displayName\":\"$FLOW\",\"onAuthenticationMethodLoadStart\":{\"@odata.type\":\"#microsoft.graph.onAuthenticationMethodLoadStartExternalUsersSelfServiceSignUp\",\"identityProviders\":[{\"id\":\"EmailPassword-OAUTH\"}]},\"onInteractiveAuthFlowStart\":{\"@odata.type\":\"#microsoft.graph.onInteractiveAuthFlowStartExternalUsersSelfServiceSignUp\",\"isSignUpAllowed\":true},\"onAttributeCollection\":{\"@odata.type\":\"#microsoft.graph.onAttributeCollectionExternalUsersSelfServiceSignUp\",\"attributes\":[{\"id\":\"email\",\"displayName\":\"Email Address\",\"description\":\"Email address of the user\",\"userFlowAttributeType\":\"builtIn\",\"dataType\":\"string\"}],\"attributeCollectionPage\":{\"views\":[{\"inputs\":[{\"attribute\":\"email\",\"label\":\"Email Address\",\"inputType\":\"Text\",\"hidden\":true,\"editable\":false,\"writeToDirectory\":true,\"required\":true}]}]}}}" 'id')
-  echo "Created the user flow $FLOW."
-else
-  echo "Found the user flow $FLOW: reusing it."
-fi
-
-# 6. The extension and the site in the user flow. An app can be in only one user flow, and needs its
-# service principal first (both made above).
+# https://learn.microsoft.com/en-us/graph/api/identitycontainer-post-authenticationeventsflows?view=graph-rest-1.0
+# An app can be in only one user flow, and needs its service principal first (both made above):
 # https://learn.microsoft.com/en-us/graph/api/authenticationconditionsapplications-post-includeapplications?view=graph-rest-1.0
-for pair in "Bluff extension:$EXT_APP_ID" "Bluff site:$SITE_APP_ID"; do
-  name=${pair%%:*}
-  app=${pair#*:}
-  STEP="check whether $name is in the user flow"
-  # The list call shows each flow's conditions.applications.includeApplications (page above).
-  present=$(graph GET /identity/authenticationEventsFlows '' "value[?id=='$FLOW_ID'] | [0].conditions.applications.includeApplications[?appId=='$app'].appId | [0]")
-  if [ -z "$present" ] || [ "$present" = None ] || [ -n "$DRY_RUN" ]; then
-    STEP="add $name to the user flow"
-    graph POST "/identity/authenticationEventsFlows/$FLOW_ID/conditions/applications/includeApplications" "{\"@odata.type\":\"#microsoft.graph.authenticationConditionApplication\",\"appId\":\"$app\"}"
-    echo "Added $name to the user flow."
-  else
-    echo "$name is already in the user flow."
-  fi
-done
+FLOW_BODY='{"@odata.type":"#microsoft.graph.externalUsersSelfServiceSignUpEventsFlow","displayName":"SignUpSignIn","onAuthenticationMethodLoadStart":{"@odata.type":"#microsoft.graph.onAuthenticationMethodLoadStartExternalUsersSelfServiceSignUp","identityProviders":[{"id":"EmailPassword-OAUTH"}]},"onInteractiveAuthFlowStart":{"@odata.type":"#microsoft.graph.onInteractiveAuthFlowStartExternalUsersSelfServiceSignUp","isSignUpAllowed":true},"onAttributeCollection":{"@odata.type":"#microsoft.graph.onAttributeCollectionExternalUsersSelfServiceSignUp","attributes":[{"id":"email","displayName":"Email Address","description":"Email address of the user","userFlowAttributeType":"builtIn","dataType":"string"}],"attributeCollectionPage":{"views":[{"inputs":[{"attribute":"email","label":"Email Address","inputType":"Text","hidden":true,"editable":false,"writeToDirectory":true,"required":true}]}]}}}'
+read -r -d '' FLOW_PS <<'POWERSHELL' || true
+$ErrorActionPreference = 'Stop'
+$base = 'https://graph.microsoft.com/v1.0/identity/authenticationEventsFlows'
+$step = 'sign in to Microsoft Graph PowerShell'
+function Stop-Setup([string]$message) {
+  Write-Host ''
+  Write-Host "FAILED at: $step"
+  Write-Host "Graph said: $message"
+  Write-Host 'STOP: paste this back to Claude Code'
+  exit 1
+}
+# One call, retried while a new object still reads as missing (as in the Bash part).
+function Invoke-Graph([string]$method, [string]$uri, [string]$body) {
+  for ($attempt = 1; ; $attempt++) {
+    try {
+      if ($body) { return Invoke-MgGraphRequest -Method $method -Uri $uri -Body $body -ContentType 'application/json' }
+      return Invoke-MgGraphRequest -Method $method -Uri $uri
+    } catch {
+      $text = "$($_.Exception.Message) $($_.ErrorDetails.Message)"
+      if ($attempt -lt [int]$env:BLUFF_RETRIES -and $text -match 'does not exist|NotFound|Request_ResourceNotFound') {
+        Write-Host "Graph does not see it yet; trying again in $($env:BLUFF_RETRY_SECONDS) s."
+        Start-Sleep -Seconds ([int]$env:BLUFF_RETRY_SECONDS)
+        continue
+      }
+      Stop-Setup $text
+    }
+  }
+}
+try {
+  Connect-MgGraph -TenantId $env:BLUFF_TENANT_ID -Scopes 'EventListener.ReadWrite.All' -UseDeviceAuthentication -NoWelcome
+} catch { Stop-Setup "$($_.Exception.Message)" }
+$step = 'check the Microsoft Graph PowerShell sign-in'
+$context = Get-MgContext
+if (-not $context -or $context.TenantId -ne $env:BLUFF_TENANT_ID -or -not ($context.Scopes -contains 'EventListener.ReadWrite.All')) {
+  Stop-Setup "signed in to tenant $($context.TenantId) with scopes $($context.Scopes -join ', '); EventListener.ReadWrite.All in tenant $($env:BLUFF_TENANT_ID) is needed"
+}
+
+$step = "find the user flow $($env:BLUFF_FLOW)"
+$found = @((Invoke-Graph 'GET' $base).value | Where-Object { $_.displayName -eq $env:BLUFF_FLOW })
+if ($found.Count -gt 1) { Stop-Setup "there is more than one user flow called $($env:BLUFF_FLOW); nothing was changed by this step" }
+if ($found.Count -eq 1) {
+  $flowId = $found[0].id
+  Write-Host "Found the user flow $($env:BLUFF_FLOW): reusing it."
+} else {
+  $step = "create the user flow $($env:BLUFF_FLOW)"
+  $flowId = (Invoke-Graph 'POST' $base $env:BLUFF_FLOW_BODY).id
+  Write-Host "Created the user flow $($env:BLUFF_FLOW)."
+}
+
+foreach ($app in @(@{ name = 'Bluff extension'; id = $env:BLUFF_EXT_APP_ID }, @{ name = 'Bluff site'; id = $env:BLUFF_SITE_APP_ID })) {
+  $step = "check whether $($app.name) is in the user flow"
+  # The list call shows each flow's conditions.applications.includeApplications.
+  $flow = @((Invoke-Graph 'GET' $base).value | Where-Object { $_.id -eq $flowId })[0]
+  $present = @($flow.conditions.applications.includeApplications | Where-Object { $_.appId -eq $app.id })
+  if ($present.Count -gt 0) { Write-Host "$($app.name) is already in the user flow."; continue }
+  $step = "add $($app.name) to the user flow"
+  $body = @{ '@odata.type' = '#microsoft.graph.authenticationConditionApplication'; appId = $app.id } | ConvertTo-Json -Compress
+  Invoke-Graph 'POST' "$base/$flowId/conditions/applications/includeApplications" $body | Out-Null
+  Write-Host "Added $($app.name) to the user flow."
+}
+Set-Content -Path $env:BLUFF_OUT -Value $flowId -NoNewline
+POWERSHELL
+
+STEP='5 and 6. the user flow, through Microsoft Graph PowerShell'
+echo
+echo 'Next, Microsoft Graph PowerShell signs in for the user flow. Two things will appear:'
+echo '  1. a second device code: open the address it gives and enter the code, as before;'
+echo '  2. a Microsoft consent screen for "Microsoft Graph Command Line Tools", asking for'
+echo '     EventListener.ReadWrite.All. Accept it. Ticking "Consent on behalf of your organization" is fine.'
+if [ -n "$DRY_RUN" ]; then
+  {
+    echo "DRY RUN: pwsh -NoProfile -Command <the PowerShell block>, with BLUFF_TENANT_ID=$TENANT_ID BLUFF_FLOW=$FLOW BLUFF_EXT_APP_ID=$EXT_APP_ID BLUFF_SITE_APP_ID=$SITE_APP_ID"
+    echo "DRY RUN: pwsh: Connect-MgGraph -TenantId '$TENANT_ID' -Scopes 'EventListener.ReadWrite.All' -UseDeviceAuthentication -NoWelcome"
+    echo "DRY RUN: pwsh: Invoke-MgGraphRequest -Method GET -Uri '$GRAPH/identity/authenticationEventsFlows'"
+    echo "DRY RUN: pwsh: Invoke-MgGraphRequest -Method POST -Uri '$GRAPH/identity/authenticationEventsFlows' -Body '$FLOW_BODY'"
+    for app in "$EXT_APP_ID" "$SITE_APP_ID"; do
+      echo "DRY RUN: pwsh: Invoke-MgGraphRequest -Method GET -Uri '$GRAPH/identity/authenticationEventsFlows'"
+      echo "DRY RUN: pwsh: Invoke-MgGraphRequest -Method POST -Uri '$GRAPH/identity/authenticationEventsFlows/{flow id}/conditions/applications/includeApplications' -Body '{\"@odata.type\":\"#microsoft.graph.authenticationConditionApplication\",\"appId\":\"$app\"}'"
+    done
+  } >&2
+  FLOW_ID='<the_user_flow_id>'
+else
+  command -v pwsh > /dev/null || stop 'pwsh (PowerShell) is not here. Run this in Azure Cloud Shell.'
+  FLOW_OUT=$(mktemp)
+  BLUFF_TENANT_ID=$TENANT_ID BLUFF_FLOW=$FLOW BLUFF_FLOW_BODY=$FLOW_BODY BLUFF_EXT_APP_ID=$EXT_APP_ID BLUFF_SITE_APP_ID=$SITE_APP_ID \
+    BLUFF_OUT=$FLOW_OUT BLUFF_RETRIES=$RETRIES BLUFF_RETRY_SECONDS=$RETRY_SECONDS \
+    pwsh -NoProfile -Command "$FLOW_PS" || stop 'Microsoft Graph PowerShell stopped: see the lines above.'
+  FLOW_ID=$(cat "$FLOW_OUT")
+  rm -f "$FLOW_OUT"
+  [ -n "$FLOW_ID" ] || stop 'Microsoft Graph PowerShell gave no user flow id.'
+fi
 
 # ---------------------------------------------------------------------------------------------------
 # 7. The OpenID Connect metadata address. Microsoft's docs show the authority as

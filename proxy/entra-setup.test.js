@@ -47,10 +47,20 @@ test('a dry run prints every Graph call in order and makes none', () => {
     'POST /oauth2PermissionGrants', // admin consent
     'POST /applications', // Bluff site
     'POST /servicePrincipals',
-    'POST /identity/authenticationEventsFlows', // SignUpSignIn
-    'POST /identity/authenticationEventsFlows/{id}/conditions/applications/includeApplications',
-    'POST /identity/authenticationEventsFlows/{id}/conditions/applications/includeApplications',
   ]);
+  // The user flow goes through Microsoft Graph PowerShell, signed in with EventListener.ReadWrite.All,
+  // which Azure CLI's token cannot carry.
+  const pwsh = run.stderr.split('\n').filter((l) => l.startsWith('DRY RUN: pwsh: '));
+  assert.match(pwsh[0], /^DRY RUN: pwsh: Connect-MgGraph -TenantId '[^']+' -Scopes 'EventListener\.ReadWrite\.All' -UseDeviceAuthentication -NoWelcome$/);
+  const psWrites = pwsh.filter((l) => / -Method POST /.test(l)).map((l) => /-Uri '([^']+)'/.exec(l)[1].replace('https://graph.microsoft.com/v1.0', ''));
+  assert.deepEqual(psWrites, [
+    '/identity/authenticationEventsFlows', // SignUpSignIn
+    '/identity/authenticationEventsFlows/{flow id}/conditions/applications/includeApplications',
+    '/identity/authenticationEventsFlows/{flow id}/conditions/applications/includeApplications',
+  ]);
+  assert.match(run.stdout, /a second device code/);
+  assert.match(run.stdout, /"Microsoft Graph Command Line Tools"/);
+  assert.match(run.stdout, /Consent on behalf of your organization/);
   assert.ok(calls.filter((c) => c.startsWith('GET /applications')).length >= 3, 'each app is looked for by name before it is created');
   assert.match(run.all, /"spa":\{"redirectUris":\["https:\/\/ijmnaofgeenpabmhgglmpcibjnepacgf\.chromiumapp\.org\/"\]\}/);
   assert.match(run.all, /"web":\{"redirectUris":\["http:\/\/localhost:3000\/auth\/callback"\]\}/);
@@ -63,6 +73,49 @@ test('a dry run prints every Graph call in order and makes none', () => {
     assert.ok(run.stdout.includes(label), label);
   }
   assert.match(run.stdout, /Scope: +api:\/\/.+\/audio\.stream/);
+});
+
+test('the user flow calls are made only in Graph PowerShell, with the values passed in through the environment', () => {
+  const code = source.replace(/^\s*#.*$/gm, '');
+  assert.doesNotMatch(code, /graph (GET|POST|PATCH) [^\n]*authenticationEventsFlows/, 'no user flow call through az rest');
+  const block = source.slice(source.indexOf("<<'POWERSHELL'"), source.indexOf('\nPOWERSHELL\n'));
+  assert.ok(block.length > 100, 'the PowerShell block is a quoted heredoc, so Bash puts nothing into it');
+  assert.doesNotMatch(block, /\$(TENANT_ID|EXT_APP_ID|SITE_APP_ID|FLOW_ID)\b/, 'no Bash value is spliced into the PowerShell code');
+  assert.match(block, /Connect-MgGraph -TenantId \$env:BLUFF_TENANT_ID -Scopes 'EventListener\.ReadWrite\.All' -UseDeviceAuthentication -NoWelcome/);
+  assert.match(block, /\$context\.Scopes -contains 'EventListener\.ReadWrite\.All'/);
+  assert.match(block, /'does not exist\|NotFound\|Request_ResourceNotFound'/);
+  assert.match(block, /STOP: paste this back to Claude Code/);
+  assert.match(source, /pwsh -NoProfile -Command "\$FLOW_PS"/);
+});
+
+// Runs graph() alone, with a stand-in az that fails `failures` times with `error` before answering.
+function graphWith(error, failures) {
+  const bin = mkdtempSync(join(tmpdir(), 'entra-'));
+  const count = join(bin, 'count');
+  writeFileSync(join(bin, 'az'), `#!/bin/sh\nn=$(cat '${count}' 2>/dev/null || echo 0); n=$((n + 1)); echo $n > '${count}'\n`
+    + `if [ $n -le ${failures} ]; then echo "ERROR: ${error}" >&2; exit 1; fi\necho 0000-flow\n`);
+  chmodSync(join(bin, 'az'), 0o755);
+  const result = spawnSync('bash', ['-c', `. '${SCRIPT}' tenant; STEP='read something'; graph GET /x '' id`], {
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: bin, ENTRA_SETUP_FUNCTIONS_ONLY: '1', RETRY_SECONDS: '0' }, encoding: 'utf8',
+  });
+  const calls = Number(readFileSync(count, 'utf8'));
+  rmSync(bin, { recursive: true, force: true });
+  return { ...result, calls };
+}
+
+test('a "not found" answer from Graph is retried, and any other error stops at once', () => {
+  const cases = [
+    ['NotFound twice, then found', 'Request_ResourceNotFound: Resource does not exist', 2, 0, 3],
+    ['still not found after six tries', 'NotFound', 9, 1, 6],
+    ['another error', 'Authorization_RequestDenied: Insufficient privileges', 1, 1, 1],
+  ];
+  for (const [name, error, failures, status, calls] of cases) {
+    const run = graphWith(error, failures);
+    assert.equal(run.status, status, `${name}: ${run.stdout}${run.stderr}`);
+    assert.equal(run.calls, calls, name);
+    if (status === 0) assert.equal(run.stdout.trim(), '0000-flow', name);
+    else assert.match(run.stdout, /FAILED at: read something[\s\S]*Graph said: ERROR: .*\nSTOP: paste this back to Claude Code/, name);
+  }
 });
 
 test('no secret, no beta endpoint, no subscription and no Azure resource', () => {
