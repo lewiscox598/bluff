@@ -5,6 +5,7 @@
 // into it, so a closed proxy or a failed worklet leaves the tab audible.
 import { CONSENT_VERSION } from './consent-version.js';
 import { onReady } from './consent-flow.js';
+import { createAudioClock } from './audio-clock.js';
 
 // The hosted Bluff API (plan task 7). A development copy can use the API on this Mac instead, switched on
 // in the options page; that address lives only in dev/local-api.js, which the published build leaves out.
@@ -41,6 +42,11 @@ async function startStreaming(current, testPass, useLocalApi) {
     console.error(`Bluff: ${new Date().toISOString()} proxy connection closed (code ${code}${reason ? `, ${reason}` : ''}). Not retrying; analysis has stopped.`);
     chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId, code });
   });
+  // A flag's start and end in the audio become wall times here, where the frames' send times are known
+  // (audio-clock.js); the page turns those into the video's own time. sinceStart is for "since you started".
+  const timesOf = (start, end) => ({
+    startWall: current.clock.wallAt(start), endWall: current.clock.wallAt(end), sinceStart: start,
+  });
   // Text messages from the proxy carry flags. Pass them to the service worker for the captured tab.
   socket.addEventListener('message', ({ data }) => {
     if (typeof data !== 'string' || capture !== current) return;
@@ -59,10 +65,22 @@ async function startStreaming(current, testPass, useLocalApi) {
       }
     }
     if (message.type === 'flags' && Array.isArray(message.flags)) {
-      chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags: message.flags });
+      const flags = message.flags.map((f) => (typeof f.start === 'number' && typeof f.end === 'number'
+        ? { ...f, ...timesOf(f.start, f.end) }
+        : { ...f, sinceStart: current.clock.sinceStart(Date.now()) }));
+      current.flags.push(...flags);
+      chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags });
+    }
+    // Times for a flag found before its words were committed (proxy/flag-times.js).
+    if (message.type === 'flag-times' && typeof message.start === 'number' && typeof message.end === 'number') {
+      const times = timesOf(message.start, message.end);
+      const flag = current.flags.find((f) => f.id === message.id);
+      if (flag) Object.assign(flag, times);
+      chrome.runtime.sendMessage({ target: 'background', type: 'flag-times', tabId: current.tabId, id: message.id, ...times });
     }
     // A flag the analyser withdrew because the transcript changed.
     if (message.type === 'retract' && typeof message.id === 'number') {
+      current.flags = current.flags.filter((f) => f.id !== message.id);
       chrome.runtime.sendMessage({ target: 'background', type: 'retract', tabId: current.tabId, id: message.id });
     }
   });
@@ -78,7 +96,9 @@ async function startStreaming(current, testPass, useLocalApi) {
     // Nothing is sent before the API has accepted the pass and checked the subscription.
     if (socket.readyState !== WebSocket.OPEN || !current.ready) return;
     socket.send(data);
-    socket.send(JSON.stringify({ type: 'frame', n: frames, at: Date.now() }));
+    const at = Date.now();
+    current.clock.sent(frames, at);
+    socket.send(JSON.stringify({ type: 'frame', n: frames, at }));
     frames += 1;
   };
   current.source.connect(worklet);
@@ -98,7 +118,8 @@ async function startCapture(tabId, streamId, testPass, useLocalApi, acceptedNow)
   const source = context.createMediaStreamSource(stream);
   connectPlayback(context, source);
 
-  capture = { tabId, stream, context, source, socket: null, acceptedNow };
+  // flags: this session's flags, for a side panel opened while listening. In memory only.
+  capture = { tabId, stream, context, source, socket: null, acceptedNow, clock: createAudioClock(), flags: [] };
 
   stream.getAudioTracks()[0].addEventListener('ended', () => {
     chrome.runtime.sendMessage({ target: 'background', type: 'capture-ended', tabId });
@@ -121,6 +142,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.type === 'status') {
     sendResponse({ tabId: capture ? capture.tabId : null });
+    return false;
+  }
+
+  if (message.type === 'flags') {
+    sendResponse({ flags: capture ? capture.flags : [], elapsed: capture ? capture.clock.sinceStart(Date.now()) : 0 });
     return false;
   }
 

@@ -1,21 +1,14 @@
-// Consent before listening (plan task 11; security item 7). Pure decisions, tested in Node by
-// proxy/extension-consent.test.js; popup.js and offscreen.js do the rest.
+// Consent before listening (plan task 11; security item 7). A pure decision, tested in Node by
+// proxy/extension-consent.test.js; panel.js and offscreen.js do the rest. Which panel view shows, including
+// the notice, is decided in panel-view.js (task P3-12a).
 //
-// The flow: the popup shows the notice until this copy of Bluff has seen the API record the current
+// The flow: the side panel shows the notice until this copy of Bluff has seen the API record the current
 // version. Its "I understand" button starts listening and tells the offscreen document that the user has
 // just accepted that version. When the API then answers ready with recorded: false, that document sends
 // {type:'consent', version}, the API records it, and answers ready again with recorded: true. Only then is
 // audio sent. Without a fresh "I understand" click, a ready with recorded: false stops everything and the
-// popup shows the notice again (for example after a new notice version, or for another account).
+// panel shows the notice again (for example after a new notice version, or for another account).
 import { CONSENT_VERSION } from './consent-version.js';
-
-// What the popup shows. acceptedVersion: the version the API last confirmed, from chrome.storage.local.
-// capturedTabId: the tab being listened to, or null. tabId: the popup's tab.
-export function popupView({ acceptedVersion, capturedTabId, tabId }) {
-  if (capturedTabId !== null && capturedTabId === tabId) return { view: 'listening', startEnabled: false };
-  if (acceptedVersion !== CONSENT_VERSION) return { view: 'consent', startEnabled: false };
-  return { view: 'idle', startEnabled: true };
-}
 
 // What the offscreen document does with the API's ready message. acceptedNow: the version the user has
 // just accepted with "I understand" to start this session, or null for a plain start.

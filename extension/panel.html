@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Bluff</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<!--
+  The side panel (task P3-12a), from design/mockups/09-side-panel.html states a to g. One view shows at a
+  time, chosen by panel-view.js. There is no sign-in yet (task 2), so there is no account footer.
+  data-draft="legal" marks wording for Lewis's sign-off.
+-->
+<div class="panel">
+  <div class="panel__header">
+    <span class="wordmark">Bluff</span>
+    <a class="link" id="settings" href="options.html" target="_blank">Settings</a>
+  </div>
+
+  <div class="panel__body" id="consent" hidden>
+    <h1 class="heading">Before you start</h1>
+    <!-- DRAFT WORDING for Lewis: the consent notice (security item 7). Changing it needs a new CONSENT_VERSION. -->
+    <p class="copy" data-draft="legal">While Bluff is listening, the audio of the tab is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
+    <p class="copy" data-draft="legal">The audio can include other people’s voices, such as the speakers in a video. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+    <p class="note"><a class="link privacy-link" href="#" target="_blank">How Bluff handles audio</a></p>
+    <button class="button button--primary" id="accept" type="button">I understand</button>
+    <p class="note">Pressing “I understand” records that you have read this notice (version <span id="consent-version"></span>) and starts listening to this tab.</p>
+  </div>
+
+  <div class="panel__body" id="ready" hidden>
+    <p class="status"><span class="marker"></span>Not listening</p>
+    <div class="tab">
+      <p class="tab__eyebrow">Ready to listen to this tab</p>
+      <p class="tab__title"></p>
+      <p class="tab__host"></p>
+    </div>
+    <button class="button button--primary" id="start" type="button" disabled>Start listening to this tab</button>
+    <!-- DRAFT WORDING for Lewis: data handling and disclosure. -->
+    <p class="note" data-draft="legal">Nothing is captured until you press start. While listening, audio from this tab is sent for transcription and analysis. <a class="link privacy-link" href="#" target="_blank">How Bluff handles audio</a></p>
+  </div>
+
+  <div class="panel__body" id="listening" hidden>
+    <p class="status status--live"><span class="status__label"><span class="marker marker--live"></span>Listening</span><span class="status__time" id="elapsed"></span></p>
+    <div class="tab" id="listening-tab">
+      <!-- DRAFT WORDING for Lewis: states what is captured. -->
+      <p class="tab__eyebrow" data-draft="legal">Capturing audio from this tab only</p>
+      <p class="tab__title"></p>
+      <p class="tab__host"></p>
+    </div>
+    <button class="button button--primary" id="stop" type="button"><span class="button__stop"></span>Stop listening</button>
+  </div>
+
+  <div class="panel__body" id="stopped" hidden>
+    <p class="status"><span class="marker"></span><span id="stopped-after">Stopped</span></p>
+    <button class="button button--primary" id="breakdown" type="button" disabled aria-describedby="coming-soon">Let’s break it down</button>
+    <p class="note" id="coming-soon">Coming soon.</p>
+    <button class="button button--outline" id="restart" type="button">Start listening again</button>
+    <p class="note">These flags stay here until you close the panel. Bluff does not save them.</p>
+  </div>
+
+  <div class="panel__body" id="refusal" hidden>
+    <p class="status"><span class="marker"></span>Listening is off</p>
+    <h1 class="heading">Monthly limit reached</h1>
+    <p class="problem" role="status" id="refusal-text"></p>
+    <p class="note">Your plan includes 20 hours a month.</p>
+  </div>
+
+  <div class="panel__body" id="needs-click" hidden>
+    <p class="status"><span class="marker"></span>Not listening</p>
+    <div class="tab">
+      <p class="tab__eyebrow">Bluff cannot listen to this tab yet</p>
+      <p class="tab__title"></p>
+      <p class="tab__host"></p>
+    </div>
+    <p class="copy">To listen to this tab, click the Bluff icon in the toolbar. Chrome lets Bluff hear a tab only after you click the icon on it.</p>
+    <p class="note">This shows when the page in this tab has changed since you last clicked the icon.</p>
+  </div>
+
+  <p class="problem" id="problem" role="status" hidden></p>
+
+  <div class="panel__body" id="flags-section" hidden>
+    <div class="flags__header">
+      <h2 class="subheading">Possible fallacies</h2>
+      <span class="flags__count" id="flags-count"></span>
+    </div>
+    <div class="flags__empty" id="flags-empty"><p class="copy">A fallacy is a weak step in an argument.</p><p>None yet. Possible fallacies will appear here, newest first, as they are spoken.</p></div>
+    <ol class="flags" id="flags" aria-live="polite"></ol>
+  </div>
+</div>
+<script src="labels.js"></script>
+<script type="module" src="panel.js"></script>
+</body>
+</html>

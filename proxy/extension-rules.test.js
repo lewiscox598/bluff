@@ -28,7 +28,7 @@ test('the test pass is never logged, and the options page never shows a saved pa
 
 test('the manifest asks for exactly the planned permissions and no host access', () => {
   const manifest = JSON.parse(read('manifest.json'));
-  assert.deepEqual(manifest.permissions, ['tabCapture', 'offscreen', 'activeTab', 'scripting', 'identity', 'storage']);
+  assert.deepEqual(manifest.permissions, ['tabCapture', 'offscreen', 'activeTab', 'scripting', 'identity', 'storage', 'sidePanel']);
   assert.equal(manifest.host_permissions, undefined);
   assert.equal(manifest.optional_host_permissions, undefined);
 });

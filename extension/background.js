@@ -1,17 +1,40 @@
-// Service worker. Starts and stops tab capture when the popup asks (plan task 11) and shows the state on
-// the badge. Opening the popup is the user invoking the extension on that tab, which grants activeTab and
-// lets tabCapture capture it.
+// Service worker (task P3-12a). Clicking the Bluff icon opens Bluff's side panel for that tab only, and
+// that click is what lets Chrome capture the tab (activeTab). The panel asks this worker to start and stop;
+// the offscreen document captures and streams; the page script (page-b.js) shows the B and replays flags.
 //
-// Chrome can shut this worker down when idle, so it keeps no state of its own. The offscreen
+// Chrome can shut this worker down when idle, so what must survive lives in chrome.storage.session: which
+// tabs Bluff may capture, the last refusal per tab, and which tabs have the panel open. The offscreen
 // document exists only while capturing, and it knows which tab is being captured.
 
 function sendToOffscreen(type, data = {}) {
   return chrome.runtime.sendMessage({ target: 'offscreen', type, ...data });
 }
 
-function showBadge(tabId, isOn) {
-  chrome.action.setTitle({ tabId, title: chrome.runtime.getManifest().action.default_title }).catch(() => {});
-  return chrome.action.setBadgeText({ tabId, text: isOn ? 'ON' : '' });
+function sendToContent(tabId, type, data = {}) {
+  return chrome.tabs.sendMessage(tabId, { target: 'content', type, ...data });
+}
+
+// The panel may be closed, in which case nobody receives this.
+function toPanel(type, data = {}) {
+  return chrome.runtime.sendMessage({ target: 'panel', type, ...data }).catch(() => {});
+}
+
+async function sessionGet(key) {
+  return (await chrome.storage.session.get(key))[key] ?? {};
+}
+
+async function sessionUpdate(key, tabId, value) {
+  const all = await sessionGet(key);
+  if (value === undefined) delete all[tabId]; else all[tabId] = value;
+  await chrome.storage.session.set({ [key]: all });
+}
+
+// The badge: the number of flags not yet seen while listening, else ON; OFF after a refusal. Its colours are
+// the light annotation and card colours (design/mockups/10-nudge.html: 5.62:1).
+function showBadge(tabId, text) {
+  chrome.action.setBadgeBackgroundColor({ tabId, color: '#9a5508' }).catch(() => {});
+  chrome.action.setBadgeTextColor?.({ tabId, color: '#fffdf9' })?.catch?.(() => {});
+  return chrome.action.setBadgeText({ tabId, text }).catch(() => {});
 }
 
 async function getCapturedTabId() {
@@ -25,45 +48,42 @@ async function getCapturedTabId() {
   }
 }
 
-// The overlay's styles: the design tokens, then the callout styles. They are read here and passed
-// to the content script, so nothing has to be exposed to web pages as a web-accessible resource.
-async function overlayStyles() {
-  const files = await Promise.all(['tokens.css', 'overlay.css'].map((file) => fetch(file).then((r) => r.text())));
+// The page script's styles: the design tokens, then the B's own. Read here and passed in, so nothing is
+// exposed to web pages as a web-accessible resource.
+async function pageStyles() {
+  const files = await Promise.all(['tokens.css', 'page-b.css'].map((file) => fetch(file).then((r) => r.text())));
   return files.join('\n');
 }
 
-// Injects the content script into the captured tab, using the activeTab grant from the action
-// click. Capture carries on without the overlay if the page cannot be scripted.
-async function injectOverlay(tabId) {
+// Adds the B to the captured tab, using the activeTab grant from the icon click. Capture carries on
+// without it if the page cannot be scripted.
+async function injectPageB(tabId) {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['labels.js', 'replay.js', 'page-b.js'] });
+    const panelOpen = Boolean((await sessionGet('panels'))[tabId]);
     await chrome.scripting.executeScript({
       target: { tabId },
-      func: (css) => globalThis.bluffOverlay?.setStyles(css),
-      args: [await overlayStyles()],
+      func: (css, open) => { globalThis.bluffPageB?.setStyles(css); globalThis.bluffPageB?.setPanelOpen(open); },
+      args: [await pageStyles(), panelOpen],
     });
     return true;
   } catch (error) {
-    console.warn('Bluff: could not add the overlay to this tab.', error.message);
+    console.warn('Bluff: could not add the B to this tab.', error.message);
     return false;
   }
-}
-
-function sendToContent(tabId, type, data = {}) {
-  return chrome.tabs.sendMessage(tabId, { target: 'content', type, ...data });
 }
 
 async function showFlags(tabId, flags) {
   try {
     await sendToContent(tabId, 'flags', { flags });
   } catch {
-    // The page navigated and lost the content script. Try once to add it again.
-    if (await injectOverlay(tabId)) await sendToContent(tabId, 'flags', { flags }).catch(() => {});
+    // The page navigated and lost the page script. Try once to add it again.
+    if (await injectPageB(tabId)) await sendToContent(tabId, 'flags', { flags }).catch(() => {});
   }
 }
 
-// Why the API closed the connection, in words for the badge's tooltip (plan tasks 5 and 6). The codes come from
-// proxy/api.js; 1009 is the websocket code for a message that was too large.
+// Why the API closed the connection (plan tasks 5 and 6). The codes come from proxy/api.js; 1009 is the
+// websocket code for a message that was too large. 4408's wording is the panel's, with the reset date.
 const REFUSALS = {
   4401: 'the API did not receive the test pass in time.',
   4403: 'the API did not accept the test pass. Check it in Bluff\'s options.',
@@ -72,7 +92,7 @@ const REFUSALS = {
   4503: 'the API has no test pass set up.',
   4500: 'the API could not check the subscription. Try again shortly.',
   4400: 'the API received a message it did not expect.',
-  4408: 'the monthly listening limit has been reached. Listening is available again next month.',
+  4408: 'the monthly listening limit has been reached.',
   4409: 'Bluff is already listening in another tab. Stop it there first.',
   4410: 'the session time limit was reached. Start again to carry on.',
   4529: 'Bluff is busy. Try again shortly.',
@@ -80,21 +100,34 @@ const REFUSALS = {
   1009: 'the API received a message that was too large.',
 };
 
-function showProblem(tabId, text) {
-  chrome.action.setBadgeText({ tabId, text: 'OFF' }).catch(() => {});
+async function showProblem(tabId, code, text) {
+  await sessionUpdate('problems', tabId, { code, text });
+  showBadge(tabId, 'OFF');
   chrome.action.setTitle({ tabId, title: `Bluff: ${text}` }).catch(() => {});
+  toPanel('changed', { tabId });
 }
 
 // acceptedNow: the consent version the user accepted with "I understand" to start this session, or null.
 async function startCapture(tabId, acceptedNow) {
+  await sessionUpdate('problems', tabId, undefined);
+  chrome.action.setTitle({ tabId, title: chrome.runtime.getManifest().action.default_title }).catch(() => {});
   // The test pass lives in chrome.storage.local, which the offscreen document cannot read, so it is handed
   // over in the start message. It is never logged.
   const { testPass, useLocalApi } = await chrome.storage.local.get(['testPass', 'useLocalApi']);
   if (!testPass) {
-    showProblem(tabId, 'no test pass is saved. Open Bluff\'s options (right-click the Bluff button, then Options) and paste it.');
-    return;
+    await showProblem(tabId, null, 'no test pass is saved. Open Bluff\'s options (right-click the Bluff button, then Options) and paste it.');
+    return { started: false };
   }
-  const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+  let streamId;
+  try {
+    streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tabId });
+  } catch (error) {
+    // Chrome no longer lets Bluff capture this tab: the page has loaded anew since the icon was clicked.
+    console.warn('Bluff: Chrome did not allow capturing this tab.', error.message);
+    await sessionUpdate('granted', tabId, undefined);
+    toPanel('changed', { tabId });
+    return { started: false };
+  }
   await chrome.offscreen.createDocument({
     url: 'offscreen.html',
     reasons: ['USER_MEDIA'],
@@ -106,10 +139,12 @@ async function startCapture(tabId, acceptedNow) {
   if (!result.capturing) {
     console.error('Bluff: capture did not start.', result.error);
     await chrome.offscreen.closeDocument();
-    return;
+    return { started: false };
   }
-  await showBadge(tabId, true);
-  await injectOverlay(tabId);
+  await showBadge(tabId, 'ON');
+  await injectPageB(tabId);
+  toPanel('changed', { tabId });
+  return { started: true };
 }
 
 // Closing the document ends everything inside it. The stop message releases the tracks and the
@@ -123,22 +158,35 @@ async function stopListening() {
   const capturedTabId = await getCapturedTabId();
   if (capturedTabId === null) return;
   await closeCapture();
-  await showBadge(capturedTabId, false);
+  await showBadge(capturedTabId, '');
   await sendToContent(capturedTabId, 'clear').catch(() => {});
+  toPanel('changed', { tabId: capturedTabId });
 }
 
-// What the popup shows: the tab being listened to, and the last problem on this tab's badge, if any.
-async function popupState(tabId) {
+// What the panel needs to draw its tab: the tab being listened to, whether Chrome lets Bluff capture this
+// tab, the last refusal, the tab's title and address, and the session's flags while listening to it.
+async function panelState(tabId) {
   const capturedTabId = await getCapturedTabId();
-  const title = tabId === null ? '' : await chrome.action.getTitle({ tabId }).catch(() => '');
-  const problem = title !== chrome.runtime.getManifest().action.default_title && title.startsWith('Bluff: ') ? title.slice(7) : null;
-  return { capturedTabId, problem };
+  const granted = Boolean((await sessionGet('granted'))[tabId]);
+  const problem = (await sessionGet('problems'))[tabId] ?? null;
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  let flags = null;
+  let elapsed = null;
+  if (capturedTabId === tabId) {
+    const session = await sendToOffscreen('flags').catch(() => null);
+    flags = session?.flags ?? [];
+    elapsed = session?.elapsed ?? null;
+    const videos = await sendToContent(tabId, 'videos').catch(() => null);
+    if (videos) flags = flags.map((f) => (videos[f.id] ? { ...f, video: videos[f.id] } : f));
+  }
+  return { capturedTabId, granted, problem, flags, elapsed, tab: { title: tab?.title ?? '', url: tab?.url ?? '' } };
 }
 
-// From the popup. Starting on one tab stops listening on any other first: one session per account.
-async function fromPopup(message) {
-  if (message.type === 'state') return popupState(message.tabId);
+// From the panel. Starting on one tab stops listening on any other first: one session per account.
+async function fromPanel(message) {
+  if (message.type === 'state') return panelState(message.tabId);
   if (message.type === 'stop') return stopListening();
+  if (message.type === 'jump') return sendToContent(message.tabId, 'jump', { id: message.id }).catch(() => {});
   if (message.type === 'start') {
     if ((await getCapturedTabId()) === message.tabId) return undefined;
     await stopListening();
@@ -147,65 +195,117 @@ async function fromPopup(message) {
   return undefined;
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+// The icon opens the side panel for this tab only. No await comes before open(): Chrome allows it only in
+// response to a user action, and the click must still count when it runs
+// (https://developer.chrome.com/docs/extensions/reference/api/sidePanel).
+chrome.action.onClicked.addListener((tab) => {
+  chrome.sidePanel.setOptions({ tabId: tab.id, path: `panel.html?tab=${tab.id}`, enabled: true });
+  chrome.sidePanel.open({ tabId: tab.id }).catch((error) => console.warn('Bluff: the side panel did not open.', error.message));
+  sessionUpdate('granted', tab.id, true).then(() => toPanel('changed', { tabId: tab.id }));
+});
+
+// The panel keeps a port open while it is showing, so the page knows when flags are being seen there.
+chrome.runtime.onConnect.addListener((port) => {
+  const match = /^panel:(\d+)$/.exec(port.name);
+  if (!match) return;
+  const tabId = Number(match[1]);
+  sessionUpdate('panels', tabId, true);
+  sendToContent(tabId, 'panel', { open: true }).catch(() => {});
+  port.onDisconnect.addListener(() => {
+    sessionUpdate('panels', tabId, undefined);
+    sendToContent(tabId, 'panel', { open: false }).catch(() => {});
+  });
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== 'background') return false;
 
-  if (['state', 'start', 'stop'].includes(message.type)) {
-    fromPopup(message).then((result) => sendResponse(result ?? {}), (error) => {
-      console.error('Bluff: the popup request failed.', error);
+  if (['state', 'start', 'stop', 'jump'].includes(message.type)) {
+    fromPanel(message).then((result) => sendResponse(result ?? {}), (error) => {
+      console.error('Bluff: the panel request failed.', error);
       sendResponse({});
     });
     return true;
   }
 
-  // The API recorded consent for this version (or had it already): the popup stops showing the notice.
+  // The API recorded consent for this version (or had it already): the panel stops showing the notice.
   if (message.type === 'consent-recorded') {
     chrome.storage.local.set({ acceptedConsentVersion: message.version });
   }
 
   // The API has no consent for the current version and the user did not just accept it: stop, and let the
-  // popup show the notice again.
+  // panel show the notice again.
   if (message.type === 'consent-needed') {
     chrome.storage.local.remove('acceptedConsentVersion')
       .then(() => closeCapture())
-      .then(() => showProblem(message.tabId, REFUSALS[4412]))
+      .then(() => showProblem(message.tabId, 4412, REFUSALS[4412]))
       .then(() => sendToContent(message.tabId, 'clear'))
       .catch(() => {});
   }
 
   if (message.type === 'flags') {
     showFlags(message.tabId, message.flags);
+    toPanel('flags', { tabId: message.tabId, flags: message.flags });
   }
 
-  // The API connection closed while capturing: capture carries on, but nothing is analysed. A refusal
-  // says why; anything else is a lost connection.
-  if (message.type === 'proxy-lost') {
-    const why = REFUSALS[message.code] ?? 'lost the connection to the API.';
-    showProblem(message.tabId, `${why} Open Bluff to stop.`);
+  // A flag's audio times arrived after the flag (proxy/flag-times.js), already turned into wall times.
+  if (message.type === 'flag-times') {
+    const { tabId, id, startWall, endWall, sinceStart } = message;
+    sendToContent(tabId, 'flag-times', { id, startWall, endWall }).catch(() => {});
+    toPanel('flag-times', { tabId, id, sinceStart });
   }
 
   if (message.type === 'retract') {
     sendToContent(message.tabId, 'retract', { id: message.id }).catch(() => {});
+    toPanel('retract', { tabId: message.tabId, id: message.id });
   }
 
-  // Render timings from the content script go back to the proxy through the offscreen document.
+  // From the page: where a flag is in the video, or that it cannot be replayed there.
+  if (message.type === 'flag-video' && sender.tab) {
+    toPanel('flag-video', { tabId: sender.tab.id, id: message.id, video: message.video });
+  }
+
+  // From the page: how many flags have not been seen yet.
+  if (message.type === 'unseen' && sender.tab) {
+    getCapturedTabId().then((captured) => {
+      if (captured === sender.tab.id) showBadge(sender.tab.id, message.count > 0 ? String(message.count) : 'ON');
+    });
+  }
+
+  // Render timings from the page go back to the proxy through the offscreen document.
   if (message.type === 'rendered') {
     sendToOffscreen('rendered', { id: message.id, receivedAt: message.receivedAt, renderedAt: message.renderedAt }).catch(() => {});
+  }
+
+  // The API closed the connection while capturing: listening stops, and the panel says why.
+  if (message.type === 'proxy-lost') {
+    const why = REFUSALS[message.code] ?? 'lost the connection to the API.';
+    closeCapture()
+      .then(() => sendToContent(message.tabId, 'clear').catch(() => {}))
+      .then(() => showProblem(message.tabId, message.code ?? null, why))
+      .catch(() => {});
   }
 
   // The stream ended, which includes the captured tab being closed.
   if (message.type === 'capture-ended') {
     closeCapture()
-      .then(() => showBadge(message.tabId, false))
+      .then(() => showBadge(message.tabId, ''))
       .then(() => sendToContent(message.tabId, 'clear'))
+      .then(() => toPanel('changed', { tabId: message.tabId }))
       .catch(() => {}); // The tab may already be gone, along with its badge.
   }
   return false;
 });
 
-// A badge set for one tab is cleared when that tab navigates, but capture carries on.
+// A page that loads anew ends the activeTab grant (https://developer.chrome.com/docs/extensions/develop/
+// concepts/activeTab). Chrome does not say which loads count (a site that changes page without loading,
+// such as a video site, keeps it), so the grant is taken away only when Start is refused (startCapture),
+// and the panel then asks for another click on the icon. A badge set for one tab is cleared when that tab
+// navigates, but capture carries on, so it is set again.
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
-  if (changeInfo.status === 'loading' && (await getCapturedTabId()) === tabId) {
-    await showBadge(tabId, true);
-  }
+  if (changeInfo.status === 'loading' && (await getCapturedTabId()) === tabId) await showBadge(tabId, 'ON');
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  for (const key of ['granted', 'problems', 'panels']) sessionUpdate(key, tabId, undefined);
 });

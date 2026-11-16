@@ -11,15 +11,15 @@
     "activeTab",
     "scripting",
     "identity",
-    "storage"
+    "storage",
+    "sidePanel"
   ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "action": {
-    "default_title": "Bluff",
-    "default_popup": "popup.html"
+    "default_title": "Bluff"
   },
   "options_page": "options.html",
   "content_security_policy": {

@@ -1,0 +1,581 @@
+/*
+  The side panel (task P3-12a), styled from design/mockups/side-panel.css: these rules are the mockup's own
+  panel rules, apart from the first block, which is the panel page itself in place of the mockup's browser
+  window. Theme: follows the system, through tokens.css.
+*/
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* The side panel: the extension's own page, Chrome sets its width. */
+.panel-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: var(--border-width) solid var(--border);
+  background-color: var(--background);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  overflow: hidden;
+  color: var(--foreground);
+}
+
+/* The panel scrolls as a whole; nothing in it shrinks to fit. */
+.panel-frame > *,
+.panel > *,
+.panel__body > * {
+  flex-shrink: 0;
+}
+
+.panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wordmark {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.subheading {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.copy {
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.status--live {
+  justify-content: space-between;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-width) solid var(--annotation);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+}
+
+.status__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status__time {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-normal);
+}
+
+.marker {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--status-marker-size);
+  height: var(--status-marker-size);
+  border: var(--focus-width) solid var(--muted-foreground);
+  border-radius: var(--radius-full);
+}
+
+.marker--live {
+  border-color: var(--annotation);
+  background-color: var(--annotation);
+}
+
+.tab {
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.tab__eyebrow {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.tab__title {
+  margin: var(--space-0-5) 0 0;
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+
+.tab__host {
+  margin: var(--space-0-5) 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.button--outline {
+  border-color: var(--input);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.button--small {
+  min-height: var(--target-min);
+  padding: var(--space-1) var(--space-2-5);
+  font-size: var(--text-xs);
+}
+
+.button__stop {
+  width: var(--stop-icon-size);
+  height: var(--stop-icon-size);
+  border-radius: var(--space-0-5);
+  background-color: currentColor;
+}
+
+.link {
+  display: inline-block;
+  min-height: var(--target-min);
+  box-sizing: border-box;
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--space-0-5);
+}
+
+.problem {
+  margin: 0;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+/* The list of flags, newest at the top. Kept until the panel closes. */
+.flags__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+}
+
+.flags__count {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.flags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flags__empty {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.flag {
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.flag--new {
+  border-color: var(--callout-border);
+}
+
+.flag__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.flag__time {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+.flag__title {
+  margin: var(--space-0-5) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  line-height: var(--leading-tight);
+}
+
+.flag__name {
+  font-weight: var(--weight-semibold);
+}
+
+.flag__dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--callout-dismiss-size);
+  height: var(--callout-dismiss-size);
+  margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.icon {
+  width: var(--callout-icon-size);
+  height: var(--callout-icon-size);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flag__quote {
+  margin: var(--space-1-5) 0 0;
+  padding-left: var(--space-2-5);
+  border-left: var(--callout-rule-width) solid var(--annotation);
+  font-family: var(--font-serif);
+  font-size: var(--text-base);
+  font-style: italic;
+  line-height: var(--leading-tight);
+}
+
+.flag__reason {
+  margin: var(--space-2) 0 0;
+}
+
+.flag__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+.flag__confidence {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+.flag__marker {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--callout-marker-size);
+  height: var(--callout-marker-size);
+  border: var(--space-0-5) solid var(--annotation);
+  border-radius: var(--radius-full);
+  background-color: var(--annotation);
+}
+
+.flag--lower .flag__quote {
+  border-left-style: dashed;
+}
+
+.flag--lower .flag__marker {
+  background-color: transparent;
+}
+
+/* Explain on Jump (state h): the flag opens in place with a plain explanation. */
+.flag--expanded {
+  border-color: var(--annotation);
+}
+
+.flag__jumped {
+  color: var(--foreground);
+  font-weight: var(--weight-medium);
+}
+
+.explain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--muted);
+  color: var(--foreground);
+}
+
+.explain__heading {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.explain__text {
+  margin: var(--space-2) 0 0;
+  line-height: var(--leading-normal);
+}
+
+.explain .explain__text {
+  margin: 0;
+}
+
+.text-button {
+  min-height: var(--target-min);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--space-0-5);
+  cursor: pointer;
+}
+
+/* Let's break it down (states i and j). */
+.back {
+  margin: calc(var(--space-2) * -1) 0 0;
+  font-size: var(--text-xs);
+}
+
+.overall {
+  padding: var(--space-3);
+  border-left: var(--callout-rule-width) solid var(--border);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.group__heading {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+}
+
+.group__item {
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Ask about these flags (state j). */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.chat__log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat__message {
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius-lg);
+}
+
+.chat__message--you {
+  align-self: flex-end;
+  max-width: 85%;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+.chat__message--bluff {
+  border: var(--border-width) solid var(--border);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.chat__who {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.chat__label {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.chat__compose {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.chat__input {
+  flex-grow: 1;
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--input);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  font: inherit;
+  resize: none;
+}
+
+.chat__input::placeholder {
+  color: var(--muted-foreground);
+}
+
+/* P3-D4: a hidden flag, the chat's empty state and suggestions. */
+.flag-hidden {
+  padding: var(--space-1-5) var(--space-3);
+  border: var(--border-width) dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.flags__empty p {
+  margin: 0;
+}
+
+.flags__empty .copy {
+  margin-bottom: var(--space-1);
+  color: var(--foreground);
+}
+
+.chat__empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.chat__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button:disabled,
+.chat__input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Shared focus treatment, matching the callout's dismiss button. */
+a:focus-visible,
+button:focus-visible,
+textarea:focus-visible {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset);
+}
+
