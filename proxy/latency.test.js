@@ -32,17 +32,20 @@ test('a flag from a stable partial gets a full timeline once rendered and commit
   log.committed('He is a fool so ignore him.', 1_004_500);
   log.words([word('He', 1.0, 1.1), word('is', 1.1, 1.2), word('a', 1.2, 1.3), word('fool', 1.3, 1.6), word('so', 1.6, 1.7),
     word('ignore', 1.7, 1.9), word('him.', 1.9, 2.03)]);
-  assert.equal(lines.length, 1);
+  // A headline with the total, the stages in two halves, and (text shown here) the quote: each a short line,
+  // because App Service cuts log lines at about 255 characters.
+  assert.equal(lines.length, 4);
+  for (const line of lines) assert.ok(line.length < 200, `${line.length} characters: ${line}`);
   const speechEnd = 1_000_005 + 20 * 100 - 70;
-  assert.match(lines[0], new RegExp(`total ${((1_003_830 - speechEnd) / 1000).toFixed(2)} s`));
-  assert.match(lines[0], /frame sent \+0\.07 \| frame received \+0\.00 \| first partial \+0\.39 \| ready \+0\.50/);
-  assert.match(lines[0], /committed \(after the flag/);
-  assert.match(lines[0], /analyser start \+0\.10 \| analyser end \+0\.80 \| flag sent \+0\.00 \| content received \+0\.01 \| rendered \+0\.02/);
+  assert.match(lines[0], new RegExp(`^latency: flag 1 "ad hominem" total ${((1_003_830 - speechEnd) / 1000).toFixed(2)} s \\| speech end `));
+  assert.match(lines[1], /^latency: flag 1 stages 1\/2: frame sent \+0\.07 \| frame received \+0\.00 \| first partial \+0\.39 \| ready \+0\.50 \| committed \(after the flag/);
+  assert.match(lines[2], /^latency: flag 1 stages 2\/2: analyser start \+0\.10 \| analyser end \+0\.80 \| flag sent \+0\.00 \| content received \+0\.01 \| rendered \+0\.02$/);
+  assert.equal(lines[3], 'latency: flag 1 quote "He is a fool so ignore him."');
 
   log.close();
   const total = ((1_003_830 - speechEnd) / 1000).toFixed(2);
-  assert.equal(lines[1], 'latency summary: 0 of 1 flags retracted');
-  assert.equal(lines[2].startsWith(`latency summary: 1 flags, speech end to render median ${total} s, p90 ${total} s, worst ${total} s`), true);
+  assert.equal(lines[4], 'latency summary: 0 of 1 flags retracted');
+  assert.equal(lines[5].startsWith(`latency summary: 1 flags, speech end to render median ${total} s, p90 ${total} s, worst ${total} s`), true);
   assert.ok(lines.some((l) => /analyser end: median 0\.80 s/.test(l)));
 });
 
@@ -52,7 +55,9 @@ test('a flag that never renders is logged as incomplete at close and left out of
   run(log);
   log.flagSent({ id: 7, quote: 'either this or that', fallacy: 'false dilemma' }, { callStart: 1, callEnd: 2, flagSent: 3 });
   log.close();
-  assert.match(lines[0], /latency: flag 7 INCOMPLETE "false dilemma" total - s \| speech end not found/);
-  assert.equal(lines[1], 'latency summary: 0 of 1 flags retracted');
-  assert.equal(lines[2], 'latency summary: no complete flag timelines');
+  assert.match(lines[0], /^latency: flag 7 INCOMPLETE "false dilemma" total - s \| speech end not found in the word timestamps$/);
+  assert.match(lines[1], /^latency: flag 7 stages 1\/2: /);
+  assert.match(lines[2], /^latency: flag 7 stages 2\/2: /);
+  assert.equal(lines[4], 'latency summary: 0 of 1 flags retracted');
+  assert.equal(lines[5], 'latency summary: no complete flag timelines');
 });

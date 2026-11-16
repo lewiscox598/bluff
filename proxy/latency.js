@@ -120,7 +120,14 @@ export function createLatencyLog({ log = console.log, now = Date.now, showText =
         ? `speech end unknown: no send time for the frame at ${f.wordEnd.toFixed(2)} s of audio`
         : `speech end ${new Date(t.speechEnd).toISOString()} (word end ${f.wordEnd.toFixed(2)} s of audio)`;
     }
-    log(`latency: flag ${f.id} ${complete ? '' : 'INCOMPLETE '}"${f.fallacy}" total ${seconds(total)} s | ${where} | ${parts.join(' | ')}${showText ? ` | quote "${f.quote}"` : ''}`);
+    // Short lines, because App Service's log cuts each line at about 255 characters (task P3-08d): the
+    // headline with the total, then the stages in two halves (audio to transcript, analyser to render), and
+    // the quote on its own line in local debug only.
+    const split = STAGES.findIndex(([key]) => key === 'callStart');
+    log(`latency: flag ${f.id} ${complete ? '' : 'INCOMPLETE '}"${f.fallacy}" total ${seconds(total)} s | ${where}`);
+    log(`latency: flag ${f.id} stages 1/2: ${parts.slice(0, split).join(' | ')}`);
+    log(`latency: flag ${f.id} stages 2/2: ${parts.slice(split).join(' | ')}`);
+    if (showText) log(`latency: flag ${f.id} quote "${f.quote}"`);
   }
 
   function check(f) {
