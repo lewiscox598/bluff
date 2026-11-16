@@ -646,9 +646,6 @@
   }
 
   .group__heading {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
     margin: var(--space-1) 0 0;
     font-size: var(--text-sm);
     font-weight: var(--weight-normal);
@@ -742,6 +739,42 @@
     color: var(--muted-foreground);
   }
 
+  /* P3-D4: a hidden flag, the chat's empty state and suggestions. */
+  .flag-hidden {
+    padding: var(--space-1-5) var(--space-3);
+    border: var(--border-width) dashed var(--border);
+    border-radius: var(--radius-md);
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+
+  .flags__empty p {
+    margin: 0;
+  }
+
+  .flags__empty .copy {
+    margin-bottom: var(--space-1);
+    color: var(--foreground);
+  }
+
+  .chat__empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .chat__suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .button:disabled,
+  .chat__input:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
   /* The nudge: a small pill at the top right of the page, in a shadow root like the callout. */
   .nudge {
     position: absolute;
@@ -796,7 +829,7 @@
   /*
     The page B (11-page-b.html): replaces the pill. Quiet when idle; a count and one gentle pulse when a
     flag arrives; a dropdown under it explains the flag while the video replays it. Two colour variants:
-    --b-signal is the annotation (amber) or the existing --destructive (red). In a shadow root.
+    --b-signal is the annotation colour (amber only, P3-D4). In a shadow root.
   */
   .page-b {
     position: absolute;
@@ -812,10 +845,6 @@
     line-height: var(--leading-normal);
     --b-signal: var(--annotation);
     --b-signal-foreground: light-dark(#fffdf9, #1f1d19);
-  }
-
-  .page-b--red {
-    --b-signal: var(--destructive);
   }
 
   .page-b__button {
@@ -908,6 +937,10 @@
     align-items: center;
     justify-content: space-between;
     margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) var(--space-1) calc(var(--space-2) * -1);
+  }
+
+  .dropdown__confidence {
+    margin: var(--space-2) 0 0;
   }
 
   .dropdown .note {
