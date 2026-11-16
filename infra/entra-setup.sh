@@ -50,7 +50,9 @@ new_guid() {
 # answer is retried up to RETRIES times, RETRY_SECONDS apart; any other error stops at once.
 RETRIES=6
 RETRY_SECONDS=${RETRY_SECONDS:-10}
-NOT_FOUND='does not exist|NotFound|Request_ResourceNotFound'
+# A service principal made just after its app can fail with NoBackingApplicationObject until Graph sees
+# the app (https://learn.microsoft.com/en-us/answers/questions/5883620).
+NOT_FOUND='does not exist|NotFound|Request_ResourceNotFound|NoBackingApplicationObject|does not reference a valid application'
 graph() {
   local method=$1 path=$2 body=${3:-} query=${4:-}
   if [ -n "$DRY_RUN" ]; then
@@ -282,8 +284,9 @@ function Invoke-Graph([string]$method, [string]$uri, [string]$body) {
       if ($body) { return Invoke-MgGraphRequest -Method $method -Uri $uri -Body $body -ContentType 'application/json' }
       return Invoke-MgGraphRequest -Method $method -Uri $uri
     } catch {
-      $text = "$($_.Exception.Message) $($_.ErrorDetails.Message)"
-      if ($attempt -lt [int]$env:BLUFF_RETRIES -and $text -match 'does not exist|NotFound|Request_ResourceNotFound') {
+      # The error record itself carries Graph's JSON answer, so retries and STOP always see it.
+      $text = "$_ $($_.Exception.Message) $($_.ErrorDetails.Message)"
+      if ($attempt -lt [int]$env:BLUFF_RETRIES -and $text -match 'does not exist|NotFound|Request_ResourceNotFound|NoBackingApplicationObject|does not reference a valid application') {
         Write-Host "Graph does not see it yet; trying again in $($env:BLUFF_RETRY_SECONDS) s."
         Start-Sleep -Seconds ([int]$env:BLUFF_RETRY_SECONDS)
         continue
@@ -292,9 +295,21 @@ function Invoke-Graph([string]$method, [string]$uri, [string]$body) {
     }
   }
 }
-try {
-  Connect-MgGraph -TenantId $env:BLUFF_TENANT_ID -Scopes 'EventListener.ReadWrite.All' -UseDeviceAuthentication -NoWelcome
-} catch { Stop-Setup "$($_.Exception.Message)" }
+# A device code lasts 120 seconds (https://github.com/microsoftgraph/msgraph-sdk-powershell/issues/1403), so the
+# sign-in is tried up to three times, each with a new code.
+for ($signIn = 1; ; $signIn++) {
+  try {
+    Connect-MgGraph -TenantId $env:BLUFF_TENANT_ID -Scopes 'EventListener.ReadWrite.All' -UseDeviceAuthentication -NoWelcome
+    break
+  } catch {
+    $text = "$_ $($_.Exception.Message) $($_.ErrorDetails.Message)"
+    if ($signIn -lt 3 -and $text -match 'timed out|timeout|expired|code_expired') {
+      Write-Host 'Sign-in timed out; a new code follows.'
+      continue
+    }
+    Stop-Setup $text
+  }
+}
 $step = 'check the Microsoft Graph PowerShell sign-in'
 $context = Get-MgContext
 if (-not $context -or $context.TenantId -ne $env:BLUFF_TENANT_ID -or -not ($context.Scopes -contains 'EventListener.ReadWrite.All')) {
@@ -333,6 +348,8 @@ echo 'Next, Microsoft Graph PowerShell signs in for the user flow. Two things wi
 echo '  1. a second device code: open the address it gives and enter the code, as before;'
 echo '  2. a Microsoft consent screen for "Microsoft Graph Command Line Tools", asking for'
 echo '     EventListener.ReadWrite.All. Accept it. Ticking "Consent on behalf of your organization" is fine.'
+echo 'You have 2 minutes per code; if one runs out, a new code follows (up to three).'
+echo "If you see 'Need admin approval', you are signed in with the wrong account: use the one that created the tenant."
 if [ -n "$DRY_RUN" ]; then
   {
     echo "DRY RUN: pwsh -NoProfile -Command <the PowerShell block>, with BLUFF_TENANT_ID=$TENANT_ID BLUFF_FLOW=$FLOW BLUFF_EXT_APP_ID=$EXT_APP_ID BLUFF_SITE_APP_ID=$SITE_APP_ID"

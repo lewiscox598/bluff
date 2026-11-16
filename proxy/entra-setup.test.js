@@ -61,6 +61,8 @@ test('a dry run prints every Graph call in order and makes none', () => {
   assert.match(run.stdout, /a second device code/);
   assert.match(run.stdout, /"Microsoft Graph Command Line Tools"/);
   assert.match(run.stdout, /Consent on behalf of your organization/);
+  assert.match(run.stdout, /You have 2 minutes per code/);
+  assert.match(run.stdout, /If you see 'Need admin approval', you are signed in with the wrong account/);
   assert.ok(calls.filter((c) => c.startsWith('GET /applications')).length >= 3, 'each app is looked for by name before it is created');
   assert.match(run.all, /"spa":\{"redirectUris":\["https:\/\/ijmnaofgeenpabmhgglmpcibjnepacgf\.chromiumapp\.org\/"\]\}/);
   assert.match(run.all, /"web":\{"redirectUris":\["http:\/\/localhost:3000\/auth\/callback"\]\}/);
@@ -83,7 +85,14 @@ test('the user flow calls are made only in Graph PowerShell, with the values pas
   assert.doesNotMatch(block, /\$(TENANT_ID|EXT_APP_ID|SITE_APP_ID|FLOW_ID)\b/, 'no Bash value is spliced into the PowerShell code');
   assert.match(block, /Connect-MgGraph -TenantId \$env:BLUFF_TENANT_ID -Scopes 'EventListener\.ReadWrite\.All' -UseDeviceAuthentication -NoWelcome/);
   assert.match(block, /\$context\.Scopes -contains 'EventListener\.ReadWrite\.All'/);
-  assert.match(block, /'does not exist\|NotFound\|Request_ResourceNotFound'/);
+  const pattern = 'does not exist|NotFound|Request_ResourceNotFound|NoBackingApplicationObject|does not reference a valid application';
+  assert.ok(block.includes(`$text -match '${pattern}'`), 'PowerShell retries the same not-found answers as Bash');
+  assert.ok(source.includes(`NOT_FOUND='${pattern}'`));
+  // Each error's text includes the error record itself, so Graph's JSON reaches the retry check and STOP.
+  assert.equal((block.match(/\$text = "\$_ \$\(\$_\.Exception\.Message\) \$\(\$_\.ErrorDetails\.Message\)"/g) ?? []).length, 2);
+  // A device code lasts two minutes: the sign-in is tried up to three times, each with a new code.
+  assert.match(block, /for \(\$signIn = 1; ; \$signIn\+\+\) \{\n  try \{\n    Connect-MgGraph [^\n]+\n    break/);
+  assert.match(block, /if \(\$signIn -lt 3 -and \$text -match 'timed out\|timeout\|expired\|code_expired'\) \{\n      Write-Host 'Sign-in timed out; a new code follows\.'/);
   assert.match(block, /STOP: paste this back to Claude Code/);
   assert.match(source, /pwsh -NoProfile -Command "\$FLOW_PS"/);
 });
@@ -106,6 +115,7 @@ function graphWith(error, failures) {
 test('a "not found" answer from Graph is retried, and any other error stops at once', () => {
   const cases = [
     ['NotFound twice, then found', 'Request_ResourceNotFound: Resource does not exist', 2, 0, 3],
+    ['a service principal before Graph sees its app', 'NoBackingApplicationObject: The service principal does not reference a valid application object', 1, 0, 2],
     ['still not found after six tries', 'NotFound', 9, 1, 6],
     ['another error', 'Authorization_RequestDenied: Insufficient privileges', 1, 1, 1],
   ];
