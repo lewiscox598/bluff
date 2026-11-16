@@ -113,7 +113,7 @@ const item = (i, confidence, fallacy = 'straw man') => ({ file: 'x.txt', fallacy
 test('the judge samples each band evenly and the same seed draws the same sample', () => {
   const items = [];
   for (let i = 0; i < 300; i += 1) items.push(item(i, (i % 100) / 100));
-  items.push(item(999, 1.3), item(998, 0.75, 'red herring'));
+  items.push(item(999, 1.3), item(998, 0.75, 'gambler’s fallacy'));
   const a = stratifiedSample(items, 5, 7);
   assert.equal(a.length, JUDGE_BANDS.length);
   a.forEach((band, b) => {
@@ -122,7 +122,7 @@ test('the judge samples each band evenly and the same seed draws the same sample
   });
   assert.deepEqual(stratifiedSample(items, 5, 7), a, 'same seed, same sample');
   assert.notDeepEqual(stratifiedSample(items, 5, 8), a, 'another seed, another sample');
-  assert.ok(!a.flat().some((x) => x.confidence > 1 || x.fallacy === 'red herring'));
+  assert.ok(!a.flat().some((x) => x.confidence > 1 || x.fallacy === 'gambler’s fallacy'));
   assert.equal(stratifiedSample(items.slice(0, 3), 20, 1).flat().length, 3, 'a small band gives what it has');
 });
 
