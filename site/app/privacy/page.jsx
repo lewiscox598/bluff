@@ -50,10 +50,10 @@ export default function Privacy() {
           {/* src: 001_schema.sql:54-59 (consents: version, accepted_at); plan:136, 321 (consent screen is task 11) */}
           <li><strong>Your consent:</strong> which version of the consent wording you accepted, and when. The consent screen that records this is not built yet.</li>
           {/* src: 001_schema.sql:61-65 (stripe_events: id, type, received_at; no user column) */}
-          <li><strong>Payment events:</strong> the ID, type and arrival time of each message from Stripe, kept so each one is handled once. These records do not name you or link to your account.</li>
+          <li><strong>Payment events:</strong> the ID, type and arrival time of each message from Stripe, kept so each one is handled once. In Bluff’s database these records hold no name and no account ID, but Stripe’s own records link each event to its customer.</li>
         </ul>
-        {/* src: proxy/api.js:42-51, 130, 207 (in-memory map, 10-minute window; no log line holds the address: api.js:112-254) */}
-        <p>While the server runs, it remembers in memory the internet address of a connection that gives a wrong pass, so it can refuse repeated attempts within 10 minutes. This is never written to its logs or database, and is lost when the server restarts.</p>
+        {/* src: proxy/api.js:44-67 (in-memory map, 10-minute window, each address forgotten 10 minutes after its last failure; test in proxy/api.test.js), 146, 223 (no log line holds the address: api.js:128-270) */}
+        <p>The server remembers in memory the internet address of a connection that gives a wrong pass, so it can refuse repeated attempts within 10 minutes. It keeps each address for at most 10 minutes after its last wrong pass. This is never written to its logs or database.</p>
         {/* src: proxy/billing.js:74-83 (Bluff receives only the Checkout link); 001_schema.sql (no card columns) */}
         <p>Bluff never receives your card details. You enter them on a page hosted by Stripe, and Bluff’s server receives only a link to that page.</p>
         {/* src: extension/options.js:35; extension/background.js:88 (chrome.storage.local) */}

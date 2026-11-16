@@ -41,12 +41,28 @@ export function passMatches(expected, candidate) {
 
 // Wrong passes per IP address: after `max` within `windowMs`, that address is refused until the window
 // passes. In memory, which is right for one instance (plan, security item 5).
+// An address is forgotten once it has no failure inside the window: when it is next checked, and in any
+// case by a timer `windowMs` after its last failure, so no address is kept longer than that (the privacy
+// policy says so). size() is for the test only.
 export function createRateLimiter({ max = 5, windowMs = 10 * 60 * 1000, now = Date.now } = {}) {
   const failures = new Map();
-  const recent = (ip) => (failures.get(ip) ?? []).filter((at) => now() - at < windowMs);
+  const timers = new Map();
+  const forget = (ip) => { failures.delete(ip); clearTimeout(timers.get(ip)); timers.delete(ip); };
+  const recent = (ip) => {
+    const kept = (failures.get(ip) ?? []).filter((at) => now() - at < windowMs);
+    if (kept.length === 0 && failures.has(ip)) forget(ip);
+    return kept;
+  };
   return {
     blocked: (ip) => recent(ip).length >= max,
-    fail(ip) { failures.set(ip, [...recent(ip), now()]); },
+    fail(ip) {
+      failures.set(ip, [...recent(ip), now()]);
+      clearTimeout(timers.get(ip));
+      const timer = setTimeout(() => forget(ip), windowMs);
+      timer.unref?.();
+      timers.set(ip, timer);
+    },
+    size: () => failures.size,
   };
 }
 

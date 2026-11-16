@@ -147,6 +147,24 @@ test('repeated wrong passes are rate-limited per address, and no configured pass
   assert.equal(result.code, 4503);
 });
 
+test('the default limit is 5 wrong passes in 10 minutes, and an address is forgotten 10 minutes after its last', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const limiter = createRateLimiter();
+  const tenMinutes = 10 * 60 * 1000;
+  for (let i = 0; i < 4; i += 1) limiter.fail('1.2.3.4');
+  assert.equal(limiter.blocked('1.2.3.4'), false, '4 wrong passes: not yet blocked');
+  limiter.fail('1.2.3.4');
+  assert.equal(limiter.blocked('1.2.3.4'), true, '5 wrong passes: blocked');
+  limiter.fail('5.6.7.8');
+  t.mock.timers.tick(tenMinutes - 1);
+  assert.equal(limiter.blocked('1.2.3.4'), true, 'still blocked just inside the window');
+  assert.equal(limiter.size(), 2);
+  t.mock.timers.tick(1);
+  // Neither address is checked again: the timer alone forgets them.
+  assert.equal(limiter.size(), 0, 'no address kept after the window');
+  assert.equal(limiter.blocked('1.2.3.4'), false);
+});
+
 test('behind App Service the rate limit keys on the rightmost forwarded address, never the client-controlled left', async () => {
   const req = (xff, socket = '10.0.0.9') => ({ headers: xff === undefined ? {} : { 'x-forwarded-for': xff }, socket: { remoteAddress: socket } });
   const cases = [

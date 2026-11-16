@@ -1,8 +1,8 @@
-// Pricing page, from design/mockups/05-pricing.html. The price and cap are launch items (lib/launch.js).
-// data-draft marks values and wording that are not settled: "pricing" until Lewis sets them, "legal" for his
-// sign-off.
+// Pricing page, from design/mockups/05-pricing.html. The price is a launch item and the cap is the approved
+// one, both from lib/launch.js. data-draft marks values and wording that are not settled: "pricing" until
+// Lewis sets the price, "legal" for his sign-off.
 import { GettingStartedSteps, SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
-import { CAP_PLACEHOLDER, PRICE_PLACEHOLDER } from '../../lib/launch.js';
+import { CAP, PRICE_PLACEHOLDER } from '../../lib/launch.js';
 import './pricing.css';
 
 export const metadata = {
@@ -17,8 +17,8 @@ export default function Pricing() {
       <main id="main">
         <div className="wrap intro">
           <h1>One plan, with a monthly usage cap</h1>
-          {/* LAUNCH: remove this line once the price and cap are set. */}
-          <p className="lead" data-draft="pricing">The price and the cap on this page are placeholders until they are set.</p>
+          {/* LAUNCH: remove this line once the price is set. */}
+          <p className="lead" data-draft="pricing">The price on this page is a placeholder until it is set.</p>
 
           <div className="card plan">
             <h2>Bluff subscription</h2>
@@ -26,7 +26,7 @@ export default function Pricing() {
             <ul className="plan__list">
               <li>Possible fallacies flagged on the tab you choose</li>
               <li>An extension for Chrome, signed in with your account</li>
-              <li data-draft="pricing">{CAP_PLACEHOLDER}</li>
+              <li>Monthly usage cap: {CAP}</li>
             </ul>
             <a className="button plan__action" href="/sign-up">Create your account</a>
             <p className="plan__note">Payment is handled by Stripe.</p>
@@ -55,7 +55,8 @@ export default function Pricing() {
             </details>
             <details className="faq__item" open>
               <summary className="faq__question">Why is there a usage cap?</summary>
-              <p className="faq__answer" data-draft="pricing">Transcription and analysis have a running cost, so each account has a monthly cap. The amount, and what happens when you reach it, are not settled yet.</p>
+              {/* The cap and stopping at it: proxy/limits.js (capSeconds), DECISIONS.md 2026-11-14. */}
+              <p className="faq__answer">Transcription and analysis have a running cost, so each account can listen for up to {CAP}. Listening stops when you reach the cap. Only the price is still to be set.</p>
             </details>
             <details className="faq__item" open>
               <summary className="faq__question">What happens to the audio?</summary>
