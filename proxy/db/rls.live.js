@@ -69,7 +69,7 @@ test('schema: RLS enabled and forced everywhere, no app role owns a table or byp
     SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity, pg_get_userbyid(c.relowner) AS owner
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> 'schema_migrations'`);
-  assert.deepEqual(tables.map((t) => t.relname).sort(), ['consents', 'stripe_events', 'subscriptions', 'usage', 'users']);
+  assert.deepEqual(tables.map((t) => t.relname).sort(), ['consents', 'deletion_requests', 'stripe_events', 'subscriptions', 'usage', 'users']);
   for (const t of tables) {
     assert.equal(t.relrowsecurity, true, `${t.relname}: RLS not enabled`);
     assert.equal(t.relforcerowsecurity, true, `${t.relname}: RLS not forced`);
@@ -93,6 +93,15 @@ test('schema: RLS enabled and forced everywhere, no app role owns a table or byp
     { table_name: 'usage', privileges: 'INSERT,SELECT,UPDATE' },
     { table_name: 'users', privileges: 'DELETE,INSERT,SELECT' },
   ]);
+  // Migration 006: bluff_app has no privilege at all on deletion_requests, on the table or any column; it
+  // reaches the table only through delete_account.
+  const { rows: [deletion] } = await app.query(`
+    SELECT ${['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'].map((p) => `has_table_privilege('bluff_app', 'deletion_requests', '${p}') AS "${p}"`).join(', ')},
+      (SELECT count(*)::int FROM information_schema.column_privileges WHERE grantee = 'bluff_app' AND table_name = 'deletion_requests') AS columns,
+      has_any_column_privilege('bluff_app', 'deletion_requests', 'SELECT, INSERT, UPDATE, REFERENCES') AS any_column`);
+  assert.deepEqual(deletion, {
+    SELECT: false, INSERT: false, UPDATE: false, DELETE: false, TRUNCATE: false, REFERENCES: false, TRIGGER: false, columns: 0, any_column: false,
+  });
 });
 
 test('bluff_app as user A sees only A: B\'s rows cannot be read, changed, deleted or written for B', async () => {
