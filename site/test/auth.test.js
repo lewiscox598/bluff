@@ -76,3 +76,22 @@ test('the callback gives the user\'s oid only for this browser\'s request and a 
     await assert.rejects(finish(c, request), (error) => error instanceof SignInError && pattern.test(error.message), name);
   }
 });
+
+test('the token exchange is logged as ok or failed with its error code, and never with a token (task P3-15)', async () => {
+  const logs = [];
+  const log = (l) => logs.push(l);
+  const client = fakeClient();
+  const { cookieValue } = await start(client, { redirectUri: REDIRECT, signUp: false, keyBase64: KEY });
+  const { state } = unseal(cookieValue, KEY);
+  const ok = { query: { code: 'SECRET-CODE', state }, cookieValue, redirectUri: REDIRECT, keyBase64: KEY, log };
+  await finish(client, ok);
+  const refused = {
+    acquireTokenByCode: async () => {
+      throw Object.assign(new Error('x'), { errorCode: 'invalid_client', errorMessage: 'AADSTS700027: Client assertion failed signature validation. Trace ID: abc eyJhbGciOi.SECRET' });
+    },
+  };
+  await assert.rejects(finish(refused, ok), /exchange failed: invalid_client AADSTS700027/);
+  await assert.rejects(finish({ acquireTokenByCode: async () => { throw new TypeError('fetch failed'); } }, ok), /exchange failed: TypeError/);
+  assert.deepEqual(logs, ['auth: token exchange ok', 'auth: token exchange failed (invalid_client AADSTS700027)', 'auth: token exchange failed (TypeError)']);
+  assert.equal(/SECRET|eyJ|Trace/.test(logs.join('\n')), false);
+});

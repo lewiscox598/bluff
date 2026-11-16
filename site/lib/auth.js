@@ -51,7 +51,16 @@ export async function start(client, { redirectUri, signUp, keyBase64, now = Date
 export class SignInError extends Error {}
 
 // The signed-in subject, 'entra:<oid>', or a SignInError saying why not (the reason is safe to log).
-export async function finish(client, { query, cookieValue, redirectUri, keyBase64, now = Date.now() }) {
+// The token exchange's outcome is logged once as "auth: token exchange ok" or "auth: token exchange failed (<code>)",
+// so the first real sign-in shows whether the tenant accepted the Key Vault client assertion (task P3-15). The
+// code is msal's error code and any AADSTS number (for example invalid_client AADSTS700027), never a token.
+export function exchangeFailure(error) {
+  const code = /^[a-z0-9_]{1,60}$/i.test(error?.errorCode ?? '') ? error.errorCode : (error?.name ?? 'Error').replace(/[^A-Za-z]/g, '').slice(0, 40);
+  const aadsts = String(error?.errorMessage ?? error?.message ?? '').match(/AADSTS\d{5,7}/)?.[0];
+  return aadsts ? `${code} ${aadsts}` : code;
+}
+
+export async function finish(client, { query, cookieValue, redirectUri, keyBase64, now = Date.now(), log = console.log }) {
   const saved = unseal(cookieValue, keyBase64, now);
   if (!saved) throw new SignInError('no sign-in in progress in this browser, or it expired');
   if (typeof query.state !== 'string' || query.state !== saved.state) throw new SignInError('state did not match');
@@ -63,8 +72,10 @@ export async function finish(client, { query, cookieValue, redirectUri, keyBase6
       code: query.code, scopes: SCOPES, redirectUri, codeVerifier: saved.verifier, nonce: saved.nonce, state: saved.state,
     });
   } catch (error) {
-    throw new SignInError(`the code exchange failed: ${error.errorCode ?? error.name}`);
+    log(`auth: token exchange failed (${exchangeFailure(error)})`);
+    throw new SignInError(`the code exchange failed: ${exchangeFailure(error)}`);
   }
+  log('auth: token exchange ok');
   const claims = result?.idTokenClaims ?? {};
   if (claims.nonce !== saved.nonce) throw new SignInError('nonce did not match');
   if (claims.aud !== AUTH.siteClientId) throw new SignInError('the token is not for this site');

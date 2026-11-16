@@ -331,6 +331,16 @@ Neither script deploys the site.
 
 If either prints **STOP: paste this back to Claude Code**, paste back the lines above that and do nothing else. If your subscription has another name, use its ID instead: `az account list --output table` shows it.
 
+## Step 9: deploy the site (run by the orchestrator, no new cost)
+
+After both Step 8 scripts have run, the orchestrator runs this from the repo on the Mac, signed in to az:
+
+```
+bash infra/deploy-site.sh
+```
+
+It checks first and changes nothing if a Step 8 script has not run; its STOP line says which one. It builds the site on the Mac, uploads it, and checks the live pages. A dry run (`DRY_RUN=1 bash infra/deploy-site.sh <subscription ID>`) prints every call and changes nothing. After your first real sign-in, the site's log shows `auth: token exchange ok`, or `auth: token exchange failed (<code>)` with the reason.
+
 ## Later steps
 
 Stripe test mode, the site and the consent screen come in later tasks. Each will be added here with its own instructions.

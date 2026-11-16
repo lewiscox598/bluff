@@ -19,6 +19,8 @@ export const SESSION_SECONDS = 8 * 3600;
 export const AUTH_SECONDS = 10 * 60;
 
 function keyFrom(base64) {
+  // An unresolved Key Vault reference arrives as its own text, which would otherwise decode to "enough" bytes.
+  if (String(base64 ?? '').startsWith('@Microsoft.KeyVault')) throw new Error('SESSION_KEY is an unresolved Key Vault reference.');
   const key = Buffer.from(base64 ?? '', 'base64');
   if (key.length < 32) throw new Error('SESSION_KEY must be at least 32 random bytes, base64.');
   return key;

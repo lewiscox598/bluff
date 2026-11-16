@@ -91,7 +91,7 @@ export async function completeSignIn(query, authCookie, deps = {}) {
   try {
     const client = await (deps.client ?? authClient());
     const key = deps.key ?? sessionKey();
-    const subject = await finish(client, { query, cookieValue: authCookie, redirectUri: deps.redirectUri ?? redirectUri(), keyBase64: key });
+    const subject = await finish(client, { query, cookieValue: authCookie, redirectUri: deps.redirectUri ?? redirectUri(), keyBase64: key, log });
     const uid = await (deps.userFor ?? userFor)(subject);
     log('sign-in: signed in');
     return { location: '/account', setCookies: [clear, cookie(SESSION_COOKIE, seal(newSession(uid), key), SESSION_SECONDS)] };

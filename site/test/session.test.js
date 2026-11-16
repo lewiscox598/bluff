@@ -61,3 +61,8 @@ test('a POST needs this site\'s origin and the session\'s own CSRF token', () =>
   ];
   for (const [name, request] of cases) assert.equal(postAllowed(request), false, name);
 });
+
+test('an unresolved Key Vault reference is refused as the session key with a message that says so (task P3-15)', () => {
+  const literal = '@Microsoft.KeyVault(SecretUri=https://kv-bluff-3e5ed6.vault.azure.net/secrets/site-session-key)';
+  assert.throws(() => seal({ exp: 1 }, literal), /unresolved Key Vault reference/);
+});

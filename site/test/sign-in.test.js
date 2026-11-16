@@ -103,7 +103,8 @@ test('the callback sets a session holding only the user ID, clears the sign-in c
   assert.equal(failing.location, '/log-in?problem=sign-in');
 
   const log = lines.join('\n');
-  assert.deepEqual(lines, ['sign-in: signed in', 'sign-in: refused: state did not match', 'sign-in: failed: Error']);
+  // The exchange's own line comes first when the code reaches the tenant (task P3-15); a forged state never does.
+  assert.deepEqual(lines, ['auth: token exchange ok', 'sign-in: signed in', 'sign-in: refused: state did not match', 'auth: token exchange ok', 'sign-in: failed: Error']);
   for (const secret of ['SECRET-CODE', 'SECRET-ACCESS-TOKEN', 'SECRET-ID-TOKEN', 'person@example.com', OID, UID, authValue]) {
     assert.equal(log.includes(secret), false, `"${secret}" was logged`);
   }
