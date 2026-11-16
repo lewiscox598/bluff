@@ -372,6 +372,12 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
        - `extension/credentials.js` picks the credential: a test pass, if set, wins.
      - **Billing:** the site's `POST /account/checkout` creates a Checkout Session for the signed-in user. It sets `client_reference_id` to their ID and reuses their customer, and it is refused (409) when the subscription is live. It has the same origin and CSRF checks as `/account/portal`; both routes use `site/lib/billing.js`. The account page shows Subscribe unless the subscription is live. `STRIPE_PRICE_ID` is copied from the API app's settings by `infra/site-settings.sh`. The API's dev routes stay.
 12. **Security pass and Web Store package.** Every test in the table runs together, plus the secret scan on the packed zip. Check: all pass, and the justification text and listing draft are ready. Lewis registers as a Web Store developer, pays the fee and submits.
+   - **As built, preparation (task P3-12s).**
+     - **Security pass:** `bash infra/security-pass.sh` runs the proxy and site suites, check-az-args, `npm audit` (high and critical) for both, the repo secret scan and the package check. It then prints the coverage report (`proxy/security-coverage.js`): each check of the table above, its tests and its status. `security-coverage.test.js` fails if a named test is missing.
+     - **Package:** `node proxy/package-extension.js [out.zip] [--launch]` builds the zip from `extension-package.js`, which now also leaves out the sign-in test page. It checks the zip itself: no dev/ files or local addresses, the 7 permissions, no host access, the published CSP, no remote script, and a secret scan that prints counts only. The test pass is OPEN until the launch gate; `--launch` makes it a failure.
+     - **New tests:** the zip checks and planted failures; a scan of extension and site client code for `eval`, `new Function` and raw HTML; the processor list against the code's hosts and dependencies; the API refusing to start without each secret; no table column that could hold speech; the listing's permission justifications.
+     - **Listing:** `docs/WEB_STORE_LISTING.md`, a draft for Lewis.
+     - **Open:** see the report's "Not fully tested" list.
 13. **Launch gate.** Lewis:
     - decides the sign-in provider (task 2), and it is built and its tests pass;
     - has the test pass removed: the code is gone from the production build, the secret is deleted from Key Vault, and the production build refuses a pass;

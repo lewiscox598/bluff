@@ -66,3 +66,26 @@ test('006 follows 005: CREATE on public only around the ownership change, EXECUT
   // bluff_deletion may act only on the caller's own users row.
   assert.match(sql, /FOR DELETE TO bluff_deletion\n  USING \(id = NULLIF\(current_setting\('app\.user_id', true\), ''\)::uuid\)/);
 });
+
+test('no table has a column that could hold audio, transcript or quote text (security item 7, retention)', () => {
+  // Every text, varchar, jsonb or bytea column in the migrations, by table: each is an identifier, a state or a
+  // version, never speech. A new free-text column fails here until it is checked and added.
+  const ALLOWED = {
+    users: ['external_id'],
+    subscriptions: ['status', 'stripe_customer_id', 'stripe_subscription_id'],
+    consents: ['version'],
+    stripe_events: ['id', 'type'],
+    deletion_requests: ['subject'],
+  };
+  const found = {};
+  for (const file of readdirSync(new URL('./db/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort()) {
+    const sql = migration(file).replace(/--.*$/gm, '');
+    for (const [, table, body] of sql.matchAll(/CREATE TABLE (\w+) \(([\s\S]*?)\n\);/g)) {
+      for (const [, column] of body.matchAll(/^\s*(\w+)\s+(?:text|varchar|character varying|jsonb?|bytea)\b/gim)) (found[table] ??= []).push(column);
+    }
+    for (const [, table, column] of sql.matchAll(/ALTER TABLE (\w+) ADD COLUMN (?:IF NOT EXISTS )?(\w+)\s+(?:text|varchar|jsonb?|bytea)\b/gi)) (found[table] ??= []).push(column);
+  }
+  for (const table of Object.keys(found)) found[table].sort();
+  for (const table of Object.keys(ALLOWED)) ALLOWED[table].sort();
+  assert.deepEqual(found, ALLOWED);
+});
