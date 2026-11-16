@@ -68,7 +68,7 @@ test('only a token from the tenant, for the API, version 2 with audio.stream, is
 });
 
 // The API with sign-in on: users by subject from a stand-in store.
-function server({ testPass = undefined, logs = [], usersMap = new Map() } = {}) {
+function server({ testPass = undefined, logs = [], usersMap = new Map(), deleted = new Set() } = {}) {
   const state = { sessions: [], usersMap };
   const s = createApi({
     testPass,
@@ -81,6 +81,7 @@ function server({ testPass = undefined, logs = [], usersMap = new Map() } = {}) 
     verifyToken: createTokenVerifier({ keys }),
     users: {
       forSubject: async (subject) => {
+        if (deleted.has(subject)) throw new Error('account deleted'); // as sign_in_user raises it (006)
         if (!usersMap.has(subject)) usersMap.set(subject, crypto.randomUUID());
         return usersMap.get(subject);
       },
@@ -173,4 +174,19 @@ test('the test pass still works when one is set, and only then', async () => {
   s.close();
   assert.equal(state.sessions.length, 1);
   assert.equal(TEST_USER_ID, '00000000-0000-4000-8000-000000000001');
+});
+
+test('a deleted account\'s still-valid token is refused with 4403 "account deleted", and no user is made (task P3-10c)', async () => {
+  const logs = [];
+  const { s, state } = server({ logs, deleted: new Set([`entra:${OID}`]) });
+  const url = await listen(s);
+  for (const mode of [undefined, 'review']) {
+    const c = open(url, { type: 'auth', token: await token(), ...(mode ? { mode } : {}) });
+    assert.deepEqual(await c.closed, { code: 4403, reason: 'account deleted' }, mode ?? 'listening');
+  }
+  s.close();
+  assert.equal(state.usersMap.size, 0, 'not re-created');
+  assert.equal(state.sessions.length, 0);
+  assert.match(logs.join('\n'), /token: refused \(account deleted\)/);
+  assert.equal(logs.join('\n').includes(OID), false);
 });

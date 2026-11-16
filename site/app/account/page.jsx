@@ -8,6 +8,8 @@ import { CAP, PRICE_PLACEHOLDER } from '../../lib/launch.js';
 import { currentUser, sessionKey, subscriptionOf } from '../../lib/server.js';
 import { SESSION_COOKIE, csrfToken } from '../../lib/session.js';
 import { BillingButton, PortalButton } from './portal-button.jsx';
+import { DeleteAccount } from './delete-account.jsx';
+import '../../lib/forms.css';
 import './account.css';
 
 export const metadata = { title: 'Your account | Bluff' };
@@ -67,7 +69,8 @@ export default async function Page() {
 
           <section className="separate" aria-labelledby="data-heading">
             <h2 id="data-heading">Your data</h2>
-            <p className="card__note">Deleting your account and data will be available here soon.</p>
+            <p className="card__note">Deleting your account cancels any subscription at once and removes everything Bluff holds about you.</p>
+            <DeleteAccount csrf={csrf} />
           </section>
         </div>
       </main>

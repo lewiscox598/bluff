@@ -42,3 +42,27 @@ test('005 gives bluff_signin CREATE on public only for the ownership change', ()
   assert.equal(parts[alter + 1], 'REVOKE CREATE ON SCHEMA public FROM bluff_signin');
   assert.equal(parts.filter((p) => /CREATE ON SCHEMA/.test(p)).length, 2, 'no other CREATE grant');
 });
+
+test('006 follows 005: CREATE on public only around the ownership change, EXECUTE only for bluff_app, and sign-in refuses a pending deletion', () => {
+  const sql = migration('006_account_deletion.sql');
+  const parts = splitStatements(sql).map((p) => p.text);
+  const alter = parts.indexOf('ALTER FUNCTION delete_account(uuid) OWNER TO bluff_deletion');
+  assert.ok(alter > 0);
+  assert.equal(parts[alter - 1], 'GRANT CREATE ON SCHEMA public TO bluff_deletion');
+  assert.equal(parts[alter + 1], 'REVOKE CREATE ON SCHEMA public FROM bluff_deletion');
+  assert.equal(parts.filter((p) => /CREATE ON SCHEMA/.test(p)).length, 2, 'no other CREATE grant');
+  assert.ok(parts.includes('REVOKE ALL ON FUNCTION delete_account(uuid) FROM PUBLIC'));
+  assert.deepEqual(parts.filter((p) => /^GRANT EXECUTE/.test(p)), ['GRANT EXECUTE ON FUNCTION delete_account(uuid) TO bluff_app']);
+  // The table holds the subject and the time only, with RLS enabled and forced like every other table.
+  assert.match(sql, /CREATE TABLE deletion_requests \(\n  subject {6}text PRIMARY KEY CHECK [^\n]+\n  requested_at timestamptz NOT NULL DEFAULT now\(\)\n\);/);
+  assert.ok(parts.includes('ALTER TABLE deletion_requests FORCE ROW LEVEL SECURITY'));
+  // Both functions are SECURITY DEFINER with search_path pinned; sign-in checks the requests before creating.
+  for (const name of ['delete_account', 'sign_in_user']) {
+    const fn = parts.find((p) => new RegExp(`FUNCTION ${name}\\(`).test(p) && /AS \$\$/.test(p));
+    assert.match(fn, /SECURITY DEFINER\n  SET search_path = public, pg_temp/, name);
+  }
+  const signIn = parts.find((p) => /^CREATE OR REPLACE FUNCTION sign_in_user/.test(p));
+  assert.ok(signIn.indexOf("RAISE EXCEPTION 'account deleted'") < signIn.indexOf('INSERT INTO users'), 'refused before any insert');
+  // bluff_deletion may act only on the caller's own users row.
+  assert.match(sql, /FOR DELETE TO bluff_deletion\n  USING \(id = NULLIF\(current_setting\('app\.user_id', true\), ''\)::uuid\)/);
+});

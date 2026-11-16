@@ -123,10 +123,10 @@ export default function Privacy() {
 
       <section className="legal-section" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Deleting your account</h2>
-        {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); 002_least_privilege.sql:4 */}
-        <p>When you delete your account from the account page, Bluff deletes your account record and, with it, your subscription, usage and consent records straight away, and cancels your Stripe subscription. The account page is not built yet.</p>
-        {/* src: plan:27 */}
-        <p>Your sign-in account is removed separately, by hand.</p>
+        {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); lib/deletion.js; 006_account_deletion.sql */}
+        <p>When you delete your account from the account page, Bluff first cancels your Stripe subscription straight away, then deletes your account record and, with it, your subscription, usage and consent records.</p>
+        {/* src: plan:27; 006_account_deletion.sql (deletion_requests holds only the sign-in ID and the time) */}
+        <p>Your sign-in account is removed separately, by hand. Until then Bluff keeps only its sign-in ID and when you asked, so it knows which one to remove, and that sign-in cannot be used.</p>
         <Draft id="sign-in-removal" title="removing the sign-in account">
           {/* src: plan:27 ("within the month the law allows") */}
           <p>The time within which the sign-in account is removed by hand. Decision 7 says “within the month the law allows”; confirm the period, and what Stripe keeps after cancellation.</p>

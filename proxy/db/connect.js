@@ -110,7 +110,21 @@ export async function billingPeriod(pool, userId) {
 
 // The user for a verified sign-in subject ('entra:<oid>'), created with a subscriptions row (status none) on
 // first sign-in, through sign_in_user (migration 005), the only way bluff_app can find a user by subject.
+// A subject whose account was deleted, while its sign-in account is not yet removed, is refused (006).
+export class AccountDeleted extends Error {}
+
 export async function signInUser(pool, subject) {
-  const { rows } = await pool.query('SELECT sign_in_user($1) AS id', [subject]);
-  return rows[0].id;
+  try {
+    const { rows } = await pool.query('SELECT sign_in_user($1) AS id', [subject]);
+    return rows[0].id;
+  } catch (error) {
+    if (error?.message === 'account deleted') throw new AccountDeleted('account deleted');
+    throw error;
+  }
+}
+
+// Deletes the signed-in user's account (migration 006): records the sign-in subject for Lewis to remove by
+// hand, then deletes the users row, whose cascade removes the subscription, usage and consents.
+export async function deleteAccount(pool, userId) {
+  await asUser(pool, userId, (tx) => tx.query('SELECT delete_account($1)', [userId]));
 }

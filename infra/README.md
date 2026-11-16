@@ -282,7 +282,7 @@ Steps marked **(Terminal)** need the Mac's Terminal; when you are on Remote Cont
 1. **Create the restricted key.** In the Stripe dashboard (bluff sandbox, test mode): **Developers > API keys > Create restricted key**. Name it `bluff-api`, and set exactly these, leaving everything else as **None**:
    - **Checkout Sessions: Write**
    - **Customer portal: Write**
-   - **Subscriptions: Read**
+   - **Subscriptions: Write** (account deletion cancels a subscription at once)
 
    Create it, then choose **Copy** on the new key (it starts `rk_test_`).
 2. **(Terminal)** `bash infra/put-stripe-secret.sh stripe-restricted-key`. It prints `stripe-restricted-key: stored` and clears the clipboard.
@@ -340,6 +340,24 @@ bash infra/deploy-site.sh
 ```
 
 It checks first and changes nothing if a Step 8 script has not run; its STOP line says which one. It builds the site on the Mac, uploads it, and checks the live pages. A dry run (`DRY_RUN=1 bash infra/deploy-site.sh <subscription ID>`) prints every call and changes nothing. After your first real sign-in, the site's log shows `auth: token exchange ok`, or `auth: token exchange failed (<code>)` with the reason.
+
+## When someone deletes their account (by hand, within a month)
+
+The site deletes everything Bluff holds at once. The sign-in account (the email address and password, kept by Microsoft) is removed by you:
+
+1. On the Mac, list who is waiting:
+   ```
+   bash infra/db.sh deletion-requests bluff
+   ```
+2. For each object ID it shows, in Azure Cloud Shell (upload `infra/delete-signin-account.sh` first):
+   ```
+   bash delete-signin-account.sh <object ID>
+   ```
+   Sign in with the account that created the Bluff tenant, then type `yes`.
+3. On the Mac, clear it (the script prints this line for you):
+   ```
+   bash infra/db.sh deletion-done bluff <object ID>
+   ```
 
 ## Later steps
 

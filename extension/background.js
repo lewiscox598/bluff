@@ -127,6 +127,9 @@ const REFUSALS = {
   1009: 'the API received a message that was too large.',
 };
 
+// 4403 with the reason 'account deleted': the account was deleted on the website (task P3-10c).
+const ACCOUNT_DELETED = 'this account has been deleted. Its sign-in is removed within a month.';
+
 async function showProblem(tabId, code, text) {
   await sessionUpdate('problems', tabId, { code, text });
   showBadge(tabId, 'OFF');
@@ -331,7 +334,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   // The API closed the connection while capturing: listening stops, and the panel says why.
   if (message.type === 'proxy-lost') {
-    const why = REFUSALS[message.code] ?? 'lost the connection to the API.';
+    const why = message.deleted ? ACCOUNT_DELETED : REFUSALS[message.code] ?? 'lost the connection to the API.';
     closeCapture()
       .then(() => sendToContent(message.tabId, 'stopped').catch(() => {}))
       .then(() => showProblem(message.tabId, message.code ?? null, why))

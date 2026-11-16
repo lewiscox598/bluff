@@ -13,6 +13,7 @@ import { AUTH } from './auth-config.js';
 import { createClient, finish, start, SignInError } from './auth.js';
 import { keyVaultAssertion } from './credential.js';
 import { billingSession } from './billing.js';
+import { deleteAccountSteps } from './deletion.js';
 import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, postAllowed, seal, sessionUser } from './session.js';
 
 const need = (name) => {
@@ -60,7 +61,7 @@ export async function subscriptionOf(uid, database = db()) {
   try {
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.user_id', $1, true)", [uid]);
-    const { rows } = await client.query('SELECT status, stripe_customer_id FROM subscriptions WHERE user_id = $1', [uid]);
+    const { rows } = await client.query('SELECT status, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE user_id = $1', [uid]);
     await client.query('COMMIT');
     return rows[0] ?? null;
   } catch (error) {
@@ -96,6 +97,11 @@ export async function completeSignIn(query, authCookie, deps = {}) {
     log('sign-in: signed in');
     return { location: '/account', setCookies: [clear, cookie(SESSION_COOKIE, seal(newSession(uid), key), SESSION_SECONDS)] };
   } catch (error) {
+    // A deleted account whose sign-in account is not removed yet: sign_in_user refuses it (migration 006).
+    if (error?.message === 'account deleted') {
+      log('sign-in: refused: account deleted');
+      return { location: '/log-in?problem=deleted', setCookies: [clear] };
+    }
     log(error instanceof SignInError ? `sign-in: refused: ${error.message}` : `sign-in: failed: ${error.constructor?.name ?? 'Error'}`);
     return { location: '/log-in?problem=sign-in', setCookies: [clear] };
   }
@@ -103,20 +109,29 @@ export async function completeSignIn(query, authCookie, deps = {}) {
 
 // POST /account/checkout and /account/portal (lib/billing.js): only from this site, with the session's CSRF
 // token, for the signed-in user. Stripe is test mode only: a key that is not rk_test_ turns billing off.
-export async function billingRoute(kind, request, deps = {}) {
-  const json = (status, body) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+const json = (status, body, headers = {}) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+
+// The signed-in user behind a POST from this site with the session's CSRF token, or null.
+function postingUser(request) {
   const cookieValue = request.cookies.get(SESSION_COOKIE)?.value;
   const allowed = postAllowed({
     origin: request.headers.get('origin'), siteOrigin: siteOrigin(), cookieValue, token: request.headers.get('x-csrf-token') ?? undefined, keyBase64: sessionKey(),
   });
-  const uid = allowed ? currentUser(cookieValue) : null;
-  if (!uid) return json(403, { error: 'forbidden' });
+  return allowed ? currentUser(cookieValue) : null;
+}
+
+// Stripe with the restricted test-mode key, or null when billing is off.
+async function stripeClient() {
   const key = process.env.STRIPE_RESTRICTED_KEY ?? '';
-  let stripe = deps.stripe ?? null;
-  if (!stripe && /^rk_test_/.test(key)) {
-    const { default: Stripe } = await import('stripe');
-    stripe = new Stripe(key, { apiVersion: '2026-10-28.endive' });
-  }
+  if (!/^rk_test_/.test(key)) return null;
+  const { default: Stripe } = await import('stripe');
+  return new Stripe(key, { apiVersion: '2026-10-28.endive' });
+}
+
+export async function billingRoute(kind, request, deps = {}) {
+  const uid = postingUser(request);
+  if (!uid) return json(403, { error: 'forbidden' });
+  const stripe = deps.stripe ?? await stripeClient();
   if (!stripe) return json(503, { error: 'billing is off' });
   let subscription;
   try { subscription = await (deps.subscriptionOf ?? subscriptionOf)(uid); } catch (error) {
@@ -125,4 +140,40 @@ export async function billingRoute(kind, request, deps = {}) {
   }
   const { status, body } = await billingSession(kind, { uid, subscription, stripe, priceId: process.env.STRIPE_PRICE_ID, origin: siteOrigin(), log: deps.log });
   return json(status, body);
+}
+
+// The signed-in user's account goes (migration 006), under row-level security as that user only.
+export async function deleteAccountRow(uid, database = db()) {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.user_id', $1, true)", [uid]);
+    await client.query('SELECT delete_account($1)', [uid]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// POST /account/delete (task P3-10c, lib/deletion.js): this site's origin, the session's CSRF token, and the
+// body {"confirm":"DELETE"}, which the page sends only after the user types DELETE. On success the session
+// cookie is cleared.
+export async function deleteAccountRoute(request, deps = {}) {
+  const uid = postingUser(request);
+  if (!uid) return json(403, { error: 'forbidden' });
+  const body = await request.json().catch(() => null);
+  if (body?.confirm !== 'DELETE') return json(400, { error: 'not confirmed' });
+  let subscription;
+  try { subscription = await (deps.subscriptionOf ?? subscriptionOf)(uid); } catch (error) {
+    console.log(`account: deletion failed: ${error.constructor?.name ?? 'Error'}`);
+    return json(500, { error: 'could not finish' });
+  }
+  const stripe = deps.stripe !== undefined ? deps.stripe : await stripeClient();
+  const { status, body: answer } = await deleteAccountSteps({
+    uid, subscription, stripe, deleteRow: deps.deleteRow ?? deleteAccountRow, log: deps.log,
+  });
+  return json(status, answer, status === 200 ? { 'Set-Cookie': cookie(SESSION_COOKIE, '', 0) } : {});
 }

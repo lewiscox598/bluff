@@ -54,7 +54,8 @@ async function startStreaming(current, credential, useLocalApi) {
     clearTimeout(current.renewTimer);
     if (capture !== current) return;
     console.error(`Bluff: ${new Date().toISOString()} proxy connection closed (code ${code}${reason ? `, ${reason}` : ''}). Not retrying; analysis has stopped.`);
-    chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId, code });
+    // The reason goes too only when it is 'account deleted' (P3-10c), which shares 4403 with other refusals.
+    chrome.runtime.sendMessage({ target: 'background', type: 'proxy-lost', tabId: current.tabId, code, deleted: code === 4403 && reason === 'account deleted' });
   });
   // A flag's start and end in the audio become wall times here, where the frames' send times are known
   // (audio-clock.js); the page turns those into the video's own time. sinceStart is for "since you started".

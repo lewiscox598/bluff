@@ -303,7 +303,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - **Library.** `stripe` 23.1.0, pinned exactly. API version `2026-10-28.endive`, pinned in `server.js`. In this version the billing period is on the subscription's items.
      - **Source of truth.** Each handled event re-reads the subscription from Stripe, so late or out-of-order events only ever write Stripe's current state.
      - **Replays.** Each event is recorded in `stripe_events` in the same transaction as its change; a replay changes nothing.
-     - **Restricted key.** Checkout Sessions write, Customer portal write, Subscriptions read.
+     - **Restricted key.** Checkout Sessions write, Customer portal write, Subscriptions write. Write, not read, since task P3-10c: account deletion cancels the subscription at once (`DELETE /v1/subscriptions/:id`). The live key gets exactly these three.
      - **Webhook events.** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
      - **Dev routes.** `POST /billing/checkout` and `/billing/portal` take the extension's origin and the test pass, and map to the test user. The buttons for them live in `extension/dev/billing.js`, so they are not in the published build.
      - **Usage period.** The Stripe billing period's start date (UTC) when there is one, otherwise the calendar month.
@@ -337,6 +337,16 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - **Account page:** shows the subscription status. Its portal button POSTs with fetch and opens the `{url}` it gets back, so the CSP's `form-action 'self'` stays unchanged.
      - **Credential:** no client secret (option (c), DECISIONS.md). A non-exportable Key Vault key signs a PS256 client assertion through the site's managed identity (`site/lib/credential.js`); `infra/site-credential.sh` sets it up. The site's settings come from `infra/site-settings.sh`. Deploying the site is a later task.
      - **Extension:** the panel's signed-out state offers Sign in (Chrome's sign-in window, as proven) and "Create an account on the website", which opens a normal tab. The API still uses the test pass.
+   - **As built, account deletion (task P3-10c).**
+     - **Site:** the account page's "Delete account" opens a confirmation where the user types DELETE. `POST /account/delete` checks the origin, CSRF and session, and needs `{"confirm":"DELETE"}`. The steps (`site/lib/deletion.js`):
+       - Any subscription that can still charge is cancelled at Stripe at once. If the cancel fails, nothing is deleted and the page says the deletion could not finish; a subscription Stripe no longer has counts as cancelled.
+       - `delete_account` deletes the users row, and the cascade removes the subscription row, usage and consents.
+       - The session cookie is cleared, and `/account/deleted` says the sign-in account is removed by hand within a month, with a contact placeholder (a Draft for Lewis).
+       - The log says only `account deleted`, or a failure's class.
+     - **Database (migration 006):** `deletion_requests(subject, requested_at)` holds only `entra:<oid>`. `delete_account(uid)` is SECURITY DEFINER, owned by the NOLOGIN role `bluff_deletion`. It records the subject and deletes the user in one transaction, only for the caller's own `app.user_id`, and never the test user. bluff_app has EXECUTE only; only the admin reads or clears requests (`db.sh deletion-requests` and `deletion-done <oid>`).
+     - **Refusal:** while a subject is pending, `sign_in_user` raises `account deleted`, so a deleted account's still-valid token cannot quietly re-create it. The API closes with 4403 `account deleted`, the extension says the account was deleted, and the site's log-in page says "This account is being deleted". A listening connection at the moment of deletion closes at its next 60 s check with 4402.
+     - **Sign-in account:** `infra/delete-signin-account.sh <oid>` (Cloud Shell) removes it through Graph. It acts only in the Bluff tenant (checked by ID), refuses your own account and any account holding a directory role, asks for yes, deletes the account and then removes it from deleted items for good.
+     - **Late webhook:** Stripe's `customer.subscription.deleted` after the cancel finds no row: it is recorded and changes nothing (`deletion.live.js`).
    - **As built, site deploy (task P3-15).** `infra/deploy-site.sh`, in the deploy.sh pattern, run by the orchestrator.
      - **Checks first (read only):** the app is running; the settings from `site-credential.sh` and `site-settings.sh` exist by name; Key Vault holds the 3 secrets by name; the certificate `bluff-site-signin` exists; the site's identity has Key Vault Crypto User; the database lets Azure services in. Each STOP names the script that has not run.
      - **Package:** the site's git-listed files (without tests, scripts and screenshots), `npm ci --ignore-scripts`, then `next build` with `output: 'standalone'`. That is only the traced files and node_modules (msal-node and stripe are bundled into the server chunks), plus `.next/static`. It is checked for no `.env`, tests or screenshots, and key-scanned. Next's per-build Draft Mode keys and route-cache hashes are allowed; the site never uses draftMode. Startup: `HOSTNAME=0.0.0.0 node server.js`. `PACKAGE_ONLY=1` builds and checks the zip with no az at all.
@@ -368,7 +378,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
     - signs off the legal items;
     - sets the price and cap;
     - moves Bluff to a paid Azure subscription of his own, outside the university directory;
-    - decides when to switch Stripe to live mode.
+    - decides when to switch Stripe to live mode, with a live restricted key holding exactly Checkout Sessions Write, Customer portal Write and Subscriptions Write (account deletion cancels subscriptions).
 
     A paid subscription is needed for two reasons. The student one is shared with blade-viewer, and it is switched off when its credit runs out or the year ends. That would take a paying service offline. The builder writes the move as scripts: provision in the new subscription, copy the database, and re-link the External ID tenant if its billing link needs it, which is not yet checked.
 

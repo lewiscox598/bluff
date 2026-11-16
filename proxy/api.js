@@ -56,6 +56,7 @@ export const REFUSALS = {
   tokenExpired: [4401, 'token expired'],
   invalidToken: [4403, 'invalid token'],
   signInNotConfigured: [4503, 'sign-in not configured'],
+  accountDeleted: [4403, 'account deleted'],
   // Sent as {type:'review-error', code, reason} for one request; the connection stays open (review.js).
   noQuestionsLeft: REVIEW_ERRORS.noQuestionsLeft,
   reviewBusy: REVIEW_ERRORS.busy,
@@ -225,6 +226,11 @@ export function createApi({
       try {
         return { user: await users.forSubject(verified.subject), expiresAt: verified.expiresAt };
       } catch (error) {
+        // A deleted account whose sign-in account is not removed yet (migration 006): refused, not re-created.
+        if (error?.message === 'account deleted') {
+          log(`[${id}] token: refused (account deleted)`);
+          return { refusal: REFUSALS.accountDeleted };
+        }
         log(`[${id}] token: user lookup failed: ${error.constructor?.name ?? 'Error'}`);
         return { refusal: REFUSALS.checkFailed };
       }

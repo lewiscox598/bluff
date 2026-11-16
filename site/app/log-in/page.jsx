@@ -8,6 +8,7 @@ export const metadata = { title: 'Log in | Bluff' };
 const PROBLEMS = {
   'sign-in': 'That sign-in did not complete. Please try again.',
   unavailable: 'Sign-in is not available just now. Please try again later.',
+  deleted: 'This account is being deleted. Its sign-in is removed within a month; after that you can create a new account.',
 };
 
 export default async function Page({ searchParams }) {

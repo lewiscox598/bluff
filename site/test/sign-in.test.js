@@ -67,6 +67,24 @@ test('every POST needs this site\'s origin and the session\'s CSRF token', async
   assert.equal((await checkout({ Cookie: cookieHeader, Origin: 'https://evil.example', 'X-CSRF-Token': token })).status, 403, 'checkout from elsewhere');
   assert.equal((await checkout({ Origin: site.url, 'X-CSRF-Token': token })).status, 403, 'checkout without a session');
   assert.equal((await checkout({ Cookie: cookieHeader, Origin: site.url, 'X-CSRF-Token': token })).status, 503);
+  // Deleting the account (task P3-10c): the same guards, and the typed confirmation in the body.
+  const confirmed = JSON.stringify({ confirm: 'DELETE' });
+  const remove = (headers, body = confirmed) => post('/account/delete', { headers: { 'Content-Type': 'application/json', ...headers }, body });
+  assert.equal((await remove({ Cookie: cookieHeader, Origin: site.url })).status, 403, 'delete without the token');
+  assert.equal((await remove({ Cookie: cookieHeader, Origin: 'https://evil.example', 'X-CSRF-Token': token })).status, 403, 'delete from elsewhere');
+  assert.equal((await remove({ Origin: site.url, 'X-CSRF-Token': token })).status, 403, 'delete without a session');
+  for (const body of ['{}', JSON.stringify({ confirm: 'delete' }), 'DELETE', '']) {
+    assert.equal((await remove({ Cookie: cookieHeader, Origin: site.url, 'X-CSRF-Token': token }, body)).status, 400, `not confirmed: ${body}`);
+  }
+  // Past every guard it reads the subscription; with no database here that fails, so nothing is deleted
+  // and the session is kept.
+  const past = await remove({ Cookie: cookieHeader, Origin: site.url, 'X-CSRF-Token': token });
+  assert.equal(past.status, 500);
+  assert.equal(past.headers.get('set-cookie'), null);
+  const deleted = await get('/account/deleted');
+  assert.equal(deleted.status, 200);
+  assert.ok((await deleted.text()).includes('removed by hand within a month'));
+  assert.ok((await (await get('/log-in?problem=deleted')).text()).includes('This account is being deleted.'));
 });
 
 // A stand-in msal-node client, as in auth.test.js.
@@ -104,7 +122,11 @@ test('the callback sets a session holding only the user ID, clears the sign-in c
 
   const log = lines.join('\n');
   // The exchange's own line comes first when the code reaches the tenant (task P3-15); a forged state never does.
-  assert.deepEqual(lines, ['auth: token exchange ok', 'sign-in: signed in', 'sign-in: refused: state did not match', 'auth: token exchange ok', 'sign-in: failed: Error']);
+  // A deleted account (pending its manual removal) is told so, and gets no session (task P3-10c).
+  const gone = await completeSignIn({ code: 'SECRET-CODE', state }, authValue, { ...deps, log: (l) => lines.push(l), userFor: async () => { throw new Error('account deleted'); } });
+  assert.equal(gone.location, '/log-in?problem=deleted');
+  assert.equal(gone.setCookies.length, 1, 'no session for a deleted account');
+  assert.deepEqual(lines, ['auth: token exchange ok', 'sign-in: signed in', 'sign-in: refused: state did not match', 'auth: token exchange ok', 'sign-in: failed: Error', 'auth: token exchange ok', 'sign-in: refused: account deleted']);
   for (const secret of ['SECRET-CODE', 'SECRET-ACCESS-TOKEN', 'SECRET-ID-TOKEN', 'person@example.com', OID, UID, authValue]) {
     assert.equal(log.includes(secret), false, `"${secret}" was logged`);
   }
