@@ -1,0 +1,8 @@
+/* Placeholder and not-found pages. Same top spacing as the install page's title. */
+.page-title {
+  padding-top: var(--space-8);
+}
+
+.placeholder__back {
+  margin-top: var(--space-6);
+}

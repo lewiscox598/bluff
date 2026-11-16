@@ -1,0 +1,87 @@
+/* Pricing page only, from design/mockups/05-pricing.html. */
+.intro {
+  padding-top: var(--space-8);
+}
+
+.plan {
+  max-width: var(--pricing-card-max);
+  margin-top: var(--space-8);
+  padding: var(--space-6);
+}
+
+.plan__price {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--focus-width) dashed var(--annotation);
+  border-radius: var(--radius-md);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.plan__list {
+  margin: var(--space-4) 0 var(--space-6);
+  padding-left: var(--space-5);
+}
+
+.plan__list li + li {
+  margin-top: var(--space-2);
+}
+
+.plan__action {
+  display: flex;
+  width: 100%;
+}
+
+.plan__note {
+  margin-top: var(--space-3);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+.faq {
+  max-width: var(--site-measure);
+  margin-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.faq__item {
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.faq__question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--target-min);
+  padding: var(--space-3) 0;
+  border-radius: var(--radius-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq__question::-webkit-details-marker {
+  display: none;
+}
+
+/* Accordion chevron, drawn with borders so no icon file is needed. */
+.faq__question::after {
+  flex-shrink: 0;
+  width: var(--disclosure-size);
+  height: var(--disclosure-size);
+  border-right: var(--focus-width) solid var(--muted-foreground);
+  border-bottom: var(--focus-width) solid var(--muted-foreground);
+  content: "";
+  transform: rotate(var(--disclosure-closed));
+}
+
+.faq__item[open] .faq__question::after {
+  transform: rotate(var(--disclosure-open));
+}
+
+.faq__answer {
+  padding-bottom: var(--space-4);
+  color: var(--muted-foreground);
+}

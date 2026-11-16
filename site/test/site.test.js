@@ -1,0 +1,122 @@
+// The site's public pages (plan task 9, part a), against the production build. One test per risk:
+// a page missing or broken, a security header missing on some response, a script the CSP would block or a
+// nonce that repeats, something loaded from another origin, the tokens drifting from design/tokens.css, and
+// the landing page's fallacy list drifting from the analyser's.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, before, test } from 'node:test';
+import { parseFallacies } from '../../proxy/fallacies.js';
+import { startSite } from './server.js';
+
+// Path, status and the page's h1.
+const PAGES = [
+  ['/', 200, 'Notice the weak step in an argument, as it is made.'],
+  ['/pricing', 200, 'One plan, with a monthly usage cap'],
+  ['/install', 200, 'Install Bluff for Chrome'],
+  ['/sign-up', 200, 'Create your account'],
+  ['/log-in', 200, 'Log in'],
+  ['/privacy', 200, 'Privacy policy'],
+  ['/terms', 200, 'Terms'],
+  ['/no-such-page', 404, 'Page not found'],
+];
+
+let site;
+const pages = new Map(); // path -> { response, html }
+before(async () => {
+  site = await startSite();
+  for (const [path] of PAGES) {
+    const response = await fetch(site.url + path, { signal: AbortSignal.timeout(5000) });
+    pages.set(path, { response, html: await response.text() });
+  }
+});
+after(() => site?.close());
+
+const tags = (html, name) => html.match(new RegExp(`<${name}\\b[^>]*>`, 'gi')) ?? [];
+const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1];
+const stylesheets = (html) => tags(html, 'link').filter((t) => attr(t, 'rel') === 'stylesheet').map((t) => attr(t, 'href'));
+
+test('each page renders with its heading, and none has a form', () => {
+  for (const [path, status, heading] of PAGES) {
+    const { response, html } = pages.get(path);
+    assert.equal(response.status, status, path);
+    assert.match(response.headers.get('content-type'), /^text\/html/, path);
+    assert.match(html, /<html lang="en-GB"/, path);
+    assert.ok(html.includes(`<h1>${heading}</h1>`), `${path}: h1 "${heading}"`);
+    assert.equal(tags(html, 'form').length + tags(html, 'input').length, 0, `${path}: no form or input`);
+  }
+  for (const path of ['/sign-up', '/log-in']) assert.ok(pages.get(path).html.includes('Sign-in is coming soon.'), path);
+});
+
+test('every response carries the security headers, including the 404 page and static files', async () => {
+  const css = stylesheets(pages.get('/').html)[0];
+  assert.ok(css, 'the landing page links a stylesheet');
+  const extra = await fetch(site.url + css, { signal: AbortSignal.timeout(5000) });
+  await extra.arrayBuffer();
+  const responses = [...[...pages].map(([path, { response }]) => [path, response]), [css, extra]];
+  for (const [path, response] of responses) {
+    const h = (name) => response.headers.get(name) ?? '';
+    assert.equal(h('strict-transport-security'), 'max-age=63072000; includeSubDomains', path);
+    assert.equal(h('x-content-type-options'), 'nosniff', path);
+    assert.equal(h('referrer-policy'), 'strict-origin-when-cross-origin', path);
+    assert.equal(h('permissions-policy'), 'camera=(), microphone=(), geolocation=()', path);
+    assert.equal(response.headers.get('x-powered-by'), null, path);
+    const csp = Object.fromEntries(h('content-security-policy').split(';').map((d) => {
+      const [name, ...values] = d.trim().split(/\s+/);
+      return [name, values];
+    }));
+    const [self, nonce, strictDynamic, ...more] = csp['script-src'] ?? [];
+    assert.deepEqual([self, strictDynamic, more], ["'self'", "'strict-dynamic'", []], `${path}: script-src`);
+    assert.match(nonce, /^'nonce-[A-Za-z0-9+/]{22}=='$/, `${path}: script nonce`);
+    assert.deepEqual(csp['style-src'], ["'self'", nonce], `${path}: style-src`);
+    assert.deepEqual(csp['default-src'], ["'self'"], path);
+    assert.deepEqual(csp['object-src'], ["'none'"], path);
+    assert.deepEqual(csp['base-uri'], ["'none'"], path);
+    assert.deepEqual(csp['frame-ancestors'], ["'none'"], path);
+  }
+});
+
+test('every script carries this response\'s nonce, and the nonce is new for each response', () => {
+  const nonces = new Set();
+  for (const [path, { response, html }] of pages) {
+    const nonce = response.headers.get('content-security-policy').match(/'nonce-([^']+)'/)[1];
+    nonces.add(nonce);
+    const scripts = tags(html, 'script');
+    assert.ok(scripts.length > 0, path);
+    for (const script of scripts) assert.equal(attr(script, 'nonce'), nonce, `${path}: ${script}`);
+    assert.doesNotMatch(html, /\sstyle="/, `${path}: no inline style attributes (style-src would block them)`);
+    assert.doesNotMatch(html, /\son[a-z]+="/i, `${path}: no inline event handlers`);
+  }
+  assert.equal(nonces.size, pages.size);
+});
+
+test('nothing is loaded from another origin, and the CSS keeps the tokens as written', async () => {
+  const sheets = new Set();
+  for (const [path, { html }] of pages) {
+    for (const [name, key] of [['script', 'src'], ['link', 'href'], ['img', 'src'], ['iframe', 'src']]) {
+      for (const tag of tags(html, name)) {
+        const value = attr(tag, key);
+        if (value !== undefined) assert.match(value, /^\/(?!\/)/, `${path}: ${tag} is same-origin`);
+      }
+    }
+    for (const sheet of stylesheets(html)) sheets.add(sheet);
+  }
+  assert.ok(sheets.size > 0);
+  for (const sheet of sheets) {
+    const css = await (await fetch(site.url + sheet, { signal: AbortSignal.timeout(5000) })).text();
+    assert.doesNotMatch(css, /@import|@font-face|url\(\s*["']?(https?:)?\/\//i, `${sheet}: no external import, font or url`);
+    // The build targets browsers with light-dark() (package.json browserslist), so it is not rewritten.
+    assert.doesNotMatch(css, /lightningcss-(light|dark)/, `${sheet}: light-dark() is not polyfilled`);
+  }
+});
+
+test('app/tokens.css is an exact copy of design/tokens.css', () => {
+  const design = readFileSync(new URL('../../design/tokens.css', import.meta.url), 'utf8');
+  const site = readFileSync(new URL('../app/tokens.css', import.meta.url), 'utf8');
+  assert.equal(site, design, 'copy design/tokens.css over site/app/tokens.css');
+});
+
+test('the landing page lists exactly the fallacies in docs/FALLACIES.md, in order', () => {
+  const doc = parseFallacies(readFileSync(new URL('../../docs/FALLACIES.md', import.meta.url), 'utf8'));
+  const listed = [...pages.get('/').html.matchAll(/<li class="name">([^<]*)<\/li>/g)].map((m) => m[1]);
+  assert.deepEqual(listed, doc.map(({ name }) => name[0].toUpperCase() + name.slice(1)));
+});

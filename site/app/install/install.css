@@ -1,0 +1,66 @@
+/* Install page only, from design/mockups/08-install.html. */
+button:focus-visible,
+input:focus-visible {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset);
+}
+
+.button {
+  border: var(--border-width) solid transparent;
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+
+.button--outline {
+  border-color: var(--input);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.button--outline:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.page-title {
+  padding-top: var(--space-8);
+}
+
+.install-action {
+  margin-top: var(--space-6);
+}
+
+.install-phone {
+  display: none;
+  max-width: var(--site-measure);
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border: var(--focus-width) solid var(--annotation);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  font-weight: var(--weight-medium);
+}
+
+/* Phones cannot install a Chrome extension, so the action is removed, not just discouraged. */
+@media (max-width: 767px) {
+  .install-action {
+    display: none;
+  }
+
+  .install-phone {
+    display: block;
+  }
+}
+
+.step--current {
+  border: var(--focus-width) solid var(--primary);
+}
+
+.step__here {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
