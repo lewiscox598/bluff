@@ -1,7 +1,9 @@
 // Live tests of the webhook's database writes (plan task 8; security items 2 and 3). They run against
 // bluff_test only, through `bash infra/db.sh test bluff_test`, never in the offline `npm test`.
-// User A is created as bluff_app with a random ID and deleted afterwards (which cascades to its
-// subscription). Event IDs are random per run; they stay in stripe_events, which billing cannot delete.
+// User A is created as bluff_app with a random ID and deleted afterwards, which cascades to its
+// subscription row, so bluff_test is left as it was. The only rows left are the stripe_events records, with
+// IDs random per run (billing cannot delete them), as in rls.live.js. Customer and subscription IDs are
+// random per run too, and each user's are its own.
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -17,8 +19,8 @@ const pool = billingPool();
 const appUsers = appPool();
 const store = createBillingStore(pool);
 const evt = (name, type = 'customer.subscription.updated') => ({ id: `evt_live_${run}_${name}`, type });
-const fields = (status, subscriptionId = `sub_live_${run}`) => ({
-  status, customerId: `cus_live_${run}`, subscriptionId,
+const fields = (status, subscriptionId = `sub_live_${run}`, customerId = `cus_live_${run}`) => ({
+  status, customerId, subscriptionId,
   periodStart: new Date('2026-11-15T14:30:00Z'), periodEnd: new Date('2026-12-15T14:30:00Z'),
 });
 
@@ -55,11 +57,17 @@ test('subscription events update by subscription ID; cancelling ends entitlement
   assert.equal(await isEntitled(appUsers, A), false);
 });
 
-test('checkout for a user that does not exist is recorded and ignored, and bluff_app still cannot write subscriptions', async () => {
+test('checkout for a user that does not exist, or with another user\'s customer, is recorded and ignored; bluff_app still cannot write subscriptions', async () => {
   const ghost = crypto.randomUUID();
   const unknown = evt('ghost', 'checkout.session.completed');
-  assert.equal(await store.apply(unknown, { kind: 'link', userId: ghost, fields: fields('active', `sub_live_${run}_ghost`) }), 'ignored: unknown user');
+  // Its own customer and subscription IDs: reusing A's customer would hit the unique constraint first,
+  // which PostgreSQL checks before the foreign key (see db/billing.js).
+  assert.equal(await store.apply(unknown, { kind: 'link', userId: ghost, fields: fields('active', `sub_live_${run}_ghost`, `cus_live_${run}_ghost`) }), 'ignored: unknown user');
   assert.equal(await store.apply(unknown, null), 'duplicate, already processed'); // it was recorded
+  // A checkout naming A's customer for anyone else is refused by the unique constraint, and A is untouched.
+  const stolen = evt('stolen', 'checkout.session.completed');
+  assert.equal(await store.apply(stolen, { kind: 'link', userId: ghost, fields: fields('active', `sub_live_${run}_stolen`) }), 'ignored: customer or subscription belongs to another user');
+  assert.equal(await isEntitled(appUsers, A), false); // still paused, from the test above
   for (const sql of ["INSERT INTO subscriptions (user_id, status) VALUES ($1, 'active')", "UPDATE subscriptions SET status = 'active' WHERE user_id = $1"]) {
     await assert.rejects(withUser(app, A, (db) => db.query(sql, [A])), /permission denied/, sql);
   }

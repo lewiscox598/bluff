@@ -63,6 +63,8 @@ export function createBillingStore(pool) {
           } catch (error) {
             if (![FOREIGN_KEY, UNIQUE].includes(error.code)) throw error;
             await db.query('ROLLBACK TO SAVEPOINT link');
+            // If both apply, PostgreSQL reports the unique violation: it checks unique indexes as the row is
+            // inserted, and the foreign key only at the end of the statement.
             outcome = error.code === FOREIGN_KEY ? 'ignored: unknown user' : 'ignored: customer or subscription belongs to another user';
           }
         } else if (change?.kind === 'update') {
