@@ -126,7 +126,7 @@ test('the privacy and terms drafts show every open legal point, and the processo
     assert.doesNotMatch(html, /coming soon/i, `${path}: the placeholder is gone`);
   }
   const processors = pages.get('/privacy').html.split('id="processors"')[1].split('</section>')[0];
-  for (const name of ['ElevenLabs', 'Anthropic', 'Stripe', 'Microsoft Azure']) assert.ok(processors.includes(`<h3>${name}</h3>`), name);
+  for (const name of ['ElevenLabs', 'Anthropic', 'Stripe', 'Microsoft Entra External ID', 'Microsoft Azure']) assert.ok(processors.includes(`<h3>${name}</h3>`), name);
 });
 
 test('app/tokens.css is an exact copy of design/tokens.css', () => {

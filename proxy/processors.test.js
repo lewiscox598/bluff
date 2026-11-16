@@ -12,7 +12,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 // Host -> processor, or null when no data is sent there.
 const HOSTS = {
   'api.elevenlabs.io': 'ElevenLabs',
-  'bluffauth.ciamlogin.com': 'Microsoft Azure', // External ID sign-in and its keys
+  'bluffauth.ciamlogin.com': 'Microsoft Entra External ID', // sign-in and its keys
   'vault.azure.net': 'Microsoft Azure', // Key Vault, for the site's signing (credential.js)
   'bluff-api-3e5ed6.azurewebsites.net': 'Microsoft Azure', // Bluff's own API, on App Service
   'bluff-site-3e5ed6.azurewebsites.net': 'Microsoft Azure', // Bluff's own site, on App Service
@@ -26,8 +26,8 @@ const DEPENDENCIES = {
   '@anthropic-ai/sdk': 'Anthropic',
   stripe: 'Stripe',
   pg: 'Microsoft Azure', // the database, Azure Database for PostgreSQL
-  '@azure/msal-node': 'Microsoft Azure',
-  jose: 'Microsoft Azure', // fetches the tenant's signing keys
+  '@azure/msal-node': 'Microsoft Entra External ID', // the site's code exchange
+  jose: 'Microsoft Entra External ID', // fetches the tenant's signing keys
   ws: null, // the API's own websocket server, and the client to api.elevenlabs.io above
   next: null, react: null, 'react-dom': null, // telemetry is off (NEXT_TELEMETRY_DISABLED=1)
 };

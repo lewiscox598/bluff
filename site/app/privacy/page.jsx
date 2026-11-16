@@ -8,24 +8,28 @@ export const metadata = { title: 'Privacy policy | Bluff' };
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" current="/privacy" updated="16 November 2026">
+    <LegalPage title="Privacy policy" current="/privacy" updated="17 November 2026">
       <section className="legal-section" aria-labelledby="today-heading">
         <h2 id="today-heading">Bluff today</h2>
-        {/* src: plan:212 (task 2, sign-in, undecided), plan:320-321 (tasks 10 and 11); site/app/sign-up/page.jsx (placeholder) */}
-        <p>Bluff is still being built. Sign-in, the account page and the consent screen do not exist yet. This page describes what the code does now, and it will change when those parts are added.</p>
+        {/* src: plan task 12 (the Web Store submission is not made yet); DECISIONS.md (Stripe test mode only) */}
+        <p>Bluff is still being built and is not yet open to the public. Payments run in Stripe’s test mode. This page describes what the code does now.</p>
       </section>
 
       <section className="legal-section" aria-labelledby="audio-heading">
         <h2 id="audio-heading">Audio while Bluff is listening</h2>
         <ul className="legal-list">
-          {/* src: extension/background.js:1, 93, 118 (capture starts from the toolbar click, for that tab only) */}
-          <li>Bluff listens only to the tab you choose, and only after you start it from the Chrome toolbar.</li>
+          {/* src: extension/background.js (action.onClicked opens the panel for that tab; startCapture uses that tab's activeTab grant) */}
+          <li>Bluff listens only to the tab you choose, and only after you open Bluff from the Chrome toolbar on that tab and press Start.</li>
+          {/* src: extension/panel.html:38-39; proxy/api.js (no audio before consent, code 4412); proxy/consent.test.js */}
+          <li>Before Bluff first listens, it shows a notice saying what is sent and to whom. Listening starts only after you press “I understand”, and Bluff records which version of the notice you accepted.</li>
           {/* src: extension/offscreen.js:66; proxy/session.js:2-3, 22 (audio relayed to wss://api.elevenlabs.io, never written to disk) */}
           <li>The extension sends that tab’s audio to Bluff’s server, which passes it straight on to ElevenLabs for transcription. Bluff’s server does not write the audio to disk.</li>
           {/* src: proxy/analyser.js:19, 168, 194-199 (transcript text sent to the Claude model claude-haiku-5-5) */}
           <li>The transcribed text goes to Anthropic, whose Claude model looks for possible logical fallacies in it.</li>
-          {/* src: proxy/session.js:1-3 (flags sent back); extension: the only storage calls are extension/options.js:7, 18, 23, 35 and extension/background.js:88, none of which hold audio, text or flags */}
-          <li>Any flags come back to the extension and show on the page. The extension does not save them.</li>
+          {/* src: proxy/session.js:1-3 (flags sent back); extension: no chrome.storage call holds audio, text or flags (sign-in.js:43, background.js:288, options.js:18, 35) */}
+          <li>Any flags come back to the extension and show in Bluff’s side panel and on the page. The extension keeps them only in the open panel, and they go when you close it.</li>
+          {/* src: proxy/review.js:4, 12, 21, 27 (flags with about 600 characters of context, questions, 20 a session); extension/panel-view.js:54 (reviewPayload) */}
+          <li>When you ask Bluff to explain a flag, break a session down, or answer a question, the extension sends the flags (each with its quote and about 600 characters of the text around it) and your question to Bluff’s server, which passes them to Anthropic for the answer. Nothing of this is stored, and the server logs only counts and timings.</li>
           {/* src: proxy/session.js:6-7, 25-30; proxy/session-logging.test.js:40, 50; proxy/db/migrations/001_schema.sql:31-65 (no table holds audio or text) */}
           <li>Bluff does not store audio or transcripts. Its server logs in production hold no transcript or quoted text, and a production server refuses to start with transcript logging switched on.</li>
           {/* src: plan:33, 136 (third parties' speech) */}
@@ -41,23 +45,29 @@ export default function Privacy() {
         <h2 id="keep-heading">What Bluff keeps</h2>
         <p>Bluff’s database holds these records:</p>
         <ul className="legal-list">
-          {/* src: proxy/db/migrations/001_schema.sql:31-35 (users: id, external_id, created_at; no name, email or password column) */}
-          <li><strong>Your account:</strong> a random account ID, the identifier the sign-in service gives your account, and when the account was created. Bluff’s database holds no name, email address or password.</li>
+          {/* src: proxy/db/migrations/001_schema.sql:31-35 (users: id, external_id, created_at; no name, email or password column); 005_sign_in.sql (external_id is 'entra:' and the sign-in object ID) */}
+          <li><strong>Your account:</strong> a random account ID, the ID that Microsoft’s sign-in service gives your account, and when the account was created. Bluff’s database holds no name, email address or password.</li>
           {/* src: 001_schema.sql:37-45; 004_stripe_billing.sql:9; proxy/db/billing.js:24-34; proxy/stripe-events.js:21-30 */}
           <li><strong>Your subscription:</strong> its status, your Stripe customer and subscription IDs, the start and end of the current billing period, and when the record last changed.</li>
-          {/* src: 001_schema.sql:47-52; proxy/limits.js:7; proxy/db/connect.js:79-82 */}
-          <li><strong>Your usage:</strong> the number of seconds of audio sent for transcription in each billing period, used for the monthly cap.</li>
-          {/* src: 001_schema.sql:54-59 (consents: version, accepted_at); plan:136, 321 (consent screen is task 11) */}
-          <li><strong>Your consent:</strong> which version of the consent wording you accepted, and when. The consent screen that records this is not built yet.</li>
+          {/* src: 001_schema.sql:47-52; proxy/limits.js:10-18 (audible frames only, peak 0.01, 3-second hangover); proxy/db/connect.js:79-82 */}
+          <li><strong>Your usage:</strong> the number of seconds of listening in each billing period, used for the monthly cap. Only time with sound counts: silence longer than 3 seconds is not counted.</li>
+          {/* src: 001_schema.sql:54-59 (consents: version, accepted_at); proxy/api.js (consent message); extension/panel.html:38-39 */}
+          <li><strong>Your consent:</strong> which version of the listening notice you accepted, and when.</li>
           {/* src: 001_schema.sql:61-65 (stripe_events: id, type, received_at; no user column) */}
           <li><strong>Payment events:</strong> the ID, type and arrival time of each message from Stripe, kept so each one is handled once. In Bluff’s database these records hold no name and no account ID, but Stripe’s own records link each event to its customer.</li>
         </ul>
-        {/* src: proxy/api.js:44-67 (in-memory map, 10-minute window, each address forgotten 10 minutes after its last failure; test in proxy/api.test.js), 146, 223 (no log line holds the address: api.js:128-270) */}
-        <p>The server remembers in memory the internet address of a connection that gives a wrong pass, so it can refuse repeated attempts within 10 minutes. It keeps each address for at most 10 minutes after its last wrong pass. This is never written to its logs or database.</p>
-        {/* src: proxy/billing.js:74-83 (Bluff receives only the Checkout link); 001_schema.sql (no card columns) */}
-        <p>Bluff never receives your card details. You enter them on a page hosted by Stripe, and Bluff’s server receives only a link to that page.</p>
-        {/* src: extension/options.js:35; extension/background.js:88 (chrome.storage.local) */}
-        <p>On your computer, the extension keeps its settings in Chrome’s storage for extensions.</p>
+        {/* src: 006_account_deletion.sql (deletion_requests: subject, requested_at) */}
+        <p>After you delete your account, Bluff keeps only the sign-in ID and when you asked, until your sign-in account is removed (see “Deleting your account”).</p>
+        {/* src: proxy/api.js (createRateLimiter: in-memory, 10-minute window; wrong passes and bad sign-in tokens call limiter.fail); proxy/api.test.js; no log line holds the address */}
+        <p>The server remembers in memory the internet address of a connection that fails to sign in, so it can refuse repeated attempts within 10 minutes. It keeps each address for at most 10 minutes after its last failure. This is never written to its logs or database.</p>
+        {/* src: proxy/token.js:24-48 (the token is checked, then only its object ID is used); proxy/api.js (logs "token: ok" or the reason only) */}
+        <p>When the extension connects, it sends your sign-in token. The server checks it and uses only the account ID inside it; it does not store the token or log it.</p>
+        {/* src: site/lib/billing.js (Checkout and portal sessions: Bluff receives only their links); 001_schema.sql (no card columns) */}
+        <p>Bluff never receives your card details. You enter them on a page hosted by Stripe, and Bluff receives only a link to that page.</p>
+        {/* src: site/lib/session.js:4-6, 16-19, 52-56 (__Host-bluff-session holds the account ID and expiry, 8 hours; __Host-bluff-auth, 10 minutes, during sign-in) */}
+        <p>On the website, Bluff sets two cookies that only keep you signed in: one holding your account ID and when the sign-in ends (8 hours), and one used for 10 minutes while you sign in. There are no tracking or analytics cookies.</p>
+        {/* src: extension/background.js:288 (accepted notice version, chrome.storage.local); extension/sign-in.js:43 (token, chrome.storage.session); background.js (panelState: the tab's title and address are shown in the panel only) */}
+        <p>On your computer, the extension keeps which notice version you accepted in Chrome’s storage for extensions, and your sign-in token in Chrome’s memory only, cleared when Chrome closes. It reads the tab’s title and address only to show them in its panel, and does not send them.</p>
         <Draft id="retention" title="how long Bluff keeps its own records">
           {/* src: no expiry exists in proxy/db/migrations/001-004; deploy.sh:96 sets App Service logging with no retention */}
           <p>Nothing in the code deletes these records on a schedule today: they stay until the account is deleted, and the payment event records stay indefinitely. Decide retention periods for each record, for the server logs, and for after a subscription ends.</p>
@@ -90,6 +100,12 @@ export default function Privacy() {
             <p><span className="processor__label">For:</span> payment, and changing or cancelling your subscription.</p>
           </div>
           <div className="card processor">
+            <h3>Microsoft Entra External ID</h3>
+            {/* src: site/lib/auth.js (the tenant's own page takes the email and password); extension/sign-in.js; DECISIONS.md (External ID, P3-02) */}
+            <p><span className="processor__label">Receives:</span> your email address and password, which you enter on Bluff’s sign-in page run by Microsoft. Bluff never sees the password.</p>
+            <p><span className="processor__label">For:</span> creating your account, signing in and resetting your password.</p>
+          </div>
+          <div className="card processor">
             <h3>Microsoft Azure</h3>
             {/* src: infra/provision.sh:5-12, 26, 31, 34 */}
             <p><span className="processor__label">Receives:</span> everything Bluff’s server and database handle.</p>
@@ -97,9 +113,9 @@ export default function Privacy() {
             <p><span className="processor__label">Where:</span> the server and database in Denmark East, and Bluff’s keys in Sweden Central, both in the EU.</p>
           </div>
         </div>
-        <Draft id="sign-in-provider" title="the sign-in provider">
-          {/* src: DECISIONS.md:40 (email and password sign-in); plan:212, 336 (provider undecided) */}
-          <p>Sign-in will use an email address and password, but the service that holds them is not chosen yet (task 2). Add it to this list once it is.</p>
+        <Draft id="sign-in-provider" title="the sign-in service's data location">
+          {/* src: none in the repo: the tenant's data location was chosen when Lewis created it (P3-02) */}
+          <p>Where Microsoft Entra External ID keeps the sign-in data for Bluff’s tenant (chosen when the tenant was created), and whether that needs a transfer safeguard.</p>
         </Draft>
       </section>
 

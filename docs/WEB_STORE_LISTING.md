@@ -92,7 +92,7 @@ Sources: what is sent, `extension/offscreen.js` and `extension/review-client.js`
 ## Before submitting
 
 These gaps block an honest listing; each is reported to the orchestrator with task P3-12s:
-1. **The privacy draft is out of date.** `site/app/privacy/page.jsx` still says sign-in, the account page and the consent screen do not exist, and that the sign-in service is not chosen. The data-use answers above describe the code as it is now, so the page must be brought up to date first, and its legal points decided.
+1. **The privacy draft's legal points are open.** Its facts were brought up to date with the code (sign-in, the account page, the consent notice, deletion, silence metering, the processors), but every "For Lewis to decide" block in `site/app/privacy/page.jsx` must be decided before the page can be the listing's privacy policy.
 2. **The test pass is still in the published build.** Eight files and the options page (launch gate). `node package-extension.js --launch` must pass.
 3. **The name, graphics, support contact, price wording and the site's final address** are open (above).
 4. **Lewis registers as a Chrome Web Store developer and pays the fee** (plan task 12), then uploads the zip from `package-extension.js` and pastes in the text above.
