@@ -10,6 +10,7 @@ import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS, analyse, createAnalyser } from './an
 import { createReadyText } from './stable-partials.js';
 import { createScribeRelay } from './scribe-relay.js';
 import { createLatencyLog } from './latency.js';
+import { createFlagTimes } from './flag-times.js';
 
 const EXPECTED_BYTES_PER_SECOND = 32000; // 16 kHz, mono, 16-bit.
 const SUMMARY_SECONDS = 60;
@@ -55,6 +56,9 @@ export function startSession(client, id, {
   const log = (text) => write(`${new Date().toISOString()} [${id}] ${text}`);
   const text = (value) => (showText ? value : `${value.length} chars`);
   const latency = createLatencyLog({ log, showText });
+  const sendText = (message) => { if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message)); };
+  // Where each quote is in the audio, for replay in the video (task P3-12-pre). Times only, no text kept.
+  const flagTimes = createFlagTimes({ send: sendText });
 
   // Flags are sent to the extension as JSON text, alongside the binary audio frames. Each carries an id,
   // so the extension can report back when it rendered, and remove it if the analyser retracts it.
@@ -62,12 +66,13 @@ export function startSession(client, id, {
     onFlags: (flags, { callStart, callEnd }) => {
       flags.forEach((flag) => log(showText ? `flag: ${JSON.stringify(flag)}` : `flag ${flag.id}: ${flag.fallacy}, confidence ${flag.confidence}`));
       if (client.readyState !== WebSocket.OPEN) return;
-      client.send(JSON.stringify({ type: 'flags', flags }));
+      client.send(JSON.stringify({ type: 'flags', flags: flagTimes.attach(flags) }));
       const flagSent = Date.now();
       flags.forEach((flag) => latency.flagSent(flag, { callStart, callEnd, flagSent }));
     },
     onRetract: (flag) => {
       latency.retracted(flag.id);
+      flagTimes.forget(flag.id);
       if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'retract', id: flag.id }));
     },
     log,
@@ -105,6 +110,7 @@ export function startSession(client, id, {
       const words = all.filter((w) => w.type === 'word');
       if (words.length) log(`word times: ${words.length} words, ${(words[0].start + offsetSeconds).toFixed(2)} to ${(words.at(-1).end + offsetSeconds).toFixed(2)} s of audio`);
       latency.words(all, offsetSeconds);
+      flagTimes.words(all, offsetSeconds);
     },
   });
 
@@ -155,6 +161,7 @@ export function startSession(client, id, {
       if (summary.seconds.length) write(summaryLine(id, summary, 'final part'));
       analyser.close();
       latency.close();
+      log(flagTimes.summary());
       write(`[${id}] Disconnected`);
     },
   };
