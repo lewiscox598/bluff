@@ -167,3 +167,21 @@ test('billing logs hold event IDs, types and outcomes only: no pass, key, secret
     assert.match(line, /^(billing: (checkout|portal) session created for the test user|stripe webhook( evt_\w+ [a-z_.]+: .+|: refused, bad signature))$/, line);
   }
 });
+
+test('with billing off, the webhook and the billing routes answer 503, not the plain-HTTP 426', async () => {
+  const limiter = createRateLimiter({ max: 3 });
+  const off = createApi({
+    testPass: PASS, isEntitled: async () => true, usage: { secondsUsed: async () => 0, add: async () => {} },
+    startSession: () => ({ onAudio() {}, onText() {}, close() {} }), log: () => {}, limiter,
+    http: createBilling({ stripe: null, webhookSecret: null, priceId: 'price_test_1', publicUrl: 'https://api.example', testPass: PASS, limiter, store: null, customerId: async () => null, log: () => {} }),
+  });
+  await new Promise((resolve) => off.listen(0, '127.0.0.1', resolve));
+  const offBase = `http://127.0.0.1:${off.address().port}`;
+  const webhook = await fetch(`${offBase}/stripe/webhook`, { method: 'POST', body: '{}', headers: { 'Stripe-Signature': 't=1,v1=x' } });
+  const checkout = await fetch(`${offBase}/billing/checkout`, { method: 'POST', headers: { Origin: EXTENSION_ORIGIN, Authorization: `Bearer ${PASS}` } });
+  const portal = await fetch(`${offBase}/billing/portal`, { method: 'POST', headers: { Origin: EXTENSION_ORIGIN, Authorization: `Bearer ${PASS}` } });
+  const other = await fetch(`${offBase}/elsewhere`);
+  off.close();
+  assert.deepEqual([webhook.status, checkout.status, portal.status, other.status], [503, 503, 503, 426]);
+  assert.deepEqual(await webhook.json(), { error: 'billing not configured' });
+});

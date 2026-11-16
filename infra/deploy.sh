@@ -23,7 +23,8 @@
 #   5. Wait for /healthz to answer "ok <build>" with this run's build ID (so the new code is the one
 #      running), then for every Key Vault reference to resolve, then for a websocket upgrade from the
 #      extension's origin to be accepted (and one from another origin refused), then for an unsigned
-#      webhook to be refused (400), which shows billing is on.
+#      webhook to be refused (400), which shows billing is on. If it is not, the app is restarted once
+#      (it may have started before the Key Vault references resolved) and checked again.
 #
 # Expected in the logs: when step 2 changes the settings, App Service restarts the app with the code that is
 # already there. On the first deploy that old code can exit with code 1 (for example, it has no
@@ -142,20 +143,25 @@ az webapp deploy --name "$APP" --resource-group "$RESOURCE_GROUP" --src-path "$w
 echo "   uploaded; App Service is unpacking and restarting it (step 5 waits for it)"
 
 echo "== 5. Waiting for the API"
-for attempt in $(seq 1 60); do
-  body=$(curl -fsS --max-time 10 "https://$APP_HOST/healthz" 2>/dev/null || true)
-  [[ "$body" == "ok $build" ]] && break
-  if [[ $attempt == 60 ]]; then
-    echo "STOP: https://$APP_HOST/healthz did not answer \"ok $build\" within 10 minutes (last answer: ${body:-none})."
-    echo "To see why, run:"
-    echo "   az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
-    echo "Paste what it shows back to Claude Code."
-    exit 1
-  fi
-  echo "   waiting for build $build to start (attempt $attempt of 60; now: ${body:-no answer})"
-  sleep 10
-done
-echo "   https://$APP_HOST/healthz answers ok $build: the new code is running"
+# Waits until /healthz answers "ok <this run's build>", or STOPs after 10 minutes.
+wait_for_build() {
+  local attempt body
+  for attempt in $(seq 1 60); do
+    body=$(curl -fsS --max-time 10 "https://$APP_HOST/healthz" 2>/dev/null || true)
+    [[ "$body" == "ok $build" ]] && break
+    if [[ $attempt == 60 ]]; then
+      echo "STOP: https://$APP_HOST/healthz did not answer \"ok $build\" within 10 minutes (last answer: ${body:-none})."
+      echo "To see why, run:"
+      echo "   az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
+      echo "Paste what it shows back to Claude Code."
+      exit 1
+    fi
+    echo "   waiting for build $build to start (attempt $attempt of 60; now: ${body:-no answer})"
+    sleep 10
+  done
+  echo "   https://$APP_HOST/healthz answers ok $build: the new code is running"
+}
+wait_for_build
 
 for attempt in $(seq 1 12); do
   if ! unresolved=$(az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
@@ -194,11 +200,27 @@ fi
 echo "   websockets: the extension's origin is accepted (101), another origin is refused (403)"
 
 # Billing is on only if every Stripe setting resolved and the key is a restricted test key. An unsigned
-# webhook must then be refused as unsigned (400); 503 means billing is off.
-webhook=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST "https://$APP_HOST/stripe/webhook" || true)
+# webhook must then be refused as unsigned (400); 503 means billing is off. If the app started before the
+# Key Vault references resolved, it read their literal @Microsoft.KeyVault(...) text and billing is off
+# until it restarts, so it is restarted once, now that every reference has resolved.
+webhook_status() { curl -s --max-time 10 -o /dev/null -w '%{http_code}' -X POST "https://$APP_HOST/stripe/webhook" || true; }
+webhook=$(webhook_status)
 if [[ "$webhook" != 400 ]]; then
-  echo "STOP: an unsigned webhook got $webhook (expected 400). 503 means billing is off: the log's Listening line"
-  echo "says why (az webapp log tail --name $APP --resource-group $RESOURCE_GROUP). Paste this back to Claude Code."
+  echo "   billing: an unsigned webhook got $webhook, not 400; the app probably started before the references resolved."
+  echo "   restarting the app once"
+  az webapp restart --name "$APP" --resource-group "$RESOURCE_GROUP" --output none
+  wait_for_build
+  # The build ID is the same before and after a restart, so the old process may still answer for a moment.
+  for attempt in $(seq 1 6); do
+    webhook=$(webhook_status)
+    [[ "$webhook" == 400 ]] && break
+    [[ $attempt == 6 ]] || { echo "   billing: still $webhook after the restart, checking again (attempt $attempt of 6)"; sleep 10; }
+  done
+fi
+if [[ "$webhook" != 400 ]]; then
+  echo "STOP: after a restart, an unsigned webhook still got $webhook (expected 400). 503 means billing is off: the"
+  echo "log's \"Billing off (...)\" line says why (az webapp log tail --name $APP --resource-group $RESOURCE_GROUP)."
+  echo "Paste this back to Claude Code."
   exit 1
 fi
 echo "   billing: on (an unsigned webhook is refused with 400)"

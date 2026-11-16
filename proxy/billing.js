@@ -42,8 +42,9 @@ function readBody(request, limit) {
   });
 }
 
-// stripe: a Stripe client made with the restricted test key, or null when billing is not configured (then
-// every billing route answers 503). webhookSecret: the endpoint's signing secret. store: db/billing.js.
+// stripe: a Stripe client made with the restricted test key, or null when billing is not configured. Then
+// the webhook answers 503, and the /billing POSTs answer 503 once the origin and pass checks pass, so a
+// caller can tell "billing is off" from "no such route" (426). webhookSecret: the endpoint's signing secret. store: db/billing.js.
 // customerId(userId): the user's Stripe customer, read as bluff_app.
 export function createBilling({
   stripe, webhookSecret, priceId, publicUrl, testPass, limiter, trustProxy = false, store, customerId,

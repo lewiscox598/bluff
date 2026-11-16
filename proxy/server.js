@@ -73,25 +73,29 @@ const STRIPE_API_VERSION = '2026-10-28.endive';
 const billingEnv = ['STRIPE_RESTRICTED_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICE_ID', 'BLUFF_PUBLIC_URL', 'BLUFF_BILLING_DB_PASSWORD'];
 const missing = billingEnv.filter((name) => !process.env[name]);
 let billingState;
-let billing = async () => false;
+let configured = false;
 if (missing.length) {
   billingState = `off (not set: ${missing.join(', ')})`;
 } else if (!/^rk_test_/.test(process.env.STRIPE_RESTRICTED_KEY) || !/^whsec_/.test(process.env.STRIPE_WEBHOOK_SECRET)) {
+  // Also what happens when a Key Vault reference has not resolved yet: the setting is the literal
+  // @Microsoft.KeyVault(...) text. deploy.sh restarts the app once if billing is off.
   billingState = 'off (the Stripe key must be a restricted test key, rk_test_, and the webhook secret whsec_)';
 } else {
   billingState = 'on (Stripe test mode)';
-  billing = createBilling({
-    stripe: new Stripe(process.env.STRIPE_RESTRICTED_KEY, { apiVersion: STRIPE_API_VERSION, maxNetworkRetries: 2, timeout: 20000 }),
-    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
-    priceId: process.env.STRIPE_PRICE_ID,
-    publicUrl: process.env.BLUFF_PUBLIC_URL.replace(/\/$/, ''),
-    testPass: process.env.BLUFF_TEST_PASS,
-    limiter,
-    trustProxy: process.env.BLUFF_TRUST_PROXY === '1',
-    store: createBillingStore(billingPool()),
-    customerId: (userId) => stripeCustomerId(pool, userId),
-  });
+  configured = true;
 }
+// The billing routes exist either way; while billing is off they answer 503.
+const billing = createBilling({
+  stripe: configured ? new Stripe(process.env.STRIPE_RESTRICTED_KEY, { apiVersion: STRIPE_API_VERSION, maxNetworkRetries: 2, timeout: 20000 }) : null,
+  webhookSecret: configured ? process.env.STRIPE_WEBHOOK_SECRET : null,
+  priceId: process.env.STRIPE_PRICE_ID,
+  publicUrl: process.env.BLUFF_PUBLIC_URL?.replace(/\/$/, ''),
+  testPass: process.env.BLUFF_TEST_PASS,
+  limiter,
+  trustProxy: process.env.BLUFF_TRUST_PROXY === '1',
+  store: configured ? createBillingStore(billingPool()) : null,
+  customerId: (userId) => stripeCustomerId(pool, userId),
+});
 const settings = { intervalMs: INTERVAL_MS, retryAfterMs: RETRY_AFTER_MS, holdMs: HOLD_MS, showText: mode.showText, apiKey: process.env.ELEVENLABS_API_KEY };
 const server = createApi({
   testPass: process.env.BLUFF_TEST_PASS,
@@ -114,5 +118,7 @@ server.listen(PORT, HOST, () => {
     + `hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}, `
     + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}; cap ${LIMITS.capSeconds} s a month, `
     + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session; `
-    + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}; billing ${billingState}`);
+    + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
+  // On its own short line, so it is easy to find in the log.
+  console.log(`Billing ${billingState}; build ${BUILD}`);
 });
