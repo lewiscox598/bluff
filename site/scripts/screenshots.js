@@ -16,7 +16,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SITE_DIR, startSite } from '../test/server.js';
 
-const PAGES = [['04-landing', '/'], ['05-pricing', '/pricing'], ['08-install', '/install'], ['log-in', '/log-in']];
+const PAGES = [['04-landing', '/'], ['05-pricing', '/pricing'], ['08-install', '/install'], ['log-in', '/log-in'], ['privacy', '/privacy'], ['terms', '/terms']];
 const THEMES = ['light', 'dark'];
 const DEVICES = [['desktop', 1440, 900, false], ['phone', 390, 844, true]];
 const OUT = join(SITE_DIR, 'screenshots');
@@ -156,10 +156,15 @@ async function main() {
           await page.send('Emulation.setDeviceMetricsOverride', { width, height: full, deviceScaleFactor: 1, mobile });
           const contrast = await value(CONTRAST);
           const csp = (await value('window.__csp ?? []')) ?? [];
+          // Every data-draft="legal" element must actually be shown: a box on the page, visible, not transparent.
+          const drafts = await value(`(() => { const all = [...document.querySelectorAll('[data-draft="legal"]')];
+            const hidden = all.filter((el) => { const b = el.getBoundingClientRect(), s = getComputedStyle(el);
+              return !b.width || !b.height || s.visibility !== 'visible' || Number(s.opacity) === 0; });
+            return { count: all.length, hidden: hidden.length }; })()`);
           const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
           const file = `${name}-${theme}-${device}.png`;
           writeFileSync(join(OUT, file), Buffer.from(data, 'base64'));
-          results.push({ file, size: `${width}x${full}`, contrast, csp, errors: [...errors] });
+          results.push({ file, size: `${width}x${full}`, contrast, csp, errors: [...errors], drafts });
         }
       }
     }
@@ -180,10 +185,10 @@ async function main() {
   }
   writeFileSync(join(OUT, 'report.json'), JSON.stringify(results, null, 2) + '\n');
   for (const r of results) {
-    console.log(`${r.file.padEnd(30)} ${r.size.padEnd(10)} lowest text ${r.contrast.ratio}:1 (${r.contrast.element}, ${r.contrast.checked} checked, ${r.contrast.unparsed} unparsed)  CSP ${r.csp.length}  errors ${r.errors.length}  ${!r.mockup ? 'no mockup' : r.mockup.sameSize ? `mockup: ${r.mockup.differPercent}% of pixels differ` : `mockup is ${r.mockup.mockupSize}`}`);
+    console.log(`${r.file.padEnd(30)} ${r.size.padEnd(10)} lowest text ${r.contrast.ratio}:1 (${r.contrast.element}, ${r.contrast.checked} checked, ${r.contrast.unparsed} unparsed)  CSP ${r.csp.length}  errors ${r.errors.length}  legal drafts ${r.drafts.count - r.drafts.hidden}/${r.drafts.count} shown  ${!r.mockup ? 'no mockup' : r.mockup.sameSize ? `mockup: ${r.mockup.differPercent}% of pixels differ` : `mockup is ${r.mockup.mockupSize}`}`);
   }
-  const bad = results.filter((r) => r.csp.length || r.errors.length || r.contrast.unparsed || r.contrast.ratio < 4.5);
-  for (const r of bad) console.log(`PROBLEM ${r.file}: ${JSON.stringify({ csp: r.csp, errors: r.errors, contrast: r.contrast }).slice(0, 400)}`);
+  const bad = results.filter((r) => r.csp.length || r.errors.length || r.drafts.hidden || r.contrast.unparsed || r.contrast.ratio < 4.5);
+  for (const r of bad) console.log(`PROBLEM ${r.file}: ${JSON.stringify({ csp: r.csp, errors: r.errors, drafts: r.drafts, contrast: r.contrast }).slice(0, 400)}`);
   console.log(`${results.length} screenshots in ${OUT}; ${bad.length} with problems`);
   process.exit(bad.length ? 1 : 0);
 }

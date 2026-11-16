@@ -109,6 +109,23 @@ test('nothing is loaded from another origin, and the CSS keeps the tokens as wri
   }
 });
 
+test('the privacy and terms drafts show every open legal point, and the processor list names each processor', () => {
+  for (const path of ['/privacy', '/terms']) {
+    const { html } = pages.get(path);
+    const blocks = tags(html, '[a-z]+').filter((t) => attr(t, 'data-draft') === 'legal');
+    assert.ok(blocks.length >= 5, `${path}: legal draft blocks`);
+    for (const block of blocks) {
+      // Only the Draft component may carry data-draft="legal" here: it is styled as a visible outlined box.
+      assert.equal(attr(block, 'class'), 'draft', `${path}: ${block}`);
+      assert.doesNotMatch(block, /\shidden|aria-hidden|style=/, `${path}: ${block}`);
+    }
+    assert.equal(html.split('<p class="draft__label">For Lewis to decide: ').length - 1, blocks.length, `${path}: each block is labelled`);
+    assert.doesNotMatch(html, /coming soon/i, `${path}: the placeholder is gone`);
+  }
+  const processors = pages.get('/privacy').html.split('id="processors"')[1].split('</section>')[0];
+  for (const name of ['ElevenLabs', 'Anthropic', 'Stripe', 'Microsoft Azure']) assert.ok(processors.includes(`<h3>${name}</h3>`), name);
+});
+
 test('app/tokens.css is an exact copy of design/tokens.css', () => {
   const design = readFileSync(new URL('../../design/tokens.css', import.meta.url), 'utf8');
   const site = readFileSync(new URL('../app/tokens.css', import.meta.url), 'utf8');

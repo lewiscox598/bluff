@@ -318,6 +318,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - **Launch items.** The price, cap and Web Store address are in `site/lib/launch.js`, marked `LAUNCH`.
      - **Checks.** `npm test` in `site/` builds, then runs the tests offline. `npm run screenshots` writes muted headless screenshots to `site/screenshots/` (gitignored), with CSP violations, the lowest text contrast and a pixel comparison with each mockup.
 10. **Account deletion and privacy pages.** Check: the item 7 deletion test passes. The privacy policy, processor list and consent wording are drafted and marked for Lewis.
+   - **As built, written pages (task P3-10a).** `/privacy` (with the processor list) and `/terms` are drafts. Each factual statement has a source comment (file:line) in the JSX. Each legal judgement is a `Draft` block (`data-draft="legal"`, labelled "For Lewis to decide"), and the site tests and screenshot script check that each one shows. The deletion route waits for sign-in (task 2); the consent wording is task 11.
 11. **Consent screen in the extension.** Check: capture cannot start without recorded consent.
 12. **Security pass and Web Store package.** Every test in the table runs together, plus the secret scan on the packed zip. Check: all pass, and the justification text and listing draft are ready. Lewis registers as a Web Store developer, pays the fee and submits.
 13. **Launch gate.** Lewis:

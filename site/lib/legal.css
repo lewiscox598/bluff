@@ -1,0 +1,62 @@
+/* Privacy and terms pages. Draft blocks use the dashed ochre outline the pricing mockup uses for its
+   placeholder price, so open legal points are as visible as a placeholder price. */
+.page-title {
+  padding-top: var(--space-8);
+}
+
+.legal-section {
+  max-width: var(--site-measure);
+  padding-top: var(--space-12);
+}
+
+.legal-section > * + * {
+  margin-top: var(--space-3);
+}
+
+.legal-list {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
+
+.legal-list li + li {
+  margin-top: var(--space-2);
+}
+
+.processors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.processor h3 {
+  font-size: var(--text-base);
+}
+
+.processor p {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.processor__label {
+  color: var(--muted-foreground);
+}
+
+.draft {
+  max-width: var(--site-measure);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: var(--focus-width) dashed var(--annotation);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.draft > * + * {
+  margin-top: var(--space-2);
+}
+
+.draft__label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
