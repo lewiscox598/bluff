@@ -3,7 +3,7 @@
 // non-secret claims, never the token itself. "Copy access token" is for infra/README.md step 2's
 // local check, which also never prints it.
 import { AUTH, isConfigured } from './auth-config.js';
-import { authorizeUrl, challengeFor, codeFromRedirect, randomString, tokenRequestBody } from './pkce.js';
+import { authorizeUrl, challengeFor, codeFromRedirect, endpointsFor, randomString, tokenRequestBody } from './pkce.js';
 
 const out = document.getElementById('out');
 const show = (lines) => { out.textContent = lines.join('\n'); };
@@ -13,17 +13,11 @@ function claimsOf(token) {
   return JSON.parse(atob(part));
 }
 
-async function endpoints() {
-  const response = await fetch(AUTH.metadataUrl);
-  if (!response.ok) throw new Error(`Could not read the tenant's metadata: HTTP ${response.status}`);
-  const metadata = await response.json();
-  return { authorizationEndpoint: metadata.authorization_endpoint, tokenEndpoint: metadata.token_endpoint };
-}
-
 async function signIn(interactive) {
-  if (!isConfigured()) throw new Error('auth-config.js still has placeholders. Paste the values from step 2 first.');
-  const { authorizationEndpoint, tokenEndpoint } = await endpoints();
+  if (!isConfigured()) throw new Error('auth-config.js still has placeholders.');
+  const { authorizationEndpoint, tokenEndpoint } = endpointsFor(AUTH.authority);
   const redirectUri = chrome.identity.getRedirectURL();
+  if (redirectUri !== AUTH.redirectUri) throw new Error(`This copy of Bluff has the ID for ${redirectUri}, not the registered ${AUTH.redirectUri}. Reload the unpacked extension.`);
   const verifier = randomString();
   const state = randomString(16);
   const url = authorizeUrl({

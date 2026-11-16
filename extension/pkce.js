@@ -17,6 +17,13 @@ export async function challengeFor(verifier) {
   return base64url(new Uint8Array(digest));
 }
 
+// The authorise and token endpoints under an External ID authority, https://<subdomain>.ciamlogin.com/<tenant ID>/,
+// as the tenant's metadata document lists them.
+export function endpointsFor(authority) {
+  const base = authority.endsWith('/') ? authority : `${authority}/`;
+  return { authorizationEndpoint: `${base}oauth2/v2.0/authorize`, tokenEndpoint: `${base}oauth2/v2.0/token` };
+}
+
 export function authorizeUrl({ authorizationEndpoint, clientId, scope, redirectUri, challenge, state, prompt }) {
   const url = new URL(authorizationEndpoint);
   url.search = new URLSearchParams({

@@ -184,21 +184,22 @@ None of these are secrets. Copy them into Claude Code:
 - **Client IDs:** the **Application (client) ID** of Bluff API, Bluff extension and Bluff site, labelled.
 - **Scope:** the full scope, shown in Bluff API's **Expose an API**, which looks like `api://<ID>/audio.stream`.
 
-### 2j. The sign-in test (after Claude Code has filled in the IDs)
+### 2j. The sign-in test (ready: the tenant's values are filled in)
 
-Claude Code will tell you when this is ready.
+This proves the extension can sign you in through Bluff's tenant and get a token the API will accept. It does not change how Bluff listens yet.
 
-1. **Reload the extension.** In `chrome://extensions`, remove the old unpacked Bluff, then **Load unpacked** the `extension` folder again. Its ID is now fixed, and should read `ijmnaofgeenpabmhgglmpcibjnepacgf`.
-2. **Sign in.** Open `chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf/signin-test.html` and choose **Sign in**. Sign up with your own email address the first time. This creates a customer account in Bluff customers, not in the university.
-3. **Renew silently.** Choose **Renew silently**. It should succeed without showing a window.
-4. **Paste back** the text the page shows. It shows no token or password.
-5. **Check the token.** Choose **Copy access token**, then in Terminal run the check below, with the values the script printed (or from 2i):
+1. **Reload the extension.** Open `chrome://extensions`. Remove the old unpacked Bluff, then choose **Load unpacked** and pick the `extension` folder again. Check its ID reads `ijmnaofgeenpabmhgglmpcibjnepacgf`.
+2. **Open the test page.** Paste this into the address bar: `chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf/signin-test.html`
+3. **Sign in.** Choose **Sign in**. A Microsoft window opens at `bluffauth.ciamlogin.com`. The first time, choose **No account? Create one**, sign up with your own email address and the code it sends you, and set a password. This creates a customer account in Bluff's tenant, not in the university.
+4. **Renew silently.** Back on the test page, choose **Renew silently**. It should say "Renewed silently" without opening a window.
+5. **Paste back** the four lines the page shows. They hold no token or password.
+6. **Check the token.** Choose **Copy access token**, then in Terminal run:
    ```
    cd ~/Desktop/bluff/proxy
-   pbpaste | node check-token.js '<metadata address>' <Bluff API client ID>
+   pbpaste | node check-token.js
    ```
    It prints PASS or FAIL and a few non-secret details, never the token. Paste that back.
-6. **Clear the clipboard.** Copy any other text, so the token is no longer on it.
+7. **Clear the clipboard.** Copy any other text, so the token is no longer on it.
 
 ## Step 3: create Bluff's resources (creates things, costs about $32 a month)
 
