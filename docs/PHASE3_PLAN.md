@@ -309,6 +309,7 @@ One task at a time, each with its own acceptance check. "Lewis" means he must ac
      - **Usage period.** The Stripe billing period's start date (UTC) when there is one, otherwise the calendar month.
      - **Database.** Migration 004 lets `bluff_billing` insert subscription rows, adds `current_period_start`, and allows the statuses `incomplete_expired` and `paused`.
      - **Settings.** The API gains 3 Key Vault references (7 in all, including `bluff-billing-db-password`), and billing stays off unless the key starts `rk_test_`.
+     - **Log line limit.** App Service's log cuts each line at about 255 characters of message (seen on 787b7cf: the Listening line lost its billing part). The API's start-up state is now printed as short lines, one per topic, and any future log line that carries state stays under about 200 characters.
 9. **Site.** Next.js and shadcn pages from the mockups (landing, pricing, sign-up, log-in, account, install), sign-in with `@azure/msal-node`, session cookie, CSRF, headers. Check: the item 5 tests pass; the pages match the mockups in both themes; the contrast figures in BRIEF.md still hold.
 10. **Account deletion and privacy pages.** Check: the item 7 deletion test passes. The privacy policy, processor list and consent wording are drafted and marked for Lewis.
 11. **Consent screen in the extension.** Check: capture cannot start without recorded consent.

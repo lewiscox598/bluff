@@ -114,11 +114,13 @@ const server = createApi({
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Listening on ${HOST}:${PORT}; build ${BUILD}; analyser cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, `
-    + `hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}, test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}, `
-    + `transcript logging ${mode.showText ? 'ON (local debug)' : 'off'}; cap ${LIMITS.capSeconds} s a month, `
-    + `${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session; `
+  // Short lines: App Service's log cuts each line at about 255 characters, so nothing that carries state may
+  // sit at the end of a long one (task P3-08).
+  console.log(`Listening on ${HOST}:${PORT}; build ${BUILD}`);
+  console.log(`Analyser: cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}`);
+  console.log(`Access: test pass ${process.env.BLUFF_TEST_PASS ? 'configured' : 'NOT configured (all connections refused)'}; `
     + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
-  // On its own short line, so it is easy to find in the log.
-  console.log(`Billing ${billingState}; build ${BUILD}`);
+  console.log(`Limits: ${LIMITS.capSeconds} s a month, ${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
+  console.log(`Logging: transcript text ${mode.showText ? 'ON (local debug)' : 'off'}`);
+  console.log(`Billing ${billingState}`);
 });

@@ -216,7 +216,7 @@ Paste back what each prints. If any stops with "STOP:", paste the whole message.
 The API runs on this Mac against the real database. The extension connects to it with the test pass, which you put into the extension once.
 
 1. **Make the test user active.** Run `bash infra/db.sh entitle-test-user bluff`. This changes one row: the test user's subscription status, which becomes active.
-2. **Start the API.** Run `bash infra/api-local.sh`. Leave it running; it prints "Listening on 127.0.0.1:8787 ... test pass configured".
+2. **Start the API.** Run `bash infra/api-local.sh`. Leave it running; it prints "Listening on 127.0.0.1:8787; build dev" and, a few lines later, "Access: test pass configured; ...".
 3. **Reload the extension.** In `chrome://extensions`, remove the old unpacked Bluff if its ID is not `ijmnaofgeenpabmhgglmpcibjnepacgf`, then choose **Load unpacked** and pick the `extension` folder. Its ID must read `ijmnaofgeenpabmhgglmpcibjnepacgf`, or the API refuses it.
 4. **Put the test pass in.**
    1. Right-click the Bluff button and choose **Options**.
