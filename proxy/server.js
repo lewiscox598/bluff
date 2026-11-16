@@ -23,7 +23,7 @@ import { createApi, createRateLimiter } from './api.js';
 import { createBilling } from './billing.js';
 import { billingPool, createBillingStore } from './db/billing.js';
 import { DEFAULT_LIMITS } from './limits.js';
-import { addSeconds, appPool, billingPeriod, isEntitled, secondsUsed, stripeCustomerId } from './db/connect.js';
+import { addSeconds, appPool, billingPeriod, hasConsent, isEntitled, recordConsent, secondsUsed, stripeCustomerId } from './db/connect.js';
 import { loggingMode, startSession } from './session.js';
 
 const HOST = process.env.BLUFF_HOST || '127.0.0.1';
@@ -106,6 +106,10 @@ const server = createApi({
   usage: {
     secondsUsed: (userId, period) => secondsUsed(pool, userId, period),
     add: (userId, period, seconds) => addSeconds(pool, userId, period, seconds),
+  },
+  consent: {
+    has: (userId, version) => hasConsent(pool, userId, version),
+    record: (userId, version) => recordConsent(pool, userId, version),
   },
   startSession: (client, id, { onForwarded }) => startSession(client, id, { settings, onForwarded }),
   limits: LIMITS,

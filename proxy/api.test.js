@@ -4,6 +4,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
+import { CONSENT_VERSION } from './consent-version.js';
 import { EXTENSION_ORIGIN, MAX_MESSAGE_BYTES, TEST_USER_ID, clientAddress, createApi, createRateLimiter, passMatches } from './api.js';
 
 const PASS = 'a'.repeat(64);
@@ -17,6 +18,7 @@ function makeServer(overrides = {}) {
     testPass: PASS,
     isEntitled: async (userId) => { checked.push(userId); if (checkFails) throw new Error('database down'); return entitled; },
     usage: { secondsUsed: async () => 0, add: async () => {} },
+    consent: { has: async () => true, record: async () => {} }, // recorded already; consent.test.js covers the rest
     startSession: () => {
       const s = { audio: [], text: [], closed: false };
       sessions.push(s);
@@ -99,7 +101,7 @@ test('no subscription, or a failed check, refuses after the pass and before any 
 
 test('a valid pass with a subscription streams; bad or unknown messages after it are refused', async () => {
   const ok = await attempt(url, { send: [auth(PASS)] });
-  assert.ok(ok.received.includes('{"type":"ready"}'));
+  assert.ok(ok.received.includes(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: true } })));
   assert.equal(sessions.length, 1);
 
   // After ready: audio and the two known text types reach the session; then each bad message closes it.

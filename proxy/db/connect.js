@@ -82,6 +82,19 @@ export async function addSeconds(pool, userId, period, seconds) {
   await asUser(pool, userId, (tx) => tx.query(ADD_USAGE, [userId, period, seconds]));
 }
 
+// Consent (plan task 11; security item 7): which notice versions the user has accepted, as bluff_app under
+// RLS, which has SELECT and INSERT on consents and nothing else. Recording again is harmless: the first
+// acceptance of a version is kept, with its time, and a repeat inserts nothing.
+export async function hasConsent(pool, userId, version) {
+  const { rows } = await asUser(pool, userId, (tx) => tx.query('SELECT 1 FROM consents WHERE user_id = $1 AND version = $2', [userId, version]));
+  return rows.length === 1;
+}
+
+export const RECORD_CONSENT = 'INSERT INTO consents (user_id, version) VALUES ($1, $2) ON CONFLICT (user_id, version) DO NOTHING';
+export async function recordConsent(pool, userId, version) {
+  await asUser(pool, userId, (tx) => tx.query(RECORD_CONSENT, [userId, version]));
+}
+
 // Billing, read as bluff_app (plan task 8). The customer to reuse for Checkout, and the Stripe billing
 // period's start (as a UTC date), which is the usage period when there is one.
 export async function stripeCustomerId(pool, userId) {

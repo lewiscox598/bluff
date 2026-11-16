@@ -41,6 +41,7 @@ before(async () => {
   const limiter = createRateLimiter({ max: 3 });
   server = createApi({
     testPass: PASS, isEntitled: async () => true, usage: { secondsUsed: async () => 0, add: async () => {} },
+    consent: { has: async () => true, record: async () => {} },
     startSession: () => ({ onAudio() {}, onText() {}, close() {} }), log: () => {}, limiter,
     http: createBilling({
       stripe, webhookSecret: SECRET, priceId: 'price_test_1', publicUrl: 'https://api.example', testPass: PASS, limiter,
@@ -172,6 +173,7 @@ test('with billing off, the webhook and the billing routes answer 503, not the p
   const limiter = createRateLimiter({ max: 3 });
   const off = createApi({
     testPass: PASS, isEntitled: async () => true, usage: { secondsUsed: async () => 0, add: async () => {} },
+    consent: { has: async () => true, record: async () => {} },
     startSession: () => ({ onAudio() {}, onText() {}, close() {} }), log: () => {}, limiter,
     http: createBilling({ stripe: null, webhookSecret: null, priceId: 'price_test_1', publicUrl: 'https://api.example', testPass: PASS, limiter, store: null, customerId: async () => null, log: () => {} }),
   });

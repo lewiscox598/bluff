@@ -8,9 +8,16 @@
 // Limits (plan task 6, security item 8): one live session per account, a monthly usage cap, a maximum
 // session length and a maximum number of open Scribe sessions. Usage, entitlement and the cap are checked
 // before Scribe opens and again every minute while listening; see limits.js for how usage is counted.
+//
+// Consent (plan task 11, security item 7): after the pass and the checks, the API answers
+// {type:'ready', consent:{version, recorded}}. If the user has not accepted the current notice version,
+// no Scribe session opens: the client must send {type:'consent', version} (the popup's "I understand"),
+// which is recorded in consents, and the API then answers ready again with recorded: true. Audio before
+// that closes with 4412, and so does any other version. Audio is accepted only after ready says recorded.
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
+import { CONSENT_VERSION } from './consent-version.js';
 import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
 
 export const EXTENSION_ORIGIN = 'chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf';
@@ -29,6 +36,9 @@ export const REFUSALS = {
   alreadyListening: [4409, 'Bluff is already listening in another tab'],
   sessionTooLong: [4410, 'Session time limit reached'],
   busy: [4529, 'Bluff is busy, try again shortly'],
+  consentRequired: [4412, 'consent required'],
+  consentVersion: [4412, 'consent version not current'],
+  consentFailed: [4500, 'consent could not be recorded'],
 };
 
 // Constant-time comparison: both sides are hashed to equal-length digests first, so neither the content
@@ -86,6 +96,8 @@ export function clientAddress(request, trustProxy) {
 // testPass: the configured pass, or empty (then every connection is refused).
 // isEntitled(userId): resolves true or false from the database; a throw refuses with checkFailed.
 // usage: { secondsUsed(userId, period), add(userId, period, seconds) }, the `usage` table as bluff_app.
+// consent: { has(userId, version), record(userId, version) }, the `consents` table as bluff_app.
+// consentTimeoutMs: how long a connection may wait for consent before it is closed (4412).
 // billingPeriod(userId): the start date ('YYYY-MM-DD') of the user's Stripe billing period, or null; the
 //   usage period is that, or else the UTC calendar month.
 // http(request, response): extra plain-HTTP routes (billing.js); resolves true if it handled the request.
@@ -96,13 +108,16 @@ export function clientAddress(request, trustProxy) {
 // limits: overrides for DEFAULT_LIMITS. sessionSlots: the open-session counter (made from maxSessions by
 // default). now: the clock, for the usage period.
 export function createApi({
-  testPass, isEntitled, usage, startSession, log = console.log,
-  authTimeoutMs = 5000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
+  testPass, isEntitled, usage, consent, startSession, log = console.log,
+  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
   billingPeriod = async () => null, http = async () => false,
 }) {
   if (typeof usage?.secondsUsed !== 'function' || typeof usage?.add !== 'function') {
     throw new Error('createApi needs usage.secondsUsed and usage.add.');
+  }
+  if (typeof consent?.has !== 'function' || typeof consent?.record !== 'function') {
+    throw new Error('createApi needs consent.has and consent.record.');
   }
   const { capSeconds, maxSessions, maxSessionSeconds, checkIntervalMs } = { ...DEFAULT_LIMITS, ...limits };
   const listening = new Map(); // user ID -> the connection that holds that account's one session
@@ -152,7 +167,7 @@ export function createApi({
     if (!testPass) return refuse(REFUSALS.notConfigured);
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
-    let state = 'waiting'; // waiting -> checking -> live, or closed
+    let state = 'waiting'; // waiting -> checking -> live, or checking -> consent -> recording -> live; or closed
     let userId = null; // set once this connection holds the account's one session
     let session = null;
     let meter = null;
@@ -160,6 +175,7 @@ export function createApi({
     let period = null; // the usage period, as last read
     let checkTimer = null;
     let lengthTimer = null;
+    let consentTimer = null;
     let checking = false;
     let answeredPing = true;
     const timer = setTimeout(() => { if (state === 'waiting') { state = 'closed'; refuse(REFUSALS.authRequired); } }, authTimeoutMs);
@@ -198,6 +214,23 @@ export function createApi({
       }
     }
 
+    // The checks have passed and consent for the current version is recorded: open Scribe and listen.
+    function goLive() {
+      if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
+      if (!slots.tryOpen()) { state = 'closed'; return refuse(REFUSALS.busy); }
+      meter = createMeter({ userId, add: usage.add, period: () => period });
+      session = startSession(client, id, { onForwarded });
+      state = 'live';
+      checkTimer = setInterval(check, checkIntervalMs);
+      lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
+      client.send(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: true } }));
+    }
+
+    const parse = (data, isBinary) => {
+      if (isBinary) return null;
+      try { return JSON.parse(data); } catch { return null; }
+    };
+
     client.on('message', async (data, isBinary) => {
       if (state === 'closed') return;
       if (state === 'live') {
@@ -205,10 +238,28 @@ export function createApi({
           if (data.length % 2 !== 0) return end(REFUSALS.badMessage); // 16-bit samples only
           return session.onAudio(data);
         }
-        let message;
-        try { message = JSON.parse(data); } catch { message = null; }
+        const message = parse(data, false);
+        // A repeated consent for the current version is harmless; any other version is refused.
+        if (message?.type === 'consent') return message.version === CONSENT_VERSION ? undefined : end(REFUSALS.consentVersion);
         if (!message || !['frame', 'rendered'].includes(message.type)) return end(REFUSALS.badMessage);
         return session.onText(message);
+      }
+      // Waiting for consent: nothing reaches Scribe, which is not open yet. Audio is refused.
+      if (state === 'consent' || state === 'recording') {
+        if (isBinary) return end(REFUSALS.consentRequired);
+        const message = parse(data, false);
+        if (message?.type !== 'consent') return end(REFUSALS.badMessage);
+        if (state === 'recording') return; // a repeat while the first is being written
+        if (message.version !== CONSENT_VERSION) return end(REFUSALS.consentVersion);
+        state = 'recording';
+        clearTimeout(consentTimer);
+        try { await consent.record(userId, CONSENT_VERSION); } catch (error) {
+          log(`[${id}] consent write failed: ${error.message}`);
+          return end(REFUSALS.consentFailed);
+        }
+        if (state !== 'recording') return;
+        log(`[${id}] consent recorded: version ${CONSENT_VERSION}`);
+        return goLive();
       }
       // Anything that arrives while the subscription is being checked is dropped, not relayed.
       if (state === 'checking') return;
@@ -216,8 +267,7 @@ export function createApi({
       // The first message: it must be {type:'auth', pass}.
       clearTimeout(timer);
       state = 'checking';
-      let message = null;
-      if (!isBinary) { try { message = JSON.parse(data); } catch { message = null; } }
+      const message = parse(data, isBinary);
       if (message?.type !== 'auth') { state = 'closed'; return refuse(REFUSALS.authRequired); }
       if (!passMatches(testPass, message.pass)) {
         limiter.fail(ip);
@@ -239,15 +289,20 @@ export function createApi({
       if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
       if (!entitled) { state = 'closed'; return refuse(REFUSALS.notEntitled); }
       if (used >= capSeconds) { state = 'closed'; return refuse(REFUSALS.capReached); }
-      if (!slots.tryOpen()) { state = 'closed'; return refuse(REFUSALS.busy); }
+      let consented;
+      try { consented = await consent.has(userId, CONSENT_VERSION); } catch (error) {
+        log(`[${id}] consent check failed: ${error.message}`);
+        state = 'closed';
+        return refuse(REFUSALS.checkFailed);
+      }
+      if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
       log(`[${id}] authenticated: test user, entitled, ${used} s used in the period from ${period}`);
       usedSeconds = used;
-      meter = createMeter({ userId, add: usage.add, period: () => period });
-      session = startSession(client, id, { onForwarded });
-      state = 'live';
-      checkTimer = setInterval(check, checkIntervalMs);
-      lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
-      client.send(JSON.stringify({ type: 'ready' }));
+      if (consented) return goLive();
+      log(`[${id}] consent for version ${CONSENT_VERSION} not recorded yet`);
+      state = 'consent';
+      consentTimer = setTimeout(() => end(REFUSALS.consentRequired), consentTimeoutMs);
+      client.send(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: false } }));
     });
 
     client.on('pong', () => { answeredPing = true; });
@@ -258,6 +313,7 @@ export function createApi({
       clearTimeout(timer);
       clearInterval(checkTimer);
       clearTimeout(lengthTimer);
+      clearTimeout(consentTimer);
       state = 'closed';
       if (session) {
         session.close();

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Bluff</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<!--
+  The popup (plan task 11), from design/mockups/02-popup.html. One of three views shows at a time, chosen by
+  consent-flow.js: the consent notice, ready to listen, or listening. There is no sign-in yet (task 2), so
+  the mockup's account footer is left out. data-draft="legal" marks wording for Lewis's sign-off.
+-->
+<div class="popup">
+  <div class="popup__header">
+    <span class="wordmark">Bluff</span>
+    <a class="link" id="settings" href="options.html" target="_blank">Settings</a>
+  </div>
+
+  <div class="popup__body" id="consent" hidden>
+    <h1 class="heading">Before you start</h1>
+    <!-- DRAFT WORDING for Lewis: the consent notice (security item 7). Changing it needs a new CONSENT_VERSION. -->
+    <p class="copy" data-draft="legal">While Bluff is listening, the audio of the tab is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
+    <p class="copy" data-draft="legal">The audio can include other people’s voices, such as the speakers in a video. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+    <p class="note"><a class="link privacy-link" href="#" target="_blank">How Bluff handles audio</a></p>
+    <button class="button button--primary" id="accept" type="button">I understand</button>
+    <p class="note">Pressing “I understand” records that you have read this notice (version <span id="consent-version"></span>) and starts listening to this tab.</p>
+  </div>
+
+  <div class="popup__body" id="idle" hidden>
+    <p class="status"><span class="marker"></span>Not listening</p>
+    <div class="tab">
+      <p class="tab__eyebrow">Ready to listen to this tab</p>
+      <p class="tab__title"></p>
+      <p class="tab__host"></p>
+    </div>
+    <button class="button button--primary" id="start" type="button" disabled>Start listening to this tab</button>
+    <!-- DRAFT WORDING for Lewis: data handling and disclosure. -->
+    <p class="note" data-draft="legal">Nothing is captured until you press start. While listening, audio from this tab is sent for transcription and analysis. <a class="link privacy-link" href="#" target="_blank">How Bluff handles audio</a></p>
+  </div>
+
+  <div class="popup__body" id="listening" hidden>
+    <p class="status status--live"><span class="status__label"><span class="marker marker--live"></span>Listening</span></p>
+    <div class="tab">
+      <!-- DRAFT WORDING for Lewis: states what is captured. -->
+      <p class="tab__eyebrow" data-draft="legal">Capturing audio from this tab only</p>
+      <p class="tab__title"></p>
+      <p class="tab__host"></p>
+    </div>
+    <button class="button button--primary" id="stop" type="button"><span class="button__stop"></span>Stop listening</button>
+    <!-- DRAFT WORDING for Lewis: data handling and disclosure. -->
+    <p class="note" data-draft="legal">Your microphone is not used. Capture ends when you stop or close this tab.</p>
+  </div>
+
+  <p class="note" id="problem" role="status" hidden></p>
+</div>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -18,7 +18,8 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Bluff: start or stop listening to this tab"
+    "default_title": "Bluff",
+    "default_popup": "popup.html"
   },
   "options_page": "options.html",
   "content_security_policy": {

@@ -1,7 +1,10 @@
 // Offscreen document. Holds the tab's audio stream, plays it back to the user, and streams it
 // to the Bluff API. The first message on the socket is the test pass (plan task 5); audio follows only
-// after the API answers {type:'ready'}. The pass is held in memory here and never logged. Playback is connected first and nothing in the streaming path feeds back
+// after the API answers {type:'ready'} with consent recorded (plan task 11, consent-flow.js). The pass is
+// held in memory here and never logged. Playback is connected first and nothing in the streaming path feeds back
 // into it, so a closed proxy or a failed worklet leaves the tab audible.
+import { CONSENT_VERSION } from './consent-version.js';
+import { onReady } from './consent-flow.js';
 
 // The hosted Bluff API (plan task 7). A development copy can use the API on this Mac instead, switched on
 // in the options page; that address lives only in dev/local-api.js, which the published build leaves out.
@@ -43,7 +46,18 @@ async function startStreaming(current, testPass, useLocalApi) {
     if (typeof data !== 'string' || capture !== current) return;
     let message;
     try { message = JSON.parse(data); } catch { return console.error('Bluff: the proxy sent a message that is not JSON.'); }
-    if (message.type === 'ready') current.ready = true;
+    if (message.type === 'ready') {
+      const next = onReady(message.consent, current.acceptedNow);
+      if (next === 'send-consent') {
+        current.acceptedNow = null; // sent once; the API answers ready again with recorded: true
+        socket.send(JSON.stringify({ type: 'consent', version: CONSENT_VERSION }));
+      } else if (next === 'stream') {
+        current.ready = true;
+        chrome.runtime.sendMessage({ target: 'background', type: 'consent-recorded', version: message.consent.version });
+      } else {
+        chrome.runtime.sendMessage({ target: 'background', type: 'consent-needed', tabId: current.tabId });
+      }
+    }
     if (message.type === 'flags' && Array.isArray(message.flags)) {
       chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags: message.flags });
     }
@@ -70,7 +84,7 @@ async function startStreaming(current, testPass, useLocalApi) {
   current.source.connect(worklet);
 }
 
-async function startCapture(tabId, streamId, testPass, useLocalApi) {
+async function startCapture(tabId, streamId, testPass, useLocalApi, acceptedNow) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       mandatory: {
@@ -84,7 +98,7 @@ async function startCapture(tabId, streamId, testPass, useLocalApi) {
   const source = context.createMediaStreamSource(stream);
   connectPlayback(context, source);
 
-  capture = { tabId, stream, context, source, socket: null };
+  capture = { tabId, stream, context, source, socket: null, acceptedNow };
 
   stream.getAudioTracks()[0].addEventListener('ended', () => {
     chrome.runtime.sendMessage({ target: 'background', type: 'capture-ended', tabId });
@@ -111,7 +125,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === 'start') {
-    startCapture(message.tabId, message.streamId, message.testPass, message.useLocalApi === true)
+    startCapture(message.tabId, message.streamId, message.testPass, message.useLocalApi === true, message.acceptedNow ?? null)
       .then(() => sendResponse({ capturing: true }))
       .catch((error) => sendResponse({ capturing: false, error: String(error) }));
     return true;

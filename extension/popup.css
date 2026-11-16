@@ -1,0 +1,248 @@
+/*
+  The popup (plan task 11), styled from design/mockups/02-popup.html: these rules are the mockup's own,
+  apart from the last block, which is the popup page itself in place of the mockup's holding page.
+  Theme: follows the system, through tokens.css.
+*/
+.popup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: var(--popup-width);
+  padding: var(--space-4);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.popup__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.popup__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.copy {
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.status--live {
+  justify-content: space-between;
+  padding: var(--space-2-5) var(--space-3);
+  border: var(--border-width) solid var(--annotation);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+}
+
+.status__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.status__time {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-normal);
+}
+
+.marker {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: var(--status-marker-size);
+  height: var(--status-marker-size);
+  border: var(--focus-width) solid var(--muted-foreground);
+  border-radius: var(--radius-full);
+}
+
+.marker--live {
+  border-color: var(--annotation);
+  background-color: var(--annotation);
+  animation: status-pulse var(--status-pulse) var(--ease-linear) infinite alternate;
+}
+
+@keyframes status-pulse {
+  to {
+    opacity: var(--status-pulse-opacity);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker--live {
+    animation: none;
+  }
+}
+
+.tab {
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.tab__eyebrow {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.tab__title {
+  margin: var(--space-0-5) 0 0;
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+}
+
+.tab__host {
+  margin: var(--space-0-5) 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.button--primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.button--primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.button--outline {
+  border-color: var(--input);
+  background-color: var(--card);
+  color: var(--card-foreground);
+}
+
+.button--outline:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.button__stop {
+  width: var(--stop-icon-size);
+  height: var(--stop-icon-size);
+  border-radius: var(--space-0-5);
+  background-color: currentColor;
+}
+
+.popup__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.popup__account {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popup__links {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-3);
+}
+
+/* Shared focus treatment, matching the callout's dismiss button. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: var(--focus-width) solid var(--ring);
+  outline-offset: var(--focus-offset);
+}
+
+.wordmark {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+}
+
+.link {
+  display: inline-block;
+  min-height: var(--target-min);
+  box-sizing: border-box;
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  text-decoration: underline;
+  text-decoration-thickness: var(--border-width);
+  text-underline-offset: var(--space-0-5);
+}
+
+.link:hover {
+  text-decoration-thickness: var(--focus-width);
+}
+
+/* The popup page itself (not in the mockup, which holds each state on a demonstration page). */
+body {
+  margin: 0;
+  background-color: var(--background);
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+[hidden] {
+  display: none !important;
+}

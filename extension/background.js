@@ -1,4 +1,6 @@
-// Service worker. Starts and stops tab capture on the action click and shows the state on the badge.
+// Service worker. Starts and stops tab capture when the popup asks (plan task 11) and shows the state on
+// the badge. Opening the popup is the user invoking the extension on that tab, which grants activeTab and
+// lets tabCapture capture it.
 //
 // Chrome can shut this worker down when idle, so it keeps no state of its own. The offscreen
 // document exists only while capturing, and it knows which tab is being captured.
@@ -74,6 +76,7 @@ const REFUSALS = {
   4409: 'Bluff is already listening in another tab. Stop it there first.',
   4410: 'the session time limit was reached. Start again to carry on.',
   4529: 'Bluff is busy. Try again shortly.',
+  4412: 'the consent notice has not been accepted. Open Bluff and read it first.',
   1009: 'the API received a message that was too large.',
 };
 
@@ -82,7 +85,8 @@ function showProblem(tabId, text) {
   chrome.action.setTitle({ tabId, title: `Bluff: ${text}` }).catch(() => {});
 }
 
-async function startCapture(tabId) {
+// acceptedNow: the consent version the user accepted with "I understand" to start this session, or null.
+async function startCapture(tabId, acceptedNow) {
   // The test pass lives in chrome.storage.local, which the offscreen document cannot read, so it is handed
   // over in the start message. It is never logged.
   const { testPass, useLocalApi } = await chrome.storage.local.get(['testPass', 'useLocalApi']);
@@ -98,7 +102,7 @@ async function startCapture(tabId) {
   });
 
   // useLocalApi is set only by a development copy's options page (dev/local-api.js).
-  const result = await sendToOffscreen('start', { tabId, streamId, testPass, useLocalApi: useLocalApi === true });
+  const result = await sendToOffscreen('start', { tabId, streamId, testPass, useLocalApi: useLocalApi === true, acceptedNow });
   if (!result.capturing) {
     console.error('Bluff: capture did not start.', result.error);
     await chrome.offscreen.closeDocument();
@@ -115,20 +119,59 @@ async function closeCapture() {
   await chrome.offscreen.closeDocument();
 }
 
-chrome.action.onClicked.addListener(async (tab) => {
+async function stopListening() {
   const capturedTabId = await getCapturedTabId();
-  if (capturedTabId !== null) {
-    await closeCapture();
-    await showBadge(capturedTabId, false);
-    await sendToContent(capturedTabId, 'clear').catch(() => {});
-  }
-  if (capturedTabId !== tab.id) {
-    await startCapture(tab.id);
-  }
-});
+  if (capturedTabId === null) return;
+  await closeCapture();
+  await showBadge(capturedTabId, false);
+  await sendToContent(capturedTabId, 'clear').catch(() => {});
+}
 
-chrome.runtime.onMessage.addListener((message) => {
-  if (message.target !== 'background') return;
+// What the popup shows: the tab being listened to, and the last problem on this tab's badge, if any.
+async function popupState(tabId) {
+  const capturedTabId = await getCapturedTabId();
+  const title = tabId === null ? '' : await chrome.action.getTitle({ tabId }).catch(() => '');
+  const problem = title !== chrome.runtime.getManifest().action.default_title && title.startsWith('Bluff: ') ? title.slice(7) : null;
+  return { capturedTabId, problem };
+}
+
+// From the popup. Starting on one tab stops listening on any other first: one session per account.
+async function fromPopup(message) {
+  if (message.type === 'state') return popupState(message.tabId);
+  if (message.type === 'stop') return stopListening();
+  if (message.type === 'start') {
+    if ((await getCapturedTabId()) === message.tabId) return undefined;
+    await stopListening();
+    return startCapture(message.tabId, message.acceptedNow ?? null);
+  }
+  return undefined;
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message.target !== 'background') return false;
+
+  if (['state', 'start', 'stop'].includes(message.type)) {
+    fromPopup(message).then((result) => sendResponse(result ?? {}), (error) => {
+      console.error('Bluff: the popup request failed.', error);
+      sendResponse({});
+    });
+    return true;
+  }
+
+  // The API recorded consent for this version (or had it already): the popup stops showing the notice.
+  if (message.type === 'consent-recorded') {
+    chrome.storage.local.set({ acceptedConsentVersion: message.version });
+  }
+
+  // The API has no consent for the current version and the user did not just accept it: stop, and let the
+  // popup show the notice again.
+  if (message.type === 'consent-needed') {
+    chrome.storage.local.remove('acceptedConsentVersion')
+      .then(() => closeCapture())
+      .then(() => showProblem(message.tabId, REFUSALS[4412]))
+      .then(() => sendToContent(message.tabId, 'clear'))
+      .catch(() => {});
+  }
 
   if (message.type === 'flags') {
     showFlags(message.tabId, message.flags);
@@ -138,7 +181,7 @@ chrome.runtime.onMessage.addListener((message) => {
   // says why; anything else is a lost connection.
   if (message.type === 'proxy-lost') {
     const why = REFUSALS[message.code] ?? 'lost the connection to the API.';
-    showProblem(message.tabId, `${why} Click to stop.`);
+    showProblem(message.tabId, `${why} Open Bluff to stop.`);
   }
 
   if (message.type === 'retract') {
@@ -157,6 +200,7 @@ chrome.runtime.onMessage.addListener((message) => {
       .then(() => sendToContent(message.tabId, 'clear'))
       .catch(() => {}); // The tab may already be gone, along with its badge.
   }
+  return false;
 });
 
 // A badge set for one tab is cleared when that tab navigates, but capture carries on.

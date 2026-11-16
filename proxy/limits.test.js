@@ -32,6 +32,7 @@ async function harness({ limits = {}, sessionSlots, billingPeriod } = {}) {
         h.store.set(key(userId, period), (h.store.get(key(userId, period)) ?? 0) + seconds);
       },
     },
+    consent: { has: async () => true, record: async () => {} },
     startSession: (client, id, { onForwarded }) => {
       const s = { closed: false };
       h.sessions.push(s);
@@ -64,7 +65,9 @@ function connect(url, { frames = 0, gapMs = 0, autoPong = true } = {}) {
   ]);
   ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', pass: PASS })));
   ws.on('message', async (data) => {
-    if (String(data) !== '{"type":"ready"}') return;
+    let message = null;
+    try { message = JSON.parse(data); } catch { /* not ready */ }
+    if (message?.type !== 'ready' || message.consent?.recorded !== true) return;
     readyAt = Date.now();
     onReady(true);
     for (let i = 0; i < frames && ws.readyState === WebSocket.OPEN; i += 1) {
