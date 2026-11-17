@@ -18,10 +18,25 @@ test('the eight kinds parse, each in a family', () => {
   assert.throws(() => parseFallacies('## x\n\n**Definition:** d\n\n**Conditions:**\n', 'docs/BEYOND_FALLACIES.md'), /docs\/BEYOND_FALLACIES\.md: the section "x" is missing/);
 });
 
-test('the settings: none by default, families only, and a typo stops the start', () => {
+test('the settings: none by default, families, and a typo stops the start', () => {
   assert.deepEqual(kindsSettings({}), { listening: [], practise: [] });
   assert.deepEqual(kindsSettings({ BLUFF_KINDS: 'dodging, tactics,dodging', BLUFF_PRACTISE_KINDS: 'loaded' }), { listening: ['dodging', 'tactics'], practise: ['loaded'] });
-  assert.throws(() => kindsSettings({ BLUFF_KINDS: 'dodge' }), /BLUFF_KINDS may list only dodging, tactics, unsupported, loaded, not "dodge"/);
+});
+
+test('one kind can be switched on alone by its exact name, without the rest of its family', () => {
+  const { listening } = kindsSettings({ BLUFF_KINDS: 'slogan instead of a reason' });
+  assert.deepEqual(kindsIn(listening).map((k) => k.name), ['slogan instead of a reason']);
+  assert.deepEqual(namesFor(listening), [...FALLACIES, 'slogan instead of a reason']);
+  const prompt = analyserPrompt(listening);
+  assert.match(prompt, /^slogan instead of a reason: /m);
+  assert.equal(/false urgency|bandwagon appeal|single story as proof/.test(prompt), false, 'the other tactics stay off');
+});
+
+test('an unknown name, family or kind, stops the start and says what is allowed', () => {
+  for (const bad of ['dodge', 'slogan', 'Slogan instead of a reason']) {
+    assert.throws(() => kindsSettings({ BLUFF_KINDS: `dodging,${bad}` }), new RegExp(`BLUFF_KINDS may list only the families dodging, tactics, unsupported, loaded or a kind's exact name \\(.*slogan instead of a reason.*\\), not "${bad}"`));
+  }
+  assert.throws(() => kindsSettings({ BLUFF_PRACTISE_KINDS: 'loaded words' }), /BLUFF_PRACTISE_KINDS may list only/);
 });
 
 test('with no kind on, the prompt, schema and names are exactly as before', async () => {

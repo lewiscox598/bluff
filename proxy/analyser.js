@@ -13,7 +13,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { ALL_NAMES, FALLACIES, FAMILIES, definitionsForPrompt, familyOf, kindsIn } from './fallacies.js';
+import { ALL_NAMES, FALLACIES, FAMILIES, KINDS, definitionsForPrompt, familyOf, kindsIn } from './fallacies.js';
 import { rulesOnSomeone } from './wording.js';
 
 export { FALLACIES, ALL_NAMES };
@@ -52,13 +52,14 @@ export const PRACTISE_PROMPT = `${SYSTEM_PROMPT}
 
 This transcript is one person practising their own answer aloud, for an interview, a debate or a meeting. They asked for these notes to improve. Write each "explanation" to them, as "you", in the same careful voice: a step "may be" weak, never that they are wrong, bad or failed.`;
 
-// Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), switched on by family. With none, the prompt
+// Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), switched on by family or one kind at a time by its
+// exact name ("dodging,slogan instead of a reason"). With none, the prompt
 // is exactly SYSTEM_PROMPT (or PRACTISE_PROMPT), so nothing changes until a kind is on.
 export function kindsSettings(env = process.env) {
   const parse = (name) => {
     const list = String(env[name] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-    const unknown = list.filter((f) => !FAMILIES.includes(f));
-    if (unknown.length) throw new Error(`${name} may list only ${FAMILIES.join(', ')}, not "${unknown.join(', ')}".`);
+    const unknown = list.filter((f) => !FAMILIES.includes(f) && !KINDS.includes(f));
+    if (unknown.length) throw new Error(`${name} may list only the families ${FAMILIES.join(', ')} or a kind's exact name (${KINDS.join(', ')}), not "${unknown.join(', ')}".`);
     return [...new Set(list)];
   };
   return { listening: parse('BLUFF_KINDS'), practise: parse('BLUFF_PRACTISE_KINDS') };

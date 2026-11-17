@@ -37,8 +37,8 @@ export const KINDS = KIND_DEFINITIONS.map((k) => k.name);
 // Every name a note may carry, the twelve first; and a name's family ('fallacy' for the twelve).
 export const ALL_NAMES = [...FALLACIES, ...KINDS];
 export const familyOf = (name) => KIND_DEFINITIONS.find((k) => k.name === name)?.family ?? (FALLACIES.includes(name) ? 'fallacy' : null);
-// The kinds in the given families, for the settings.
-export const kindsIn = (families) => KIND_DEFINITIONS.filter((k) => families.includes(k.family));
+// The kinds the settings name: whole families, or single kinds by their exact name.
+export const kindsIn = (families) => KIND_DEFINITIONS.filter((k) => families.includes(k.family) || families.includes(k.name));
 
 // The definitions as they appear in the prompt.
 export function definitionsForPrompt(definitions = FALLACY_DEFINITIONS) {

@@ -51,10 +51,11 @@ PRACTISE=on
 WEBAPP=on
 
 # Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), by family: dodging, tactics, unsupported, loaded,
-# comma-separated. Empty: none, as before. Each family is switched on only after it is measured and Lewis approves
-# its wording. Listening: dodging and unsupported, per Lewis 2026-11-17 (measured at 3.2 an hour, about +$0.026
-# an hour); tactics and loaded wait for a test through the verifier at a lower floor.
-KINDS="dodging,unsupported"
+# comma-separated, or one kind alone by its exact name. Empty: none, as before. Each is switched on only after it
+# is measured and Lewis approves it. Listening, per Lewis 2026-11-17: dodging and unsupported (3.2 an hour), then
+# loaded and "slogan instead of a reason" after the Sonnet-verified run; false urgency, bandwagon appeal and
+# single story as proof stay off.
+KINDS="dodging,unsupported,loaded,slogan instead of a reason"
 PRACTISE_KINDS=""
 
 # The argument map (task P4-22d): on or off. Off until its cost is measured and Lewis approves its wording.
