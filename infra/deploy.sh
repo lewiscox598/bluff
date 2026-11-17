@@ -30,6 +30,13 @@
 # already there. On the first deploy that old code can exit with code 1 (for example, it has no
 # proxy/server.js yet) until step 4's code lands. That is not a failure; step 5 decides.
 set -euo pipefail
+
+# The analyser's second stage (task P3-13d, proxy/verifier.js): off, sonnet or opus, and the first stage's
+# confidence floor. Plain app settings, not secrets. A floor under 0.7 needs a verifier, or the API will not
+# start. To turn the check off again: VERIFIER=off and PROPOSER_FLOOR=0.7, then run this script.
+VERIFIER=sonnet
+PROPOSER_FLOOR=0.6
+
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -89,8 +96,10 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "USAGE_CAP_SECONDS=72000" \
   "MAX_SESSIONS=15" \
   "MAX_SESSION_SECONDS=10800" \
+  "BLUFF_VERIFIER=$VERIFIER" \
+  "BLUFF_PROPOSER_FLOOR=$PROPOSER_FLOOR" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
-echo "   app settings set ($REFERENCES Key Vault references, no secret values)"
+echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
 echo "   startup command: node proxy/server.js"
 az webapp log config --name "$APP" --resource-group "$RESOURCE_GROUP" --docker-container-logging filesystem --output none
@@ -224,6 +233,20 @@ if [[ "$webhook" != 400 ]]; then
   exit 1
 fi
 echo "   billing: on (an unsigned webhook is refused with 400)"
+
+# The verifier settings, read back from the app (plain values, not secrets).
+if ! verifier_now=$(az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" \
+  --query "[?name=='BLUFF_VERIFIER' || name=='BLUFF_PROPOSER_FLOOR'].[name, value]" -o tsv); then
+  echo "STOP: could not read the verifier settings back (see above). Paste this back to Claude Code."
+  exit 1
+fi
+if ! grep -qx "BLUFF_VERIFIER	$VERIFIER" <<<"$verifier_now" || ! grep -qx "BLUFF_PROPOSER_FLOOR	$PROPOSER_FLOOR" <<<"$verifier_now"; then
+  echo "STOP: the app's verifier settings are not $VERIFIER and $PROPOSER_FLOOR. They read:"
+  echo "$verifier_now"
+  echo "Paste this back to Claude Code."
+  exit 1
+fi
+echo "   verifier: $VERIFIER, first-stage floor $PROPOSER_FLOOR (read back from the app settings; the log's start-up line says \"Verifier: ...\")"
 
 echo "Done: the API is live at wss://$APP_HOST"
 echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
