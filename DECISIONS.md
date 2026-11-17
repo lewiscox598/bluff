@@ -9,6 +9,8 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-17: P4-06 website redesign deployed (1cc8a59; site 35 of 35; 48 page renders checked with 0 problems). P4-18 "the fair version and a question to ask" built (c746d5e, ebd3d7c, f42066b): each opened flag shows "At its strongest" (attributed to the speaker, never endorsing; an endorsement-phrase check drops any that slip) and "A question to ask". It costs about $0.00007 per opened flag. Lewis approved the v2 examples (bluff-eval/fair-sample-2026-11-17-v2.txt) and it is being switched on (BLUFF_FAIR=on). The v1 sample had 3 of 10 taking the speaker's side, fixed before Lewis saw it. Placeholder dashed boxes on pricing and legal: Lewis's call is still open.
+
 - 2026-11-17: Product direction ("then what?" after a flag). Lewis chose to explore all four:
   1. **The fair version and a question to ask:** each flag also gets a stronger (steelmanned) version of the argument and one question it raises. Recommended first, since it is cheap and uses the explanation step that already runs.
   2. **Moment cards and an after-debate summary:** shareable cards with the quote, the note and a link to that second of the video. The wording must keep "possible, not a verdict"; legal review for defamation risk.
