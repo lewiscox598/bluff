@@ -23,3 +23,7 @@
 .listen__problem { border-color: var(--destructive); }
 .listen__breakdown-heading:focus { outline: none; }
 .listen-pip { margin: 0; padding: var(--space-3); background-color: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+.listen__past { display: grid; gap: var(--space-3); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.listen__past-item { display: grid; gap: var(--space-2); padding: var(--space-3); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); }
+.listen__past-item .listen__actions { margin-top: 0; }
+.listen__confirm { flex-basis: 100%; }

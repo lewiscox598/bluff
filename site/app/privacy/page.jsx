@@ -171,6 +171,14 @@ export default function Privacy() {
         </Draft>
       </section>
 
+      <section className="legal-section" aria-labelledby="webapp-heading">
+        <h2 id="webapp-heading">Listening in your browser</h2>
+        {/* site/app/listen, site/lib/history.js; off until signed off (BLUFF_WEBAPP; tasks P4-08 to P4-11) */}
+        <Draft id="web-app" title="the web app (not switched on yet)">
+          <p>Bluff may later listen on this website, to a tab you share or, for sound playing near you, to your microphone, which has its own notice because it picks up everyone nearby. The sound is handled as tab audio is: sent for transcription and analysis, not kept by Bluff. On your device, the web app can keep a history of your sessions (the notes and their explanations, never the audio or a transcript) in your browser only; it is never sent to Bluff, you can turn it off, export it, or delete it all at once. This is not switched on, and its wording is still to be reviewed.</p>
+        </Draft>
+      </section>
+
       <section className="legal-section" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Deleting your account</h2>
         {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); lib/deletion.js; 006_account_deletion.sql */}

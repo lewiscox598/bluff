@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ShareProblem, shareTab } from '../../lib/capture.js';
 import { clock, confidenceLabel } from '../../lib/labels.js';
+import { historyOn, openHistory, sessionText, setHistoryOn } from '../../lib/history.js';
 
 const CLOSED = {
   4401: 'Your listening session needs you to sign in again. Start again to continue.',
@@ -36,10 +37,54 @@ export function ListenApp({ apiUrl, csrf }) {
   const [chat, setChat] = useState({ log: [], left: 20, asking: false });
   const [pip, setPip] = useState(null);
   const [seconds, setSeconds] = useState(0);
+  // On-device history (task P4-11): on by default; saved at Stop and completed when the breakdown arrives.
+  const [keepHistory, setKeepHistory] = useState(true);
+  const [past, setPast] = useState([]);
+  const [opened, setOpened] = useState(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const saved = useRef({ id: null, title: '' });
+  // The latest notes and explanations, read by Stop and the breakdown (no side effects inside state updates).
+  const latest = useRef({ flags: [], explained: {} });
+  latest.current = { flags, explained };
   const run = useRef({ ws: null, review: null, token: null, consentVersion: null, requestId: 1, pending: new Map(), audio: null, frames: 0, timer: null });
   const focusAfter = useRef(null);
   useEffect(() => { if (focusAfter.current) { document.querySelector(focusAfter.current)?.focus(); focusAfter.current = null; } });
   useEffect(() => () => { stopAudio(); run.current.ws?.close(1000); run.current.review?.close(1000); }, []);
+  useEffect(() => { setKeepHistory(historyOn()); refreshHistory(); }, []);
+
+  async function refreshHistory() {
+    try { const h = await openHistory(); setPast(await h.list()); h.close(); } catch { setPast([]); }
+  }
+  // The session as it is now, for the history. Notes with their explanations; never audio or a transcript.
+  const sessionNow = (list, explanations, overallText) => ({
+    savedAt: Date.now(), title: saved.current.title, source, seconds, overall: overallText,
+    notes: list.map((f) => ({ ...f, ...(explanations[f.id]?.status === 'done' ? { text: explanations[f.id].text, fair: explanations[f.id].fair, question: explanations[f.id].question } : {}) })),
+  });
+  // Writes are queued, so the breakdown's update never races the first save into a second record.
+  function keep(list, explanations, overallText) {
+    saved.current.queue = (saved.current.queue ?? Promise.resolve()).then(() => write(list, explanations, overallText));
+    return saved.current.queue;
+  }
+  async function write(list, explanations, overallText) {
+    if (!historyOn() || !list.length) return;
+    try {
+      const h = await openHistory();
+      if (saved.current.id === null) {
+        saved.current.id = await h.save(sessionNow(list, explanations, overallText));
+        // Kept through storage clean-ups, asked for only once something is saved.
+        navigator.storage?.persist?.().catch(() => {});
+      } else await h.update(saved.current.id, sessionNow(list, explanations, overallText));
+      h.close();
+      refreshHistory();
+    } catch { /* history is a convenience: listening is not affected */ }
+  }
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   const go = (next, focus) => { focusAfter.current = focus ?? null; setStep(next); };
 
   async function token() {
@@ -61,6 +106,7 @@ export function ListenApp({ apiUrl, csrf }) {
       focusAfter.current = '.listen__share';
       return;
     }
+    saved.current = { id: null, title: shared.label && !/^web-contents-media-stream:/.test(shared.label) ? shared.label : '' };
     begin(shared.audio, shared.stop, 'tab');
   }
 
@@ -74,6 +120,7 @@ export function ListenApp({ apiUrl, csrf }) {
       setProblem('Bluff could not use your microphone. Check that this site may use it, then try again.');
       return;
     }
+    saved.current = { id: null, title: '' };
     begin(stream.getAudioTracks()[0], () => stream.getTracks().forEach((t) => t.stop()), 'mic');
   }
 
@@ -177,6 +224,7 @@ export function ListenApp({ apiUrl, csrf }) {
     run.current.ws = null;
     ws?.close(1000);
     go('stopped', '.listen__breakdown-heading');
+    keep(latest.current.flags, latest.current.explained, '');
     openReview();
   }
 
@@ -191,7 +239,7 @@ export function ListenApp({ apiUrl, csrf }) {
       try { m = JSON.parse(data); } catch { return; }
       if (m.type === 'ready' && m.mode === 'review') {
         setChat((c) => ({ ...c, left: m.questionsLeft }));
-        setFlags((list) => { breakdown(review, list); return list; });
+        breakdown(review, latest.current.flags);
       }
       settle(m);
     });
@@ -201,7 +249,9 @@ export function ListenApp({ apiUrl, csrf }) {
     if (!list.length) return;
     setOverall({ status: 'loading', text: '' });
     const m = await request(review, { type: 'explain', flags: payload(list), overall: true });
-    if (m?.items) setExplained((e) => ({ ...e, ...Object.fromEntries(m.items.filter((i) => i.text).map((i) => [i.id, { status: 'done', ...i }])) }));
+    const added = m?.items ? Object.fromEntries(m.items.filter((i) => i.text).map((i) => [i.id, { status: 'done', ...i }])) : {};
+    setExplained((e) => ({ ...e, ...added }));
+    keep(list, { ...latest.current.explained, ...added }, m?.overall ?? '');
     setOverall(m?.overall ? { status: 'done', text: m.overall } : { status: 'failed', text: '' });
   }
 
@@ -244,6 +294,49 @@ export function ListenApp({ apiUrl, csrf }) {
             <button type="button" className="button button--quiet listen__mic" disabled={!declared} onClick={startMic}>Use the microphone instead</button>
           </div>
           <p className="muted small">Share a tab in Chrome or Edge on a computer, and tick “Also share tab audio”. The microphone is for sound playing near you, such as a TV or radio, not a conversation.</p>
+        </section>
+      )}
+
+      {step === 'ready' && (
+        <section className="listen__history" aria-labelledby="history-heading">
+          <h2 id="history-heading">Your history</h2>
+          <p className="muted small">Kept in this browser only, never sent anywhere: the notes and their explanations, not the audio or a transcript.</p>
+          <label className="listen__declare">
+            <input type="checkbox" className="listen__history-box" checked={keepHistory} onChange={(e) => { setHistoryOn(e.target.checked); setKeepHistory(e.target.checked); }} />
+            <span>Keep a history of my sessions on this device</span>
+          </label>
+          {past.length === 0 ? <p className="listen__none">No sessions kept yet.</p> : (
+            <ul className="listen__past">
+              {past.map((s) => (
+                <li key={s.id} className="listen__past-item">
+                  <span>{new Date(s.savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}: {s.title || (s.source === 'mic' ? 'the microphone' : 'a shared tab')}, {s.notes.length} {s.notes.length === 1 ? 'note' : 'notes'}</span>
+                  <span className="listen__actions">
+                    <button type="button" className="button button--quiet listen__open" onClick={() => setOpened(opened?.id === s.id ? null : s)} aria-expanded={opened?.id === s.id}>Open</button>
+                    <button type="button" className="button button--quiet" onClick={() => download(`bluff-${s.id}.txt`, sessionText(s, clock), 'text/plain')}>Export</button>
+                    <button type="button" className="button button--quiet" onClick={async () => { const h = await openHistory(); await h.remove(s.id); h.close(); if (opened?.id === s.id) setOpened(null); refreshHistory(); }}>Delete</button>
+                  </span>
+                  {opened?.id === s.id && (
+                    <div className="listen__opened">
+                      {s.overall && <p>{s.overall}</p>}
+                      <Notes list={s.notes.map((n, i) => ({ ...n, id: i + 1 }))} explained={Object.fromEntries(s.notes.map((n, i) => [i + 1, n.text ? { status: 'done', text: n.text, fair: n.fair, question: n.question } : undefined]).filter(([, v]) => v))} onExplain={null} quietUnsupported />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {past.length > 0 && (
+            <div className="listen__actions">
+              <button type="button" className="button button--quiet" onClick={() => download('bluff-history.json', JSON.stringify(past.map(({ id, ...s }) => s), null, 2), 'application/json')}>Export all (JSON)</button>
+              {confirmClear ? (
+                <>
+                  <span className="listen__confirm">Delete every kept session? This cannot be undone.</span>
+                  <button type="button" className="button listen__clear-yes" onClick={async () => { const h = await openHistory(); await h.clear(); h.close(); setConfirmClear(false); setOpened(null); refreshHistory(); }}>Yes, delete all</button>
+                  <button type="button" className="button button--quiet listen__clear-no" onClick={() => setConfirmClear(false)}>Keep them</button>
+                </>
+              ) : <button type="button" className="button button--quiet listen__clear" onClick={() => { setConfirmClear(true); focusAfter.current = '.listen__clear-no'; }}>Delete all history</button>}
+            </div>
+          )}
         </section>
       )}
 
@@ -324,7 +417,7 @@ function Notes({ list, explained, onExplain, quietUnsupported }) {
             {e?.fair && <><p className="listen__label">At its strongest</p><p>{e.fair}</p></>}
             {e?.question && <><p className="listen__label">A question to ask</p><p className="speech">{e.question}</p></>}
             <p className="listen__meta"><span>{c.text}</span>{typeof f.sinceStart === 'number' && <span className="num">At {clock(f.sinceStart)}</span>}</p>
-            {!e && <button type="button" className="button button--quiet listen__explain" onClick={() => onExplain(f)}>Explain</button>}
+            {!e && onExplain && <button type="button" className="button button--quiet listen__explain" onClick={() => onExplain(f)}>Explain</button>}
           </li>
         );
       })}

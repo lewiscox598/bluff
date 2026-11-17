@@ -63,6 +63,9 @@ after(async () => { browser?.close(); api?.close(); await site?.close(); });
 // Stand-ins: no device is opened.
 const STANDINS = `(() => {
   window.__asked = { display: 0, user: [] };
+  window.__fetched = [];
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (url, init) => { window.__fetched.push(String(url)); return realFetch(url, init); };
   const track = () => { const t = new EventTarget(); t.kind = 'audio'; t.stop = () => {}; return t; };
   navigator.mediaDevices.getDisplayMedia = async () => {
     window.__asked.display += 1;
@@ -192,4 +195,55 @@ test('the labels match the extension\'s, and the notice is the extension\'s, wor
   for (const p of notice) assert.ok(page.includes(`<p data-draft="legal">${p}</p>`), p.slice(0, 40));
   assert.match(page, /DRAFT WORDING for Lewis and the solicitor: the microphone's own notice \(MIC_CONSENT_VERSION; decision 4\)/);
   assert.equal(typeof CONSENT_VERSION, 'string');
+});
+
+test('history (task P4-11): the session kept on this device, opened, exported, deleted; off keeps nothing', { skip: browserMissing }, async () => {
+  // The first test's session ended on the breakdown; back to the start shows it kept.
+  const fs = await import('node:fs');
+  const dir = fs.mkdtempSync(`${(await import('node:os')).tmpdir()}/bluff-history-`);
+  await browser.page.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dir });
+  await open();
+  assert.ok(await until("document.querySelectorAll('.listen__past-item').length === 1"), 'one session kept');
+  assert.match(await value("document.querySelector('.listen__past-item').textContent"), /a shared tab|Debate - YouTube/);
+  const record = await value(`new Promise((resolve) => { const r = indexedDB.open('bluff-history'); r.onsuccess = () => { const g = r.result.transaction('sessions').objectStore('sessions').getAll(); g.onsuccess = () => resolve(g.result); }; })`);
+  assert.equal(record.length, 1);
+  assert.deepEqual(Object.keys(record[0]).sort(), ['id', 'notes', 'overall', 'savedAt', 'seconds', 'source', 'title']);
+  assert.equal(record[0].overall, 'Bluff noticed two possible weak steps.', 'completed with the overview');
+  assert.equal(record[0].notes.length, 2);
+  assert.deepEqual(record[0].notes.map((n) => n.text).sort(), ['Explained 1.', 'Explained 2.'], 'with the explanations');
+  assert.doesNotMatch(JSON.stringify(record), /x\.y\.z|audio|transcript/, 'never a token, audio or a transcript');
+
+  await value("document.querySelector('.listen__open').focus()");
+  await enter();
+  assert.ok(await until("document.querySelector('.listen__opened .listen__note')"), 'opened, read-only');
+  assert.equal(await value("document.querySelectorAll('.listen__opened .listen__explain').length"), 0);
+
+  await value("[...document.querySelectorAll('.listen__past-item button')].find((b) => b.textContent === 'Export').focus()");
+  await enter();
+  const end = Date.now() + 5000;
+  while (!fs.readdirSync(dir).some((f) => f.endsWith('.txt')) && Date.now() < end) await wait(100);
+  const exported = fs.readFileSync(`${dir}/${fs.readdirSync(dir).find((f) => f.endsWith('.txt'))}`, 'utf8');
+  assert.match(exported, /Possible false dilemma/);
+  assert.ok(exported.endsWith('Made by AI (Bluff). Automatic transcript, may contain errors. Bluff suggests; it does not judge.'));
+  fs.rmSync(dir, { recursive: true, force: true });
+  await value("document.querySelector('.listen__clear').focus()");
+  await enter();
+  assert.ok(await until("document.activeElement?.classList.contains('listen__clear-no')"), 'it asks first, focus on keeping them');
+  await value("document.querySelector('.listen__clear-yes').focus()");
+  await enter();
+  assert.ok(await until("document.querySelector('.listen__history .listen__none')?.textContent === 'No sessions kept yet.'"), 'all deleted');
+
+  // History off: a whole new session keeps nothing.
+  await value("document.querySelector('.listen__history-box').click()");
+  await value("document.querySelector('.listen__declare-box').click()");
+  await value("document.querySelector('.listen__mic').click()");
+  assert.ok(await until("document.querySelector('.listen__accept')"));
+  await value("document.querySelector('.listen__accept').click()");
+  assert.ok(await until("document.querySelector('.listen__stop')"));
+  await wait(1200);
+  await value("document.querySelector('.listen__stop').click()");
+  await wait(1500);
+  const after = await value(`new Promise((resolve) => { const r = indexedDB.open('bluff-history'); r.onsuccess = () => { const g = r.result.transaction('sessions').objectStore('sessions').getAll(); g.onsuccess = () => resolve(g.result.length); }; })`);
+  assert.equal(after, 0, 'history off: nothing kept');
+  assert.deepEqual([...new Set(await value('window.__fetched'))], ['/practise/token'], 'nothing else leaves the page');
 });
