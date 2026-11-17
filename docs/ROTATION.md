@@ -130,17 +130,31 @@ Then:
 
 The certificate signs the site's sign-in requests through Key Vault. Its private key never leaves Key Vault. It is valid for 12 months, and Key Vault emails its contacts 30 days before it expires (`infra/site-credential.sh`, the policy).
 
-**Gap: the current scripts cannot rotate it. Do not create a new version by hand.**
-- If you rerun `site-credential.sh` after a new version exists, it would read the new key ID and thumbprint, but find a certificate with the same name already on the Bluff site registration. It would report "already has this certificate" and leave the old public key there.
-- Sign-in would then fail with `auth: token exchange failed (invalid_client AADSTS700027)`.
+**Use `infra/rotate-site-certificate.sh`, and rehearse it before use.** It has been tested only offline, with a stand-in az. Never create a new version by hand: `site-credential.sh` would then leave the old public key on the registration and sign-in would fail (`auth: token exchange failed (invalid_client AADSTS700027)`).
 
-**Proposal** (for Claude Code to build when needed, reviewed and dry-run like the others): a rotation script that does four things in order:
-1. Create the new version.
-2. Add its public part to the registration alongside the old one, with a dated display name. keyCredentials is replaced as a whole, so the body must carry both.
-3. Point `SITE_KEY_ID` and `SITE_CERT_X5T_S256` at the new version, then run `deploy-site.sh` and prove a sign-in.
-4. Only then remove the old public key from the registration.
+In Cloud Shell (upload the script first), dry run each stage first with `DRY_RUN=1` in front:
 
-Until it exists, the 12 months give time. The certificate was made on 17 November 2026 at the earliest.
+1. **New version, added beside the old.** It asks for yes before changing the registration, and stops if the registration holds any key that is not the old version's.
+   ```
+   bash rotate-site-certificate.sh "Azure for Students" 9d348d6b-409c-4c2c-9e03-4f63e0b8b830 add
+   ```
+2. **Switch the site to it.** It checks the registration holds the new public certificate first, and prints the command that points the site back.
+   ```
+   bash rotate-site-certificate.sh "Azure for Students" 9d348d6b-409c-4c2c-9e03-4f63e0b8b830 switch
+   ```
+3. **Prove it:** log in on the site, then look for `auth: token exchange ok`. If it says `failed`, run the "point back" command the switch printed.
+   ```
+   az webapp log tail --name bluff-site-3e5ed6 --resource-group rg-bluff
+   ```
+4. **Remove the old public key,** only after step 3 worked. It asks you to confirm that, and stops on any key it did not make.
+   ```
+   bash rotate-site-certificate.sh "Azure for Students" 9d348d6b-409c-4c2c-9e03-4f63e0b8b830 remove
+   ```
+5. **Log in once more.** The old Key Vault version stays, unused, until it expires.
+
+Do it within the 30 days Key Vault's expiry email gives. The certificate was made on 17 November 2026 at the earliest.
+
+**Note for Lewis:** Microsoft's "Add a certificate to an app" page advises against self-signed certificates. Bluff's is self-signed by Key Vault (issuer Self, as `site-credential.sh` creates it), which Entra accepts for client assertions. Whether to use a CA-issued certificate is a decision for later.
 
 ## Not covered here
 
