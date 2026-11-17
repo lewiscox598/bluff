@@ -49,13 +49,13 @@ test('deploy.sh and deploy-site.sh switch practise mode (task P4-21) on together
   assert.match(site, /\/practise answered \$practise_code, not 404/, 'checked after the deploy while off');
 });
 
-test('deploy.sh sets the other kinds of note (task P4-22), none for now, and reads them back', async () => {
+test('deploy.sh sets the other kinds of note (task P4-22), as Lewis approved, and reads them back', async () => {
   const { kindsSettings } = await import('./analyser.js');
   const kinds = source.match(/^KINDS="([^"]*)"$/m)?.[1];
   const practise = source.match(/^PRACTISE_KINDS="([^"]*)"$/m)?.[1];
-  assert.equal(kinds, '', 'none until measured and approved');
+  assert.equal(kinds, 'dodging,unsupported', 'listening: dodging and unsupported (Lewis, 2026-11-17)');
   assert.equal(practise, '');
-  assert.deepEqual(kindsSettings({ BLUFF_KINDS: kinds, BLUFF_PRACTISE_KINDS: practise }), { listening: [], practise: [] });
+  assert.deepEqual(kindsSettings({ BLUFF_KINDS: kinds, BLUFF_PRACTISE_KINDS: practise }), { listening: ['dodging', 'unsupported'], practise: [] });
   assert.deepEqual(kindsSettings({ BLUFF_PRACTISE_KINDS: 'loaded' }).practise, ['loaded'], 'the first planned value is accepted');
   assert.match(source, /"BLUFF_KINDS=\$KINDS" \\\n {2}"BLUFF_PRACTISE_KINDS=\$PRACTISE_KINDS" \\/);
   assert.match(source, /for pair in "BLUFF_KINDS:\$KINDS" "BLUFF_PRACTISE_KINDS:\$PRACTISE_KINDS" "BLUFF_MAP:\$MAP" "BLUFF_WEBAPP:\$WEBAPP"; do/);

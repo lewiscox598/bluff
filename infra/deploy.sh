@@ -52,8 +52,9 @@ WEBAPP=on
 
 # Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), by family: dodging, tactics, unsupported, loaded,
 # comma-separated. Empty: none, as before. Each family is switched on only after it is measured and Lewis approves
-# its wording; the suggested order is loaded in practise first, then dodging, tactics, then unsupported.
-KINDS=""
+# its wording. Listening: dodging and unsupported, per Lewis 2026-11-17 (measured at 3.2 an hour, about +$0.026
+# an hour); tactics and loaded wait for a test through the verifier at a lower floor.
+KINDS="dodging,unsupported"
 PRACTISE_KINDS=""
 
 # The argument map (task P4-22d): on or off. Off until its cost is measured and Lewis approves its wording.
