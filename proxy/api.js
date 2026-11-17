@@ -348,7 +348,7 @@ export function createApi({
       if (state === 'review') {
         const message = parse(data, isBinary);
         if (message?.type === 'auth' && byToken && typeof message.token === 'string') return renew(message.token);
-        if (!message || !['explain', 'ask'].includes(message.type) || !reviewer.handle(message)) return end(REFUSALS.badMessage);
+        if (!message || !['explain', 'ask', 'map'].includes(message.type) || !reviewer.handle(message)) return end(REFUSALS.badMessage);
         return undefined;
       }
       // Waiting for consent: nothing reaches Scribe, which is not open yet. Audio is refused.

@@ -86,6 +86,10 @@ async function startStreaming(current, credential, useLocalApi) {
       current.flags.push(...flags);
       chrome.runtime.sendMessage({ target: 'background', type: 'flags', tabId: current.tabId, flags });
     }
+    // An outline of what was argued (task P4-22d, only with the argument map on): to the panel, which keeps it.
+    if (message.type === 'outline' && Array.isArray(message.claims)) {
+      chrome.runtime.sendMessage({ target: 'background', type: 'outline', tabId: current.tabId, claims: message.claims });
+    }
     // Times for a flag found before its words were committed (proxy/flag-times.js).
     if (message.type === 'flag-times' && typeof message.start === 'number' && typeof message.end === 'number') {
       const times = timesOf(message.start, message.end);

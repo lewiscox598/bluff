@@ -75,6 +75,8 @@ export function createReviewClient({ open, getAuth, onQuestionsLeft = () => {} }
   return {
     // { items: [{ id, text }], overall }
     explain: (flags, overall) => request({ type: 'explain', flags, overall }),
+    // { claims } (task P4-22d, the argument map)
+    map: (outline) => request({ type: 'map', outline }),
     // { text, questionsLeft }
     ask: (question, flags, history) => request({ type: 'ask', question, flags, history }),
     close() { socket?.close(); },

@@ -52,6 +52,9 @@ PRACTISE=off
 KINDS=""
 PRACTISE_KINDS=""
 
+# The argument map (task P4-22d): on or off. Off until its cost is measured and Lewis approves its wording.
+MAP=off
+
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -119,6 +122,7 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "BLUFF_SITE_ORIGIN=$SITE_ORIGIN" \
   "BLUFF_KINDS=$KINDS" \
   "BLUFF_PRACTISE_KINDS=$PRACTISE_KINDS" \
+  "BLUFF_MAP=$MAP" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
 echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR, fair version $FAIR, practise mode $PRACTISE"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
@@ -298,7 +302,7 @@ fi
 echo "   practise mode: $PRACTISE (website origin ${SITE_ORIGIN:-not accepted}, read back from the app settings)"
 
 # The other kinds of note, read back the same way: empty means none.
-for pair in "BLUFF_KINDS:$KINDS" "BLUFF_PRACTISE_KINDS:$PRACTISE_KINDS"; do
+for pair in "BLUFF_KINDS:$KINDS" "BLUFF_PRACTISE_KINDS:$PRACTISE_KINDS" "BLUFF_MAP:$MAP"; do
   name=${pair%%:*}
   want=${pair#*:}
   if ! got=$(az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" \
@@ -312,7 +316,7 @@ for pair in "BLUFF_KINDS:$KINDS" "BLUFF_PRACTISE_KINDS:$PRACTISE_KINDS"; do
     exit 1
   fi
 done
-echo "   other kinds of note: listening ${KINDS:-none}, practise ${PRACTISE_KINDS:-none} (read back from the app settings)"
+echo "   other kinds of note: listening ${KINDS:-none}, practise ${PRACTISE_KINDS:-none}; argument map $MAP (read back from the app settings)"
 
 echo "Done: the API is live at wss://$APP_HOST"
 echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"

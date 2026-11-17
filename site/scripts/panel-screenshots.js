@@ -86,6 +86,8 @@ export const PANEL_STUB = `(() => {
       const m = JSON.parse(text);
       if (m.type === 'auth') this.reply({ type: 'ready', mode: 'review', questionsLeft: left });
       if (m.type === 'explain') this.reply({ type: 'explanations', requestId: m.requestId, items: m.flags.map((f) => ({ id: f.id, text: explain[f.id], fair: fair[f.id][0], question: fair[f.id][1] })), overall: m.overall ? ${JSON.stringify(OVERALL)} : null });
+      // The argument map (task P4-22d): the outline's claims, merged as they are.
+      if (m.type === 'map') this.reply({ type: 'map', requestId: m.requestId, claims: m.outline });
       if (m.type === 'ask') { left -= 1; this.reply({ type: 'answer', requestId: m.requestId, text: ${JSON.stringify(ANSWER)}, questionsLeft: left }); }
     }
     close() {}

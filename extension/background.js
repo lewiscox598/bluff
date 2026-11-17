@@ -320,6 +320,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     showFlags(message.tabId, message.flags);
     toPanel('flags', { tabId: message.tabId, flags: message.flags });
   }
+  // The argument map's outline (task P4-22d): only the panel holds it.
+  if (message.type === 'outline') toPanel('outline', { tabId: message.tabId, claims: message.claims });
 
   // A flag's audio times arrived after the flag (proxy/flag-times.js), already turned into wall times.
   if (message.type === 'flag-times') {

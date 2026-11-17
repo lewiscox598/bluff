@@ -28,6 +28,7 @@ import { createTokenVerifier } from './token.js';
 import { loggingMode, startSession } from './session.js';
 import { createVerifier, verifierSettings } from './verifier.js';
 import { fairSettings } from './review.js';
+import { createOutliner, mapSettings } from './outline.js';
 
 const HOST = process.env.BLUFF_HOST || '127.0.0.1';
 // deploy.sh stamps the git commit into the packaged package.json as bluffBuild; a local run shows 'dev'.
@@ -106,12 +107,15 @@ let verification;
 let fair;
 let site;
 let kinds;
+let mapOn;
 try {
   verification = verifierSettings(process.env);
   fair = fairSettings(process.env);
   site = siteOrigin(process.env.BLUFF_SITE_ORIGIN);
   // Other kinds of note (task P4-22), by family; none by default.
   kinds = kindsSettings(process.env);
+  // The argument map (task P4-22d): off unless BLUFF_MAP=on.
+  mapOn = mapSettings(process.env);
 } catch (error) {
   console.log(error.message);
   process.exit(1);
@@ -119,7 +123,7 @@ try {
 const verifier = verification.model ? createVerifier({ model: verification.model }) : null;
 const settings = { intervalMs: INTERVAL_MS, retryAfterMs: RETRY_AFTER_MS, holdMs: HOLD_MS, showText: mode.showText, apiKey: process.env.ELEVENLABS_API_KEY };
 const server = createApi({
-  review: { fair },
+  review: { fair, map: mapOn },
   testPass: process.env.BLUFF_TEST_PASS,
   siteOrigin: site,
   isEntitled: (userId) => isEntitled(pool, userId),
@@ -136,7 +140,8 @@ const server = createApi({
   },
   startSession: (client, id, { onForwarded, userId, practise = false }) => startSession(client, id, {
     settings, onForwarded, floor: verification.floor,
-    ...((families) => ({ prompt: analyserPrompt(families, { practise }), names: namesFor(families) }))(practise ? kinds.practise : kinds.listening), verify: verifier ? (flag, context) => verifier(flag, context, userId) : null,
+    ...((families) => ({ prompt: analyserPrompt(families, { practise }), names: namesFor(families) }))(practise ? kinds.practise : kinds.listening),
+    ...(mapOn && !practise ? { outliner: createOutliner } : {}), verify: verifier ? (flag, context) => verifier(flag, context, userId) : null,
   }),
   // Sign-in (task P3-14): tokens from Bluff's External ID tenant (auth-config.js), users by object ID.
   verifyToken: createTokenVerifier(),
@@ -154,6 +159,7 @@ server.listen(PORT, HOST, () => {
   console.log(`Access: sign-in tokens on; test pass ${process.env.BLUFF_TEST_PASS ? 'configured (development)' : 'not configured (pass refused)'}; `
     + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
   console.log(`Practise mode: ${site ? 'website origin accepted' : 'off (no BLUFF_SITE_ORIGIN)'}`);
+  console.log(`Argument map: ${mapOn ? 'on' : 'off'}`);
   console.log(`Other kinds: listening ${kinds.listening.join(', ') || 'none'}; practise ${kinds.practise.join(', ') || 'none'}`);
   console.log(`Limits: ${LIMITS.capSeconds} s a month, ${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
   console.log(`Logging: transcript text ${mode.showText ? 'ON (local debug)' : 'off'}`);

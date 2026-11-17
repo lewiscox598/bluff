@@ -17,4 +17,6 @@ export const WS_MESSAGES = [
   { type: 'rendered', user: 'the connection', reads: ['id', 'receivedAt', 'renderedAt'] },
   { type: 'explain', user: 'the connection', reads: ['requestId', 'flags', 'overall'] },
   { type: 'ask', user: 'the connection', reads: ['requestId', 'question', 'flags', 'history'] },
+  // The argument map (task P4-22d): a review connection only, and only with BLUFF_MAP on.
+  { type: 'map', user: 'the connection', reads: ['requestId', 'outline'] },
 ];

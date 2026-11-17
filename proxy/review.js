@@ -20,6 +20,7 @@ import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { MODEL } from './analyser.js';
 import { ALL_NAMES, FALLACY_DEFINITIONS, KIND_DEFINITIONS, definitionsForPrompt } from './fallacies.js';
 import { rulesOnSomeone } from './wording.js';
+import { MAP_MAX_INPUT_CLAIMS, cleanClaim, map as mapOutline } from './outline.js';
 
 export const REVIEW_MODEL = MODEL; // claude-haiku-5-5, as the analyser
 export const MAX_QUESTIONS = 20;
@@ -236,9 +237,13 @@ export function createCallBudget({ max = CALLS_PER_HOUR, windowMs = 3600 * 1000,
 
 // One connection's explanations and questions. send(message) sends to the client; canAsk: whether
 // questions are allowed (review connections only). explainFn and answerFn are replaced in tests.
-export function createReview({ userId, id, send, budget, canAsk, fair = false, practise = false, log = console.log, explainFn = explain, answerFn = answer }) {
+// map (task P4-22d): {type:'map', requestId, outline:[claims]} -> {type:'map', requestId, claims}, at most MAX_MAPS a
+// connection, only when BLUFF_MAP is on and only on a review connection.
+export const MAX_MAPS = 3;
+export function createReview({ userId, id, send, budget, canAsk, fair = false, practise = false, map = false, log = console.log, explainFn = explain, answerFn = answer, mapFn = mapOutline }) {
   let questions = 0;
   let explains = 0;
+  let maps = 0;
   let busy = false;
   const fail = (requestId, [code, reason]) => send({ type: 'review-error', requestId, code, reason });
 
@@ -248,6 +253,18 @@ export function createReview({ userId, id, send, budget, canAsk, fair = false, p
     handle(message) {
       const requestId = message.requestId;
       if (!Number.isInteger(requestId)) return false;
+      if (message.type === 'map') {
+        if (!map || !canAsk || !Array.isArray(message.outline) || message.outline.length > MAP_MAX_INPUT_CLAIMS) return false;
+        const outline = message.outline.map(cleanClaim).filter(Boolean);
+        if (busy || maps >= MAX_MAPS || !budget.take(userId)) { fail(requestId, REVIEW_ERRORS.busy); return true; }
+        maps += 1;
+        busy = true;
+        mapFn(outline, { log: (line) => log(`[${id}] ${line}`) })
+          .then((claims) => send({ type: 'map', requestId, claims }))
+          .catch((error) => { log(`[${id}] review: map failed: ${error.constructor?.name ?? 'Error'} ${error.status ?? ''}`.trim()); fail(requestId, REVIEW_ERRORS.failed); })
+          .finally(() => { busy = false; });
+        return true;
+      }
       const flags = checkFlags(message.flags);
       if (!flags) return false;
       if (message.type === 'explain') {

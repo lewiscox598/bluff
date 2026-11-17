@@ -58,6 +58,8 @@ test('deploy.sh sets the other kinds of note (task P4-22), none for now, and rea
   assert.deepEqual(kindsSettings({ BLUFF_KINDS: kinds, BLUFF_PRACTISE_KINDS: practise }), { listening: [], practise: [] });
   assert.deepEqual(kindsSettings({ BLUFF_PRACTISE_KINDS: 'loaded' }).practise, ['loaded'], 'the first planned value is accepted');
   assert.match(source, /"BLUFF_KINDS=\$KINDS" \\\n {2}"BLUFF_PRACTISE_KINDS=\$PRACTISE_KINDS" \\/);
-  assert.match(source, /for pair in "BLUFF_KINDS:\$KINDS" "BLUFF_PRACTISE_KINDS:\$PRACTISE_KINDS"; do/);
+  assert.match(source, /for pair in "BLUFF_KINDS:\$KINDS" "BLUFF_PRACTISE_KINDS:\$PRACTISE_KINDS" "BLUFF_MAP:\$MAP"; do/);
+  assert.equal(source.match(/^MAP=(\w+)$/m)?.[1], 'off', 'the argument map: off');
+  assert.match(source, /"BLUFF_MAP=\$MAP" \\/);
   assert.match(source, /STOP: the app's \$name is/);
 });

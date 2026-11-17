@@ -241,6 +241,43 @@ function flagItem(flag, newest) {
 }
 
 let flagFilter = 'all'; // task P4-22: all notes, the fallacies, or the other kinds
+// The argument map (task P4-22d): the outline as it came while listening, in memory only, and the map made from it.
+const MAX_OUTLINE = 200;
+let outline = [];
+let argMap = { status: 'idle', claims: [] }; // idle | loading | done | failed
+
+async function makeMap() {
+  argMap = { status: 'loading', claims: [] };
+  draw();
+  try {
+    const result = await review.map(outline);
+    argMap = { status: 'done', claims: Array.isArray(result?.claims) ? result.claims : [] };
+  } catch { argMap = { status: 'failed', claims: [] }; }
+  focusAfterDraw = '#arg-map-status';
+  draw();
+}
+
+function drawMap() {
+  const show = breakdownOpen && outline.length > 0;
+  $('arg-map').hidden = !show;
+  if (!show) return;
+  $('arg-map-make').hidden = argMap.status === 'done';
+  $('arg-map-make').disabled = argMap.status === 'loading';
+  $('arg-map-status').textContent = { idle: '', loading: 'Bluff is mapping the argument…', done: argMap.claims.length ? '' : 'No argument to map in what Bluff heard.', failed: 'The map could not be made just now.' }[argMap.status];
+  $('arg-map-claims').replaceChildren(...argMap.claims.map((c) => {
+    const li = element('li', 'arg-map__claim');
+    li.append(element('p', 'arg-map__text', c.claim));
+    const part = (label, lines, empty) => {
+      const p = element('p', 'arg-map__label', label);
+      const ul = element('ul', 'arg-map__lines');
+      ul.append(...(lines.length ? lines.map((l) => element('li', '', l)) : [element('li', 'arg-map__none', empty)]));
+      return [p, ul];
+    };
+    li.append(...part('Reasons given', c.reasons ?? [], 'No reason given in what Bluff heard.'));
+    if (c.objections?.length) li.append(...part('Objections raised', c.objections, ''));
+    return li;
+  }));
+}
 
 function drawFlags() {
   const listening = current?.view === 'listening';
@@ -380,6 +417,7 @@ function draw() {
   drawFlags();
   drawBreakdown();
   drawSpot();
+  drawMap();
   if (current?.view === 'stopped') $('stopped').hidden = breakdownOpen || patternsOpen;
   // The patterns view draws after reading storage, and moves the focus itself.
   if (focusAfterDraw && !patternsOpen) { document.querySelector(focusAfterDraw)?.focus(); focusAfterDraw = null; }
@@ -491,6 +529,7 @@ async function drawPatterns() {
 for (const opener of document.querySelectorAll('[data-open-patterns]')) {
   opener.addEventListener('click', () => { patternsOpen = true; breakdownOpen = false; spot.confirmClear = false; focusAfterDraw = '#patterns-back'; draw(); });
 }
+$('arg-map-make').addEventListener('click', makeMap);
 $('patterns-back').addEventListener('click', () => { patternsOpen = false; focusAfterDraw = '#patterns-link-stopped button'; draw(); });
 
 // --- Sharing (task P4-19) ---
@@ -625,6 +664,8 @@ async function start(acceptedNow) {
     flags = [];
     elapsed = 0;
     spot = { ...spot, marks: [], nextMark: 1, picking: null, note: '', recorded: false, confirmClear: false };
+    outline = [];
+    argMap = { status: 'idle', claims: [] };
     explanations.clear();
     expandedId = null;
     overall = { status: 'idle', text: '' };
@@ -679,6 +720,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'flag-video') { flags = setVideo(flags, message.id, message.video); draw(); }
   if (message.type === 'retract') { flags = retract(flags, message.id); draw(); }
   if (message.type === 'spot-mark') markMoment(false);
+  if (message.type === 'outline' && Array.isArray(message.claims)) outline = [...outline, ...message.claims].slice(-MAX_OUTLINE);
   // The page's B wants a flag explained after listening has stopped: this panel holds the flags.
   if (message.type === 'explain-request') {
     const flag = flags.find((f) => f.id === message.id);

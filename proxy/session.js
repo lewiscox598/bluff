@@ -56,6 +56,7 @@ function summaryLine(id, summary, label) {
 // floor: the first stage's confidence floor (verifier.js verifierSettings).
 export function startSession(client, id, {
   write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {}, verify = null, floor, prompt, names,
+  outliner: makeOutliner = null,
 } = {}) {
   const { intervalMs = MIN_INTERVAL_MS, retryAfterMs = DEFAULT_RETRY_MS, holdMs = 0, showText = false, apiKey } = settings;
   const log = (text) => write(`${new Date().toISOString()} [${id}] ${text}`);
@@ -67,6 +68,8 @@ export function startSession(client, id, {
 
   // Flags are sent to the extension as JSON text, alongside the binary audio frames. Each carries an id,
   // so the extension can report back when it rendered, and remove it if the analyser retracts it.
+  // The argument map's outliner (task P4-22d), only with BLUFF_MAP on: sends outlines; keeps no words.
+  const outliner = makeOutliner ? makeOutliner({ send: sendText, log }) : null;
   const analyser = createAnalyser({
     onFlags: (flags, { callStart, callEnd }) => {
       flags.forEach((flag) => log(showText ? `flag: ${JSON.stringify(flag)}` : `flag ${flag.id}: ${flag.fallacy}, confidence ${flag.confidence}`));
@@ -108,6 +111,7 @@ export function startSession(client, id, {
     },
     onCommitted: (committed) => {
       log(`committed: ${text(committed)}`);
+      outliner?.add(committed);
       latency.committed(committed);
       readyText = '';
       readiness.reset();
@@ -167,6 +171,7 @@ export function startSession(client, id, {
       clearInterval(timer);
       if (summary.seconds.length) write(summaryLine(id, summary, 'final part'));
       analyser.close();
+      outliner?.close();
       latency.close();
       log(flagTimes.summary());
       write(`[${id}] Disconnected`);
