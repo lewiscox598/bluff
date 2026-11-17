@@ -137,6 +137,14 @@ export default function Privacy() {
         </Draft>
       </section>
 
+      <section className="legal-section" aria-labelledby="share-heading">
+        <h2 id="share-heading">Sharing a note</h2>
+        {/* extension/share.js; off until signed off (chrome.storage.local shareCards, P4-19d) */}
+        <Draft id="shared-cards" title="sharing a note (not switched on yet)">
+          <p>Bluff may later let you share one note, or a summary of a session, as text or an image. It would hold the speaker’s words as transcribed, the possible fallacy and its reason, how sure Bluff is, the time in the video, the site’s name, and a link to that moment. It is made on your computer only when you choose to share, and goes only where you paste or save it. Bluff does not send it anywhere or keep it. This is not switched on, and its wording is still to be reviewed.</p>
+        </Draft>
+      </section>
+
       <section className="legal-section" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Deleting your account</h2>
         {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); lib/deletion.js; 006_account_deletion.sql */}
