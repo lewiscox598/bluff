@@ -1,5 +1,7 @@
 // The P4-03 prototype (design/prototype/), in the silent harness:
 // 1. A frame sequence of the scroll-driven demo at 1440 x 900, light, written to design/prototype/frames/.
+// 1c. Task P4-04: each animated hero (?hero=1, 2, 3) as 8 frames over one loop, composited into
+//     design/prototype/frames/hero-N-strip.png, with pause (button, hover), reduced motion and the checklist.
 // 2. Each section at 1440, 768 and 390 px wide (900 tall) in light and dark, and the demo still with reduced
 //    motion, written to site/screenshots/prototype-*.png (gitignored).
 // Each shot reports the measured checklist items:
@@ -48,12 +50,12 @@ const rows = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   const value = async (expression) => (await page.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
-  const load = async (width, height, theme, reduced = false) => {
+  const load = async (width, height, theme, reduced = false, query = '') => {
     errors.length = 0;
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
     const loaded = page.once('Page.loadEventFired');
-    await page.send('Page.navigate', { url });
+    await page.send('Page.navigate', { url: url + query });
     await loaded;
     await value('document.fonts.ready.then(() => true)');
     await wait(2600); // the opening's mark, leader and note finish drawing
@@ -92,6 +94,45 @@ try {
   await at(`scrollTo(0, ${Math.round(demo.top + demo.span * 0.95)}); document.querySelector('.hotspot').focus({ preventScroll: true })`);
   await shot(join(FRAMES, 'try-5-hotspot-on-the-b.png'));
   rows.push({ file: 'frames/try-*.png', note: `hold shows: ${await value("document.getElementById('hero-note').dataset.sure")} after release; deck at ${await value("document.getElementById('deck-count').textContent")}`, errors: [...errors] });
+
+  // 1c. The animated heroes.
+  const HERO_STATE = "document.querySelector('.hero-quote__words').innerHTML + document.getElementById('hero-note').className";
+  for (const n of ['1', '2', '3']) {
+    await load(1440, 900, 'light', false, `?hero=${n}`);
+    const frames = [];
+    for (let f = 0; f < 8; f += 1) {
+      await wait(f === 0 ? 300 : 1300);
+      frames.push((await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: 1440, height: 900, scale: 1 } })).data);
+    }
+    // The strip is drawn in the page itself: a canvas from the frames' data URLs (4 by 2, each 480 x 300).
+    const strip = await value(`Promise.all(${JSON.stringify(frames)}.map((d) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + d; })))
+      .then((imgs) => { const c = document.createElement('canvas'); c.width = 1920; c.height = 600; const x = c.getContext('2d');
+        imgs.forEach((im, i) => x.drawImage(im, (i % 4) * 480, Math.floor(i / 4) * 300, 480, 300)); return c.toDataURL('image/png').split(',')[1]; })`);
+    writeFileSync(join(FRAMES, `hero-${n}-strip.png`), Buffer.from(strip, 'base64'));
+    // Pause by the button: nothing changes for 1.5 s. Then Play, and hover pauses too.
+    await value("document.getElementById('hero-pause').click()");
+    const a = await value(HERO_STATE); await wait(1500); const b = await value(HERO_STATE);
+    const pressed = await value("document.getElementById('hero-pause').getAttribute('aria-pressed')");
+    await value("document.getElementById('hero-pause').click()");
+    await wait(800);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300, y: 300 });
+    const c = await value(HERO_STATE); await wait(1500); const d = await value(HERO_STATE);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1439, y: 899 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
+    const pauses = `button pause ${a === b ? 'held' : 'MOVED'} (aria-pressed ${pressed}), hover pause ${c === d ? 'held' : 'MOVED'}`;
+    // The checklist mid-loop, once the note has inked in: 1440 light, 390 dark.
+    for (const [w, theme] of [[1440, 'light'], [390, 'dark']]) {
+      await load(w, 900, theme, false, `?hero=${n}`);
+      await wait(n === '2' ? 7600 : n === '1' ? 6200 : 2600);
+      const m = await value(MEASURE);
+      const contrast = await value(CONTRAST);
+      await shot(join(SHOTS, `prototype-hero-${n}-${theme}-${w}.png`));
+      rows.push({ file: `hero ${n} ${theme} ${w}`, contrast, ...m, note: w === 1440 ? pauses : '', errors: [...errors] });
+    }
+    await load(1440, 900, 'light', true, `?hero=${n}`);
+    await shot(join(FRAMES, `hero-${n}-reduced-motion.png`));
+    rows.push({ file: `frames/hero-${n}-reduced-motion.png`, note: `bar hidden ${await value("document.querySelector('.hero-bar').hidden")}, still quote ${await value("document.querySelector('.hero-quote__words').textContent.replace(/\\s/g, ' ').includes('two choices')")}`, errors: [...errors] });
+  }
 
   // 2. Full pages, both themes, three widths; then the demo still with reduced motion.
   for (const theme of ['light', 'dark']) {

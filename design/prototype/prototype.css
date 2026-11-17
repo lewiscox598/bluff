@@ -286,3 +286,40 @@ html::after {
     @keyframes open { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0); } }
   }
 }
+
+/* ---------------- Task P4-04: the animated heroes (hero.js, ?hero=1|2|3) ---------------- */
+.hero-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); margin-bottom: var(--space-6); }
+.hero-bar[hidden] { display: none; }
+.hero-b { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--card); box-shadow: var(--callout-shadow); font-weight: var(--weight-semibold); }
+.hero-b__letter::after { content: ''; display: block; height: 2px; margin-top: 1px; background: var(--annotation); }
+.hero-b.is-pulsing { animation: b-pulse 520ms var(--ease-ink); }
+.hero-pause { min-height: 44px; min-width: 88px; padding: 0 var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.hero-pause[aria-pressed="true"] { border-color: var(--annotation); }
+/* The animated quotes are longer than the still one, so a little smaller, and still the largest thing on the page. */
+.hero-anim .hero-quote__mark { position: relative; font-size: clamp(2.6rem, 6vw, 6rem); line-height: 1.06; max-width: 18ch; }
+.hero-anim .hero-quote__lead { font-family: var(--font-sans); font-style: normal; font-size: var(--text-sm); color: var(--muted-foreground); margin-bottom: var(--space-3); }
+.hero-anim { transition: opacity 360ms var(--ease-ink); }
+.hero-anim.is-leaving { opacity: 0; }
+.w { position: relative; display: inline-block; opacity: 0; transform: translateY(0.16em); transition: opacity var(--ink-ui) var(--ease-ink), transform var(--ink-ui) var(--ease-ink); }
+.w.is-on { opacity: 1; transform: none; }
+/* The mark runs under each word of the weak step, and across the spaces between them. */
+.w--mark::after { content: ''; position: absolute; left: 0; right: -0.27em; bottom: -0.04em; height: max(3px, 0.05em); background: var(--annotation); border-radius: var(--radius-full); transform: scaleX(0); transform-origin: left; transition: transform 420ms var(--ease-ink); }
+.w--mark-end::after { right: 0; }
+.w--mark.is-marked::after { transform: scaleX(1); }
+.hero-anim__quote.is-wiping { clip-path: inset(0 100% -0.3em 0); }
+.hero-anim__quote.is-wiping.is-in { clip-path: inset(0 0 -0.3em 0); transition: clip-path 900ms var(--ease-ink); }
+.hero-anim__quote.is-wiping.is-in.is-out { clip-path: inset(0 0 -0.3em 100%); transition: clip-path 700ms var(--ease-ink); }
+/* The waveform sits over the first line of the quote, and gives way to the words as they arrive. */
+.wave { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: max(2px, 0.04em); height: 1.06em; pointer-events: none; }
+.wave i { flex: 1; height: 100%; border-radius: var(--radius-full); background: var(--muted-foreground); transform: scaleY(var(--h)); animation: wave 900ms var(--ease-ink) var(--d) infinite alternate; transition: transform 300ms var(--ease-ink), opacity 300ms var(--ease-ink); }
+.wave i.is-weak { background: var(--annotation); }
+.wave i.is-done { animation: none; transform: scaleY(0.04); opacity: 0; }
+@keyframes wave { from { transform: scaleY(calc(var(--h) * 0.3)); } to { transform: scaleY(var(--h)); } }
+.is-paused .wave i { animation-play-state: paused; }
+.hero-animated .hero-note__card { animation: none; transition: opacity 360ms var(--ease-ink), transform 360ms var(--ease-ink); }
+.hero-note__card.is-waiting { opacity: 0; transform: translateY(6px); }
+.hero-note__card.is-inking { animation: ink-in var(--ink-draw) var(--ease-ink) both; }
+.hero-switch { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); margin-top: var(--space-12); padding-top: var(--space-4); border-top: var(--border-width) dashed var(--input); color: var(--muted-foreground); font-size: var(--text-sm); }
+.hero-switch a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); color: var(--foreground); }
+.hero-switch a[aria-current="page"] { font-weight: var(--weight-semibold); text-decoration-color: var(--annotation); text-decoration-thickness: 2px; }
+@keyframes b-pulse { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }

@@ -34,7 +34,12 @@
   <!-- 1. The opening. The marked quote is the hero object: the speaker's words, huge, the weak step marked in ink,
        and Bluff's note inking in beside it. Hold the note to see how a less sure note reads. -->
   <section class="opening" aria-labelledby="title">
-    <figure class="hero-quote">
+    <figure class="hero-quote" id="hero-quote" aria-live="off">
+      <!-- The animated heroes (P4-04) replace this figure's contents from hero.js; this is the still version. -->
+      <div class="hero-bar" hidden>
+        <span class="hero-b" aria-hidden="true"><span class="hero-b__letter">B</span></span>
+        <button type="button" class="hero-pause" id="hero-pause" aria-pressed="false">Pause</button>
+      </div>
       <blockquote class="hero-quote__words"><span class="hero-quote__lead">“We patch the old bridge, or we watch this town fall apart.”</span> <span class="hero-quote__mark">“Those are the only <span class="inked">two&nbsp;choices.<svg class="underline" aria-hidden="true"><use href="#ink-underline" /></svg></span>”</span></blockquote>
       <figcaption class="hero-quote__source">A councillor, invented for this page</figcaption>
     </figure>
@@ -55,6 +60,9 @@
       <a class="button" href="#">Add Bluff to Chrome</a>
     </div>
     <p class="opening__aside" aria-hidden="true"><svg class="caret"><use href="#pencil-caret" /></svg>scroll to watch it work</p>
+    <nav class="hero-switch" aria-label="Hero versions (prototype only)">
+      <span>Hero version:</span><a href="?">Still</a><a href="?hero=1">1 Live captions</a><a href="?hero=2">2 Sound to words</a><a href="?hero=3">3 Rotating debates</a>
+    </nav>
   </section>
 
   <!-- 2. The demo: a device pinned while four steps play out with the scroll. -->
@@ -191,5 +199,6 @@
 
 <footer class="foot"><span class="wordmark">Bluff</span><span>Possible, never a verdict.</span><a href="#">Privacy</a><a href="#">Terms</a></footer>
 <script src="prototype.js"></script>
+<script src="hero.js"></script>
 </body>
 </html>
