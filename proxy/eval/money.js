@@ -3,11 +3,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (read 2026-11-16).
-// Haiku 5.5 for prompts up to 100,000 tokens (the analyser's are about 4,000); 5-minute cache writes.
+// USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (read 2026-11-16;
+// Sonnet 5.5 added and the others re-read 2026-11-17). Haiku 5.5 for prompts up to 100,000 tokens (the
+// analyser's are about 4,000); 5-minute cache writes. Cache reads on Opus and Sonnet 5.5 are 0.05x input.
 export const PRICES = {
   'claude-haiku-5-5': { input: 0.10, cacheWrite: 0.125, cacheRead: 0.01, output: 0.50 },
   'claude-opus-5-5': { input: 4, cacheWrite: 5, cacheRead: 0.20, output: 20 },
+  'claude-sonnet-5-5': { input: 2, cacheWrite: 2.5, cacheRead: 0.10, output: 10 },
 };
 
 // Dollars per pound for the cap. No rate is in the plan; 1.25 is a deliberately low figure, so a cap in
