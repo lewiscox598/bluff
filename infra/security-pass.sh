@@ -48,6 +48,8 @@ step 'npm audit, proxy (no high or critical)' audit "$ROOT/proxy"
 step 'npm audit, site (no high or critical)' audit "$ROOT/site"
 step 'repo secret scan' repo_scan
 step 'Web Store package and its secret scan' node "$ROOT/proxy/package-extension.js" "${TMPDIR:-/tmp}/bluff-extension.zip"
+# Silent: headless, --mute-audio, pmset watchdog; nothing leaves this Mac (only 127.0.0.1 resolves).
+step 'packed build in a silent browser: unlisted hosts blocked' bash -c "cd '$ROOT/site' && node scripts/extension-csp.js"
 echo
 echo '== Coverage of the plan security table'
 node "$ROOT/proxy/security-report.js"

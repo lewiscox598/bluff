@@ -141,8 +141,8 @@ export const ITEMS = [
       { check: 'the published build has no test pass, options page or sign-in test page', status: 'partial', tests: [
         'proxy/package-extension.test.js: the packed zip passes every check, and only the test pass is open (until the launch gate)',
       ], note: 'dev/ and the sign-in test page are left out. The test pass code (8 files) and the options page are still in: a launch-gate item, and removing them is a code change (ask first). package-extension.js --launch fails until it is done.' },
-      { check: 'the packed build is loaded in the test browser and connecting anywhere but the API is blocked', status: 'gap', tests: [],
-        note: 'Not built. Proposal: the silent harness (headless, --mute-audio, pmset watchdog) loads the unpacked zip and, from an extension page, tries fetch and WebSocket to an unlisted host, expecting a CSP refusal. No audio is involved.' },
+      { check: 'the packed build is loaded in the test browser and connecting anywhere but the API is blocked', status: 'covered', tests: [],
+        note: 'site/scripts/extension-csp.js, run by infra/security-pass.sh (a browser run, not a node test). It loads the unpacked zip in a silent Chrome for Testing (headless, --mute-audio, pmset watchdog). From options.html it tries 4 unlisted targets (another host, another websocket host, the local API over http and ws), which must each raise a connect-src violation, and the API and tenant, which must not. eval must be refused. Mutation-checked: allowing example.com in connect-src makes it fail.' },
     ],
   },
   {
