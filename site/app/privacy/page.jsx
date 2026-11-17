@@ -145,6 +145,14 @@ export default function Privacy() {
         </Draft>
       </section>
 
+      <section className="legal-section" aria-labelledby="patterns-heading">
+        <h2 id="patterns-heading">Spotting weak steps yourself</h2>
+        {/* extension/spot.js; off until signed off (chrome.storage.local spotItFirst, P4-20e) */}
+        <Draft id="spot-patterns" title="your own patterns (not switched on yet)">
+          <p>Bluff may later let you mark the moments you think a step was weak, and compare them with its own notes. Your marks stay in the side panel and go when you close it. Bluff would keep only counts on your computer, such as how many possible straw men it noted and how many you marked first, week by week for 12 weeks. It keeps no words, pages or times of day, and never sends the counts anywhere. You could clear them, or turn them off, at any time. This is not switched on, and its wording is still to be reviewed.</p>
+        </Draft>
+      </section>
+
       <section className="legal-section" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Deleting your account</h2>
         {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); lib/deletion.js; 006_account_deletion.sql */}
