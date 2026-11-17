@@ -9,11 +9,11 @@ import { API_URL, apiUrl } from './api-url.js';
 import { CONSENT_VERSION } from './consent-version.js';
 import { SITE_URL } from './site-url.js';
 import {
-  addFlags, breakdownLine, chatHistory, chatState, countLine, groupByType, hide, panelView, questionsLeftText, retract, reviewPayload,
+  accountLine, addFlags, breakdownLine, chatHistory, chatState, countLine, groupByType, hide, panelView, questionsLeftText, retract, reviewPayload,
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
-import { signIn } from './sign-in.js';
+import { signIn, signOut } from './sign-in.js';
 import { RETRY_MS, authMessage, credentialFrom, needsRenewal } from './credentials.js';
 
 // The test pass (a development copy) or the user's token, renewed silently first when near expiry, so a
@@ -65,6 +65,7 @@ function newReview() {
 for (const link of document.querySelectorAll('.privacy-link')) link.href = `${SITE_URL}/privacy`;
 // Accounts are made on the website, in a normal tab (P3-02d): sign-up in Chrome's sign-in window lost the email.
 $('create-account').href = `${SITE_URL}/sign-up`;
+$('account-link').href = `${SITE_URL}/account`;
 $('consent-version').textContent = CONSENT_VERSION;
 
 function toWorker(message) {
@@ -334,6 +335,11 @@ function tick() {
 async function render() {
   const [{ acceptedConsentVersion }, state, credential] = await Promise.all([chrome.storage.local.get('acceptedConsentVersion'), toWorker({ type: 'state' }), panelCredential()]);
   const signedIn = credential !== null;
+  // Who is signed in (task P3-16): from chrome.storage.session only; never sent anywhere or logged.
+  const { account = null } = await chrome.storage.session.get('account');
+  const line = accountLine({ signedInWithToken: Boolean(credential?.token), account });
+  $('account-line').hidden = line.hidden;
+  $('account-text').textContent = line.text;
   const capturedTabId = state?.capturedTabId ?? null;
   if (capturedTabId === tabId && Array.isArray(state.flags)) {
     flags = addFlags(flags, state.flags.slice().sort((a, b) => a.id - b.id));
@@ -384,6 +390,16 @@ $('start').addEventListener('click', () => start(null));
 $('restart').addEventListener('click', () => start(null));
 $('stop').addEventListener('click', async () => { $('stop').disabled = true; await toWorker({ type: 'stop' }); await render(); });
 $('breakdown').addEventListener('click', () => openBreakdown());
+// Sign out of the extension only (task P3-16): listening stops, the stored token and address go, and the
+// panel shows the signed-out view.
+$('sign-out').addEventListener('click', async () => {
+  $('sign-out').disabled = true;
+  if (current?.capturedTabId !== null && current?.capturedTabId !== undefined) await toWorker({ type: 'stop' });
+  await signOut();
+  $('sign-out').disabled = false;
+  render();
+});
+
 $('sign-in').addEventListener('click', async () => {
   $('sign-in').disabled = true;
   $('sign-in-problem').hidden = true;

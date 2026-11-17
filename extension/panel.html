@@ -9,7 +9,7 @@
 <body>
 <!--
   The side panel (task P3-12a), from design/mockups/09-side-panel.html states a to g. One view shows at a
-  time, chosen by panel-view.js. There is no sign-in yet (task 2), so there is no account footer.
+  time, chosen by panel-view.js. The account footer shows who is signed in (task P3-16).
   data-draft="legal" marks wording for Lewis's sign-off.
 -->
 <div class="panel">
@@ -123,6 +123,16 @@
     </div>
     <div class="flags__empty" id="flags-empty"><p class="copy">A fallacy is a weak step in an argument.</p><p>None yet. Possible fallacies will appear here, newest first, as they are spoken.</p></div>
     <ol class="flags" id="flags" aria-live="polite"></ol>
+  </div>
+
+  <!-- The account line (task P3-16), from design/mockups/02-popup.html "Signed in and idle". Shown when signed
+       in with a token. The address is read from the ID token and stays in this browser. -->
+  <div class="panel__footer" id="account-line" hidden>
+    <span class="panel__account" id="account-text">Signed in</span>
+    <span class="panel__links">
+      <a class="link" id="account-link" href="#" target="_blank" rel="noopener">Account</a>
+      <button class="link link--button" id="sign-out" type="button">Sign out</button>
+    </span>
   </div>
 </div>
 <script src="labels.js"></script>

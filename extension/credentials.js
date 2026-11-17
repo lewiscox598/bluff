@@ -36,3 +36,14 @@ export function renewDelay(expiresAt, now = Date.now()) {
 export function needsRenewal(expiresAt, now = Date.now()) {
   return renewDelay(expiresAt, now) === 0;
 }
+
+// The signed-in person's email address, from the ID token's claims (task P3-16), for the panel's account line
+// only: never sent to the API, never logged. External ID gives `email` only if the account has one, so
+// `preferred_username` is used when it is an address; otherwise null, and the panel says just "Signed in".
+// https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference
+export function accountOf(claims = {}) {
+  const looksLikeEmail = (v) => typeof v === 'string' && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  if (looksLikeEmail(claims.email)) return claims.email;
+  if (looksLikeEmail(claims.preferred_username)) return claims.preferred_username;
+  return null;
+}

@@ -584,3 +584,42 @@ textarea:focus-visible {
 .is-loading {
   color: var(--muted-foreground);
 }
+
+/* The account line (task P3-16), from design/mockups/02-popup.html .popup__footer. */
+.panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border);
+}
+
+.panel__footer[hidden] {
+  display: none;
+}
+
+.panel__account {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel__links {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-3);
+}
+
+/* Sign out is a button (it acts here, it goes nowhere), drawn as a link. */
+.link--button {
+  margin: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}

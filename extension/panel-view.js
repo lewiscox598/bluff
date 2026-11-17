@@ -95,3 +95,10 @@ export const questionsLeftText = (n) => `${n} ${n === 1 ? 'question' : 'question
 export function suggestions(list) {
   return [`Why is this a ${list[0]?.fallacy ?? 'possible fallacy'}?`, 'What would a fair version sound like?', 'Which flag matters most?'];
 }
+
+// The account line in the panel's footer (task P3-16, design 02-popup.html "signed in"): shown only when the
+// user is signed in with a token, not with a development copy's test pass. account: the email, or null.
+export function accountLine({ signedInWithToken, account }) {
+  if (!signedInWithToken) return { hidden: true, text: '' };
+  return { hidden: false, text: account ? `Signed in as ${account}` : 'Signed in' };
+}

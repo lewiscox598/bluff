@@ -23,6 +23,9 @@ async function currentCredential() {
 // A fresh token for the offscreen document's live connection, without any window: { token, expiresAt } or
 // null. Never logged.
 async function renewedToken() {
+  // After Sign out (task P3-16) there is no token to renew, and renewing would sign the user back in.
+  const { accessToken } = await chrome.storage.session.get('accessToken');
+  if (!accessToken) return null;
   try {
     await signIn(false);
   } catch {

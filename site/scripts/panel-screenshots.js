@@ -48,7 +48,7 @@ const PANEL_STUB = `(() => {
     refusal: { capturedTabId: 1, granted: true, problem: null, flags: flags.slice(1), elapsed: 900 },
     'needs-click': { capturedTabId: null, granted: false, problem: null, flags: null },
   };
-  let state = states[scenario] ?? (scenario === 'explain' ? states.flags : scenario === 'signed-out' ? states.ready : states.stopped);
+  let state = states[scenario] ?? (scenario === 'explain' ? states.flags : ['signed-out', 'ready-no-email'].includes(scenario) ? states.ready : states.stopped);
   window.__bluffEnd = (next) => { state = next; listeners.forEach((l) => l({ target: 'panel', type: 'changed', tabId: 1 })); };
   window.__bluffStates = states;
   Object.defineProperty(window, 'chrome', { value: {
@@ -58,9 +58,10 @@ const PANEL_STUB = `(() => {
       connect: () => ({ onDisconnect: { addListener() {} } }),
     },
     storage: {
-      local: { get: async () => (scenario === 'consent' ? {} : { acceptedConsentVersion: 'draft-2026-11-16', testPass: 'stand-in' }) },
+      // Signed in with a token (not a test pass), so the account line shows (task P3-16).
+      local: { get: async () => (scenario === 'consent' ? {} : { acceptedConsentVersion: 'draft-2026-11-16' }) },
       // Signed in (a stand-in token that is not a real one) for every state but signed-out (task P3-09b).
-      session: { get: async () => (scenario === 'signed-out' ? {} : { accessToken: 'stand-in', expiresAt: Date.now() + 3600000 }) },
+      session: { get: async () => (scenario === 'signed-out' ? {} : { accessToken: 'stand-in', expiresAt: Date.now() + 3600000, account: scenario === 'ready-no-email' ? null : 'you@example.com' }) },
       onChanged: { addListener() {} },
     },
   } });
@@ -155,7 +156,7 @@ async function main() {
       // The panel, states a to g, with one flag hidden in d and e.
       await page.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 866, deviceScaleFactor: 1, mobile: false });
       const panelStub = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: PANEL_STUB });
-      for (const scenario of ['signed-out', 'consent', 'ready', 'listening', 'flags', 'stopped', 'refusal', 'needs-click', 'explain', 'breakdown', 'chat', 'chat-answer', 'chat-none-left']) {
+      for (const scenario of ['signed-out', 'consent', 'ready', 'ready-no-email', 'listening', 'flags', 'stopped', 'refusal', 'needs-click', 'explain', 'breakdown', 'chat', 'chat-answer', 'chat-none-left']) {
         errors.length = 0;
         await go(`${base}/panel.html?tab=1&scenario=${scenario}`);
         await sleep(200);
