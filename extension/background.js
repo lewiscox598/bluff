@@ -5,6 +5,7 @@
 // Chrome can shut this worker down when idle, so what must survive lives in chrome.storage.session: which
 // tabs Bluff may capture, the last refusal per tab, and which tabs have the panel open. The offscreen
 // document exists only while capturing, and it knows which tab is being captured.
+import { CALL_SITE_REASON, isCallSite } from './call-sites.js';
 import { credentialFrom, needsRenewal } from './credentials.js';
 import { signIn } from './sign-in.js';
 
@@ -142,6 +143,12 @@ async function showProblem(tabId, code, text) {
 
 // acceptedNow: the consent version the user accepted with "I understand" to start this session, or null.
 async function startCapture(tabId, acceptedNow) {
+  // Live calls and meetings (task L-01): never, whatever asked to start. The panel says so before Start too.
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (isCallSite(tab?.url)) {
+    await showProblem(tabId, null, `this is a live call or meeting site. ${CALL_SITE_REASON}`);
+    return { started: false };
+  }
   await sessionUpdate('problems', tabId, undefined);
   chrome.action.setTitle({ tabId, title: chrome.runtime.getManifest().action.default_title }).catch(() => {});
   // The offscreen document cannot read chrome.storage, so the credential (test pass or token) is handed over

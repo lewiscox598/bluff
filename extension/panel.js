@@ -13,6 +13,7 @@ import {
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
+import { CALL_SITE_REASON, isCallSite } from './call-sites.js';
 import { FALLACY_NAMES, KIND_WINDOW_S, compareLines, matchMarks, patternLines, recordSession, roll } from './spot.js';
 import { SHARE_DEFAULTS, cardParts, cardText, drawCard, drawSummary, summaryParts, summaryText } from './share.js';
 import { signIn, signOut } from './sign-in.js';
@@ -580,7 +581,11 @@ async function render() {
   if (view !== 'stopped') patternsOpen = false;
   current = { ...state, view };
   for (const id of VIEWS) $(id).hidden = id !== view;
-  $('start').disabled = view !== 'ready';
+  // A live call or meeting site (task L-01): explained, and Start stays off. The service worker refuses too.
+  const callSite = isCallSite(state?.tab?.url);
+  $('call-site').hidden = !callSite;
+  $('call-site').textContent = callSite ? `${CALL_SITE_REASON} This tab is a call or meeting site, so Bluff won’t start here.` : '';
+  $('start').disabled = view !== 'ready' || callSite;
   for (const id of ['accept', 'stop', 'restart']) $(id).disabled = false;
   $('breakdown').disabled = visible().length === 0;
   showTab(state?.tab);
