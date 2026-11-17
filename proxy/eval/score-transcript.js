@@ -15,6 +15,8 @@
 //   --words-per-second <n>  the speaking rate the replay assumes (default 2.5)
 //   --max-minutes <n>       stop the whole run after this many minutes of wall time (default 240)
 //   --practise              use practise mode's prompt (task P4-21, analyser.js PRACTISE_PROMPT), for its cost
+//   --kinds <families>      also look for the other kinds of note in these families (task P4-22), comma-separated:
+//                           dodging, tactics, unsupported, loaded
 // Progress goes to stderr every 20 calls: calls made and the spend so far (counts only).
 //
 // How it replays: the transcript is split into sentences with the session's own splitter. Each sentence is
@@ -33,7 +35,7 @@
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONFIDENCE_FLOOR, FALLACIES, MIN_INTERVAL_MS, MODEL, PRACTISE_PROMPT, analyse, contextAround, createAnalyser, validateFlags } from '../analyser.js';
+import { ALL_NAMES, CONFIDENCE_FLOOR, FALLACIES, MIN_INTERVAL_MS, MODEL, analyse, analyserPrompt, contextAround, createAnalyser, kindsSettings, namesFor, validateFlags } from '../analyser.js';
 import { createReadyText, splitSentences } from '../stable-partials.js';
 import { assertOutsideRepo, costUsd, createBudget, parseArgs, totalUsage } from './money.js';
 
@@ -51,8 +53,8 @@ export function bandOf(confidence) {
 
 // Counts for one file or many: raw candidates by fallacy and band, and flags kept at each floor.
 export function createTally() {
-  const raw = Object.fromEntries(FALLACIES.map((f) => [f, BANDS.map(() => 0)]));
-  const kept = Object.fromEntries(FALLACIES.map((f) => [f, Object.fromEntries(FLOORS.map((x) => [x, 0]))]));
+  const raw = Object.fromEntries(ALL_NAMES.map((f) => [f, BANDS.map(() => 0)]));
+  const kept = Object.fromEntries(ALL_NAMES.map((f) => [f, Object.fromEntries(FLOORS.map((x) => [x, 0]))]));
   return {
     raw, kept, outOfRange: 0, calls: 0, usage: [], costUsd: 0,
     addRaw(fallacy, confidence) {
@@ -62,7 +64,7 @@ export function createTally() {
     },
     addKept(floor, fallacy) { kept[fallacy][floor] += 1; },
     merge(other) {
-      for (const f of FALLACIES) {
+      for (const f of ALL_NAMES) {
         other.raw[f].forEach((n, i) => { raw[f][i] += n; });
         for (const x of FLOORS) kept[f][x] += other.kept[f][x];
       }
@@ -87,7 +89,7 @@ const words = (s) => s.split(/\s+/).filter(Boolean).length;
 // onCall(calls, costUsd) is told after each call, for the progress line.
 export async function scoreTranscript(text, {
   client, budget, segmentSentences = 2, wordsPerSecond = 2.5, intervalMs = MIN_INTERVAL_MS, realIntervalMs = MIN_INTERVAL_MS,
-  onCandidate = quiet, onCall = quiet, deadline = Infinity, prompt,
+  onCandidate = quiet, onCall = quiet, deadline = Infinity, prompt, names = FALLACIES,
 }) {
   const tally = createTally();
   const seenAt = new Map(FLOORS.map((x) => [x, new Map()])); // each floor dedupes on its own
@@ -117,7 +119,7 @@ export async function scoreTranscript(text, {
       stream.finalMessage = async () => { response = await finalMessage(); return response; };
       return stream;
     } } };
-    const kept = await analyse(input, { ...options, client: recording, log: quiet, retryAfterMs: 0, ...(prompt ? { prompt } : {}) });
+    const kept = await analyse(input, { ...options, client: recording, log: quiet, retryAfterMs: 0, ...(prompt ? { prompt } : {}), names });
     tally.calls += 1;
     if (response) {
       tally.usage.push(response.usage);
@@ -127,13 +129,13 @@ export async function scoreTranscript(text, {
     }
     const candidates = response?.stop_reason === 'end_turn' && Array.isArray(response.parsed_output?.flags) ? response.parsed_output.flags : [];
     for (const c of candidates) {
-      const name = FALLACIES.find((f) => f.toLowerCase() === String(c?.fallacy).toLowerCase());
+      const name = names.find((f) => f.toLowerCase() === String(c?.fallacy).toLowerCase());
       if (!name || typeof c.confidence !== 'number') { tally.outOfRange += 1; continue; }
       tally.addRaw(name, c.confidence);
       onCandidate({ fallacy: name, confidence: c.confidence, quote: String(c.quote), window: contextAround(input.text, String(c.quote)) });
     }
     for (const floor of FLOORS) {
-      for (const flag of validateFlags(candidates, input.text, seenAt.get(floor), quiet, { floor })) tally.addKept(floor, flag.fallacy);
+      for (const flag of validateFlags(candidates, input.text, seenAt.get(floor), quiet, { floor, names })) tally.addKept(floor, flag.fallacy);
     }
     inCall = false;
     onCall(tally.calls, tally.costUsd);
@@ -183,8 +185,9 @@ export function formatTable(tally, title) {
   lines.push(head);
   const sum = BANDS.map(() => 0);
   const keptSum = Object.fromEntries(FLOORS.map((x) => [x, 0]));
-  for (const f of FALLACIES) {
+  for (const f of ALL_NAMES) {
     const row = tally.raw[f];
+    if (!FALLACIES.includes(f) && row.every((n) => n === 0)) continue; // a kind with nothing: not shown
     row.forEach((n, i) => { sum[i] += n; });
     for (const x of FLOORS) keptSum[x] += tally.kept[f][x];
     lines.push(`${f.padEnd(22)}${row.map((n) => pad(n, 11)).join('')}${pad(row.reduce((a, b) => a + b, 0), 6)}  ${FLOORS.map((x) => pad(tally.kept[f][x], 10)).join('')}`);
@@ -202,12 +205,12 @@ export function costLine(tally) {
 
 // One line per file in --summary-only mode. No transcript text: the file's name only.
 export function fileLine(name, tally) {
-  const raw = FALLACIES.reduce((n, f) => n + tally.raw[f].reduce((a, b) => a + b, 0), 0);
-  const kept = FALLACIES.reduce((n, f) => n + tally.kept[f][CONFIDENCE_FLOOR], 0);
+  const raw = ALL_NAMES.reduce((n, f) => n + tally.raw[f].reduce((a, b) => a + b, 0), 0);
+  const kept = ALL_NAMES.reduce((n, f) => n + tally.kept[f][CONFIDENCE_FLOOR], 0);
   return `${path.basename(name)}: ${raw} raw candidates, ${kept} kept at the current floor ${CONFIDENCE_FLOOR}; ${costLine(tally)}`;
 }
 
-const VALUE_FLAGS = ['--max-cost-gbp', '--usd-per-gbp', '--candidates-out', '--segment-sentences', '--words-per-second', '--max-minutes'];
+const VALUE_FLAGS = ['--kinds', '--max-cost-gbp', '--usd-per-gbp', '--candidates-out', '--segment-sentences', '--words-per-second', '--max-minutes'];
 
 export async function main(argv, {
   client, write = (line) => console.log(line), progress = (line) => console.error(line), realIntervalMs = MIN_INTERVAL_MS, intervalMs = MIN_INTERVAL_MS,
@@ -218,6 +221,8 @@ export async function main(argv, {
     return 1;
   }
   const budget = createBudget(Number(options['--max-cost-gbp'] ?? 1), Number(options['--usd-per-gbp'] ?? undefined) || undefined);
+  // The other kinds to look for (task P4-22): the same families and checks as BLUFF_KINDS.
+  const families = kindsSettings({ BLUFF_KINDS: options['--kinds'] ?? '' }).listening;
   const out = options['--candidates-out'] ? assertOutsideRepo(options['--candidates-out']) : null;
   if (out) writeFileSync(out, '');
   if (!client) client = new (await import('@anthropic-ai/sdk')).default();
@@ -228,7 +233,7 @@ export async function main(argv, {
     const text = readFileSync(file, 'utf8');
     progress(`score: ${path.basename(file)}: started`);
     const tally = await scoreTranscript(text, {
-      client, budget, intervalMs, realIntervalMs, deadline, ...(options['--practise'] ? { prompt: PRACTISE_PROMPT } : {}),
+      client, budget, intervalMs, realIntervalMs, deadline, prompt: analyserPrompt(families, { practise: Boolean(options['--practise']) }), names: namesFor(families),
       onCall: (calls) => { if (calls % 20 === 0) progress(`score: ${path.basename(file)}: ${calls} calls, spent about £${budget.spentGbp.toFixed(4)}`); },
       segmentSentences: Number(options['--segment-sentences'] ?? 2), wordsPerSecond: Number(options['--words-per-second'] ?? 2.5),
       onCandidate: (c) => {
