@@ -96,11 +96,13 @@ export const ITEMS = [
         'proxy/api.test.js: every refusal closes before any session starts',
         'proxy/billing.test.js: the billing routes refuse without the right pass, from another origin, or too often; with it they return only a Stripe URL',
       ] },
-      { check: 'the 429 arrives after the limit', status: 'partial', tests: [
+      { check: 'the 429 arrives after the limit', status: 'covered', tests: [
         'proxy/api.test.js: repeated wrong passes are rate-limited per address, and no configured pass refuses everything',
         'proxy/api.test.js: the default limit is 5 wrong passes in 10 minutes, and an address is forgotten 10 minutes after its last',
         'proxy/review.test.js: one request at a time per connection, and an hourly ceiling of model calls per account',
-      ], note: 'The API limits wrong passes and bad tokens (4429) and review calls. The site has no rate limit on the sign-in callback, checkout, portal or delete routes, which the plan lists. Proposal: an in-memory per-IP and per-user limiter in site/lib/server.js for those routes, with a test (a code change: ask first).' },
+        'site/test/rate-limit.test.js: each limited route answers 429 after its limit per address, and per signed-in user',
+        'site/test/rate-limit.test.js: the address is the rightmost forwarded entry, without its port, and only when trusted',
+      ] },
       { check: 'the headers are present on every page', status: 'covered', tests: [
         'site/test/site.test.js: every response carries the security headers, including the 404 page and static files',
         "site/test/site.test.js: every script carries this response's nonce, and the nonce is new for each response",

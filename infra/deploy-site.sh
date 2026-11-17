@@ -19,7 +19,8 @@
 #      site-session-key, bluff-app-db-password and stripe-restricted-key (names only). The signing certificate
 #      bluff-site-signin exists, the site's identity has Key Vault Crypto User on the vault, and the database
 #      lets Azure services in. Each STOP names the script that has not been run.
-#   2. Settings: NODE_ENV=production, telemetry off, no build on App Service; the startup command; file logs.
+#   2. Settings: NODE_ENV=production, telemetry off, no build on App Service, BLUFF_TRUST_PROXY=1 (the rate
+#      limits key on App Service's forwarded address); the startup command; file logs.
 #   3. Build on this Mac: the site's own files (git's list, without tests and scripts) are copied to a work
 #      folder, `npm ci --ignore-scripts`, then `next build` with the build ID. The package is Next.js's
 #      standalone output (only the files and node_modules it runs on) plus .next/static. It is checked for a
@@ -197,8 +198,9 @@ echo "== 2. Settings"
 az_do 'set the run settings' az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP" --output none --settings \
   "NODE_ENV=production" \
   "NEXT_TELEMETRY_DISABLED=1" \
+  "BLUFF_TRUST_PROXY=1" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false" > /dev/null
-echo '   NODE_ENV=production, telemetry off, no build on App Service'
+echo '   NODE_ENV=production, telemetry off, no build on App Service, rate limits by the forwarded address'
 # Next.js's standalone server listens on PORT (App Service sets it) and HOSTNAME, which in the container is
 # the container's own name, so it is set to all addresses here.
 az_do 'set the startup command' az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "HOSTNAME=0.0.0.0 node server.js" --output none > /dev/null

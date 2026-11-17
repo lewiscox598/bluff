@@ -14,6 +14,7 @@ import { createClient, finish, start, SignInError } from './auth.js';
 import { keyVaultAssertion } from './credential.js';
 import { billingSession } from './billing.js';
 import { deleteAccountSteps } from './deletion.js';
+import { createLimiter, limited } from './rate-limit.js';
 import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, postAllowed, seal, sessionUser } from './session.js';
 
 const need = (name) => {
@@ -120,6 +121,12 @@ function postingUser(request) {
   return allowed ? currentUser(cookieValue) : null;
 }
 
+// One limiter for the process (lib/rate-limit.js). The 429 response, or null to go on.
+const limiter = createLimiter();
+export function rateLimited(route, request, uid = null) {
+  return limited(limiter, route, request.headers, uid);
+}
+
 // Stripe with the restricted test-mode key, or null when billing is off.
 async function stripeClient() {
   const key = process.env.STRIPE_RESTRICTED_KEY ?? '';
@@ -130,6 +137,8 @@ async function stripeClient() {
 
 export async function billingRoute(kind, request, deps = {}) {
   const uid = postingUser(request);
+  const tooMany = rateLimited(kind, request, uid); // every attempt counts against its address, and its user if signed in
+  if (tooMany) return tooMany;
   if (!uid) return json(403, { error: 'forbidden' });
   const stripe = deps.stripe ?? await stripeClient();
   if (!stripe) return json(503, { error: 'billing is off' });
@@ -163,6 +172,8 @@ export async function deleteAccountRow(uid, database = db()) {
 // cookie is cleared.
 export async function deleteAccountRoute(request, deps = {}) {
   const uid = postingUser(request);
+  const tooMany = rateLimited('delete', request, uid);
+  if (tooMany) return tooMany;
   if (!uid) return json(403, { error: 'forbidden' });
   const body = await request.json().catch(() => null);
   if (body?.confirm !== 'DELETE') return json(400, { error: 'not confirmed' });
