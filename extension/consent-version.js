@@ -4,3 +4,7 @@
 // extension cannot load files from outside its folder; proxy/consent-version.test.js checks the two match.
 // "draft" while the wording waits for Lewis's sign-off: the signed-off wording gets a new version.
 export const CONSENT_VERSION = 'draft-2026-11-16';
+
+// Practise mode's own notice (task P4-21): the person's microphone, on the website. A separate version, so
+// accepting one notice never stands in for the other. "draft" until Lewis and the solicitor sign it off.
+export const PRACTISE_CONSENT_VERSION = 'practise-draft-2026-11-17';

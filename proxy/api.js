@@ -21,6 +21,12 @@
 // before the token expires, or it is closed (4401 token expired). The test pass, {type:'auth', pass}, stays
 // as a development route to the fixed test user until the launch gate, and is refused when none is set.
 //
+// Practise (task P4-21): {type:'auth', token, mode:'practise'} from the website's origin (siteOrigin, set by
+// BLUFF_SITE_ORIGIN) is a listening connection on the person's own microphone. It needs a token (never the
+// test pass), has its own consent version (PRACTISE_CONSENT_VERSION), uses the analyser's practice prompt and
+// practice-worded explanations, and counts towards the same monthly cap. The website's origin may open only
+// this mode; the extension's origin is unchanged in every way.
+//
 // Review (task P3-12b): {type:'auth', pass, mode:'review'} opens a review connection instead, for the side
 // panel's explanations and questions (review.js). It passes the same pass, entitlement and consent checks
 // but opens no Scribe session, counts no listening time and does not hold the account's one listening
@@ -28,7 +34,7 @@
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { CONSENT_VERSION } from './consent-version.js';
+import { CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
 import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
 import { REVIEW_ERRORS, createCallBudget, createReview } from './review.js';
 import { CLOCK_SKEW_SECONDS, TokenError } from './token.js';
@@ -62,6 +68,16 @@ export const REFUSALS = {
   reviewBusy: REVIEW_ERRORS.busy,
   reviewFailed: REVIEW_ERRORS.failed,
 };
+
+// The website's origin from BLUFF_SITE_ORIGIN: an https origin with nothing after the host, or none at all.
+// Anything else stops the API at start, so a typo cannot quietly let another site connect.
+export function siteOrigin(value) {
+  if (value === undefined || value === '') return null;
+  let url;
+  try { url = new URL(value); } catch { url = null; }
+  if (!url || url.protocol !== 'https:' || url.origin !== value) throw new Error(`BLUFF_SITE_ORIGIN must be an https origin (the scheme and host, nothing after), not "${value}".`);
+  return url.origin;
+}
 
 // Constant-time comparison: both sides are hashed to equal-length digests first, so neither the content
 // nor the length of the real pass leaks through timing.
@@ -136,7 +152,7 @@ export function clientAddress(request, trustProxy) {
 // default). now: the clock, for the usage period.
 export function createApi({
   testPass, isEntitled, usage, consent, startSession, log = console.log,
-  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN,
+  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN, siteOrigin: site = null,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
   billingPeriod = async () => null, http = async () => false, review = {}, callBudget = createCallBudget(),
   verifyToken = null, users = null,
@@ -165,9 +181,10 @@ export function createApi({
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 
-  // Any website can open a websocket, so only the Bluff extension's exact origin may connect.
+  // Any website can open a websocket, so only the Bluff extension's exact origin may connect, and the
+  // website's own origin when it is set (practise mode only, below).
   server.on('upgrade', (request, socket, head) => {
-    if (request.headers.origin !== origin) {
+    if (request.headers.origin !== origin && !(site && request.headers.origin === site)) {
       log(`Refused connection from origin: ${request.headers.origin ?? '(none)'}`);
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       socket.destroy();
@@ -194,6 +211,9 @@ export function createApi({
     log(`[${id}] Connected`);
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
+    const fromSite = Boolean(site) && request.headers.origin === site;
+    let practise = false; // a practise connection (task P4-21)
+    let consentVersion = CONSENT_VERSION;
     let state = 'waiting'; // waiting -> checking -> live, or checking -> consent -> recording -> live, or checking -> review; or closed
     let userId = null; // set once this connection holds the account's one session
     let session = null;
@@ -291,17 +311,17 @@ export function createApi({
       if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
       if (!slots.tryOpen()) { state = 'closed'; return refuse(REFUSALS.busy); }
       meter = createMeter({ userId, add: usage.add, period: () => period });
-      session = startSession(client, id, { onForwarded, userId });
+      session = startSession(client, id, { onForwarded, userId, practise });
       state = 'live';
       checkTimer = setInterval(check, checkIntervalMs);
       lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);
       reviewer = makeReviewer(false);
-      client.send(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: true } }));
+      client.send(JSON.stringify({ type: 'ready', consent: { version: consentVersion, recorded: true } }));
     }
 
     function makeReviewer(canAsk) {
       const send = (message) => { if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify(message)); };
-      return createReview({ userId, id, send, budget: callBudget, canAsk, log, ...review });
+      return createReview({ userId, id, send, budget: callBudget, canAsk, log, ...review, practise });
     }
 
     const parse = (data, isBinary) => {
@@ -318,7 +338,7 @@ export function createApi({
         }
         const message = parse(data, false);
         // A repeated consent for the current version is harmless; any other version is refused.
-        if (message?.type === 'consent') return message.version === CONSENT_VERSION ? undefined : end(REFUSALS.consentVersion);
+        if (message?.type === 'consent') return message.version === consentVersion ? undefined : end(REFUSALS.consentVersion);
         if (message?.type === 'explain') return reviewer.handle(message) ? undefined : end(REFUSALS.badMessage);
         if (message?.type === 'auth' && byToken && typeof message.token === 'string') return renew(message.token);
         if (!message || !['frame', 'rendered'].includes(message.type)) return end(REFUSALS.badMessage);
@@ -337,15 +357,15 @@ export function createApi({
         const message = parse(data, false);
         if (message?.type !== 'consent') return end(REFUSALS.badMessage);
         if (state === 'recording') return; // a repeat while the first is being written
-        if (message.version !== CONSENT_VERSION) return end(REFUSALS.consentVersion);
+        if (message.version !== consentVersion) return end(REFUSALS.consentVersion);
         state = 'recording';
         clearTimeout(consentTimer);
-        try { await consent.record(userId, CONSENT_VERSION); } catch (error) {
+        try { await consent.record(userId, consentVersion); } catch (error) {
           log(`[${id}] consent write failed: ${error.message}`);
           return end(REFUSALS.consentFailed);
         }
         if (state !== 'recording') return;
-        log(`[${id}] consent recorded: version ${CONSENT_VERSION}`);
+        log(`[${id}] consent recorded: version ${consentVersion}`);
         return goLive();
       }
       // Anything that arrives while the subscription is being checked is dropped, not relayed.
@@ -366,6 +386,8 @@ export function createApi({
         expireAt(result.expiresAt);
         log(`[${id}] token: ok`);
       } else {
+        // The test pass is a development route for the extension only, never from the website.
+        if (fromSite) { state = 'closed'; return refuse(REFUSALS.authRequired); }
         if (!testPass) { state = 'closed'; return refuse(REFUSALS.notConfigured); }
         if (!passMatches(testPass, message.pass)) {
           limiter.fail(ip);
@@ -375,6 +397,9 @@ export function createApi({
         who = TEST_USER_ID;
       }
       const whoLabel = byToken ? 'signed-in user' : 'test user';
+      // The website may open only a practise connection, and a practise connection only from the website.
+      if (fromSite !== (message.mode === 'practise')) { state = 'closed'; return refuse(REFUSALS.badMessage); }
+      if (message.mode === 'practise') { practise = true; consentVersion = PRACTISE_CONSENT_VERSION; }
       if (message.mode === 'review') return startReview(who, whoLabel);
       // One session per account: the first connection keeps it, and is held from here, so two sockets
       // that authenticate at the same moment cannot both get through the checks below.
@@ -392,19 +417,19 @@ export function createApi({
       if (!entitled) { state = 'closed'; return refuse(REFUSALS.notEntitled); }
       if (used >= capSeconds) { state = 'closed'; return refuse(REFUSALS.capReached); }
       let consented;
-      try { consented = await consent.has(userId, CONSENT_VERSION); } catch (error) {
+      try { consented = await consent.has(userId, consentVersion); } catch (error) {
         log(`[${id}] consent check failed: ${error.message}`);
         state = 'closed';
         return refuse(REFUSALS.checkFailed);
       }
       if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
-      log(`[${id}] authenticated: ${whoLabel}, entitled, ${used} s used in the period from ${period}`);
+      log(`[${id}] authenticated: ${whoLabel}${practise ? ' (practise)' : ''}, entitled, ${used} s used in the period from ${period}`);
       usedSeconds = used;
       if (consented) return goLive();
-      log(`[${id}] consent for version ${CONSENT_VERSION} not recorded yet`);
+      log(`[${id}] consent for version ${consentVersion} not recorded yet`);
       state = 'consent';
       consentTimer = setTimeout(() => end(REFUSALS.consentRequired), consentTimeoutMs);
-      client.send(JSON.stringify({ type: 'ready', consent: { version: CONSENT_VERSION, recorded: false } }));
+      client.send(JSON.stringify({ type: 'ready', consent: { version: consentVersion, recorded: false } }));
     });
 
     // A review connection: the same entitlement and consent checks, then explanations and questions only.

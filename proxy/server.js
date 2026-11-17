@@ -17,9 +17,9 @@
 //                                           key is not a restricted test key (rk_test_), billing is off
 //   USAGE_CAP_SECONDS (72000), MAX_SESSIONS (15), MAX_SESSION_SECONDS (10800)  the limits (plan task 6)
 import { readFileSync } from 'node:fs';
-import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS } from './analyser.js';
+import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS, PRACTISE_PROMPT } from './analyser.js';
 import Stripe from 'stripe';
-import { createApi, createRateLimiter } from './api.js';
+import { createApi, createRateLimiter, siteOrigin } from './api.js';
 import { createBilling } from './billing.js';
 import { billingPool, createBillingStore } from './db/billing.js';
 import { DEFAULT_LIMITS } from './limits.js';
@@ -101,11 +101,14 @@ const billing = createBilling({
 });
 // The second stage (task P3-13d): off unless BLUFF_VERIFIER is sonnet or opus. A bad value stops the start.
 // The fair version and a question to ask (task P4-18): off unless BLUFF_FAIR=on. A bad value stops the start.
+// The website's origin (task P4-21), for practise mode: unset, only the extension may connect.
 let verification;
 let fair;
+let site;
 try {
   verification = verifierSettings(process.env);
   fair = fairSettings(process.env);
+  site = siteOrigin(process.env.BLUFF_SITE_ORIGIN);
 } catch (error) {
   console.log(error.message);
   process.exit(1);
@@ -115,6 +118,7 @@ const settings = { intervalMs: INTERVAL_MS, retryAfterMs: RETRY_AFTER_MS, holdMs
 const server = createApi({
   review: { fair },
   testPass: process.env.BLUFF_TEST_PASS,
+  siteOrigin: site,
   isEntitled: (userId) => isEntitled(pool, userId),
   billingPeriod: (userId) => billingPeriod(pool, userId),
   http: billing,
@@ -127,8 +131,8 @@ const server = createApi({
     has: (userId, version) => hasConsent(pool, userId, version),
     record: (userId, version) => recordConsent(pool, userId, version),
   },
-  startSession: (client, id, { onForwarded, userId }) => startSession(client, id, {
-    settings, onForwarded, floor: verification.floor, verify: verifier ? (flag, context) => verifier(flag, context, userId) : null,
+  startSession: (client, id, { onForwarded, userId, practise = false }) => startSession(client, id, {
+    settings, onForwarded, floor: verification.floor, ...(practise ? { prompt: PRACTISE_PROMPT } : {}), verify: verifier ? (flag, context) => verifier(flag, context, userId) : null,
   }),
   // Sign-in (task P3-14): tokens from Bluff's External ID tenant (auth-config.js), users by object ID.
   verifyToken: createTokenVerifier(),
@@ -145,6 +149,7 @@ server.listen(PORT, HOST, () => {
   console.log(`Analyser: cap ${INTERVAL_MS} ms, retry ${RETRY_AFTER_MS ? `after ${RETRY_AFTER_MS} ms` : 'off'}, hold ${HOLD_MS ? `${HOLD_MS} ms` : 'off'}`);
   console.log(`Access: sign-in tokens on; test pass ${process.env.BLUFF_TEST_PASS ? 'configured (development)' : 'not configured (pass refused)'}; `
     + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
+  console.log(`Practise mode: ${site ? 'website origin accepted' : 'off (no BLUFF_SITE_ORIGIN)'}`);
   console.log(`Limits: ${LIMITS.capSeconds} s a month, ${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
   console.log(`Logging: transcript text ${mode.showText ? 'ON (local debug)' : 'off'}`);
   console.log(`Verifier: ${verification.model ? `${verification.model}, first-stage floor ${verification.floor}` : `off (floor ${verification.floor})`}`);

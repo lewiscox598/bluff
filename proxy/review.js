@@ -49,7 +49,27 @@ export function fairSettings(env = process.env) {
   return value === 'on';
 }
 
-export function explainPrompt(flags, overall, fair = false) {
+// Practise mode (task P4-21): the person's own answer, so the explanation is written to them, the fair version
+// becomes a stronger way to make their point, and the question is one they might be asked.
+function practiseExplainPrompt(flags, fair) {
+  return `You explain possible weak steps that Bluff noticed while someone practised their own answer aloud. They asked for these notes to improve.
+
+For each flag, write "text": 2 short sentences, to them as "you". First, what they said, in plain words. Second, why that step may be weak, using its definition below.
+${fair ? `Also write "fair": one or two sentences showing a stronger way they could make the same point without the weak step. Begin "A stronger way to put this would be". Keep their position; do not add facts they did not give.
+And "question": one short, open question a listener might ask them about this point, ending with a question mark. It cannot be answered with yes or no.
+` : ''}Leave "overall" empty.
+
+${shared}
+
+Never say they were wrong, bad, poor or failed: a step "may be" weak, and the notes are suggestions.
+
+Definitions:
+
+${definitionsOf(flags)}`;
+}
+
+export function explainPrompt(flags, overall, fair = false, practise = false) {
+  if (practise) return practiseExplainPrompt(flags, fair);
   return `You explain possible logical fallacies that Bluff flagged while someone listened.
 
 For each flag, write "text": 2 or 3 short sentences. First, what the speaker said, in plain words. Second, why it may be this fallacy, using its definition below. Third, what to listen for.
@@ -119,11 +139,14 @@ const ENDORSE = /\b(sensible|sensibly|right to|rightly|(is|are|was|were) right|s
 const CLOSED_START = /^(is|are|was|were|do|does|did|can|could|will|would|should|has|have|had|isn't|aren't|doesn't|don't|didn't)\b/i;
 export const FAIR_MAX = 400;
 export const QUESTION_MAX = 200;
-export function fairWording(kind, text) {
+// Practise mode (task P4-21) adds harsh words about the person's own answer. Its fair version is a stronger way
+// to make their own point, so the endorsement list (which keeps Bluff off a third party's side) does not apply.
+const HARSH = /\b(bad|badly|poor|poorly|failed|failure|fails?|terrible|awful)\b/i;
+export function fairWording(kind, text, { practise = false } = {}) {
   if (typeof text !== 'string') return null;
   const t = text.trim().replace(/\s+/g, ' ');
-  if (!t || VERDICT.test(t)) return null;
-  if (kind === 'fair') return t.length <= FAIR_MAX && !ENDORSE.test(t) ? t : null;
+  if (!t || VERDICT.test(t) || (practise && HARSH.test(t))) return null;
+  if (kind === 'fair') return t.length <= FAIR_MAX && (practise || !ENDORSE.test(t)) ? t : null;
   const marks = (t.match(/\?/g) ?? []).length;
   if (t.length > QUESTION_MAX || !t.endsWith('?') || marks !== 1 || CLOSED_START.test(t)) return null;
   return t;
@@ -145,7 +168,7 @@ let defaultClient = null;
 const usageLine = (u = {}) => `tokens ${u.input_tokens ?? '?'} in (cache read ${u.cache_read_input_tokens ?? '?'}) ${u.output_tokens ?? '?'} out`;
 
 // One explain call. Returns { items, overall } with only the ids asked for, or throws.
-export async function explain({ flags, overall, fair = false }, { client, log = console.log } = {}) {
+export async function explain({ flags, overall, fair = false, practise = false }, { client, log = console.log } = {}) {
   client ??= defaultClient ??= new Anthropic();
   const started = performance.now();
   const response = await client.messages.stream({
@@ -153,7 +176,7 @@ export async function explain({ flags, overall, fair = false }, { client, log = 
     max_tokens: fair ? EXPLAIN_MAX_TOKENS : 2048,
     thinking: { type: 'disabled' },
     output_config: { effort: 'low', format: jsonSchemaOutputFormat(schemaFor(fair), { transform: false }) },
-    system: [{ type: 'text', text: explainPrompt(flags, overall, fair) }],
+    system: [{ type: 'text', text: explainPrompt(flags, overall, fair, practise) }],
     messages: [{ role: 'user', content: explainMessage(flags) }],
   }).finalMessage();
   log(`review: explain ${flags.length} flags${overall ? ' with the note' : ''}, ${Math.round(performance.now() - started)} ms, ${usageLine(response.usage)}, stop ${response.stop_reason}`);
@@ -163,8 +186,8 @@ export async function explain({ flags, overall, fair = false }, { client, log = 
   const items = (Array.isArray(out.items) ? out.items : []).filter((i) => asked.has(i.id) && str(i.text, 1200)).map((i) => {
     const item = { id: i.id, text: i.text };
     if (!fair) return item;
-    const strongest = fairWording('fair', i.fair);
-    const question = fairWording('question', i.question);
+    const strongest = fairWording('fair', i.fair, { practise });
+    const question = fairWording('question', i.question, { practise });
     if (strongest) item.fair = strongest;
     if (question) item.question = question;
     return item;
@@ -209,7 +232,7 @@ export function createCallBudget({ max = CALLS_PER_HOUR, windowMs = 3600 * 1000,
 
 // One connection's explanations and questions. send(message) sends to the client; canAsk: whether
 // questions are allowed (review connections only). explainFn and answerFn are replaced in tests.
-export function createReview({ userId, id, send, budget, canAsk, fair = false, log = console.log, explainFn = explain, answerFn = answer }) {
+export function createReview({ userId, id, send, budget, canAsk, fair = false, practise = false, log = console.log, explainFn = explain, answerFn = answer }) {
   let questions = 0;
   let explains = 0;
   let busy = false;
@@ -228,7 +251,7 @@ export function createReview({ userId, id, send, budget, canAsk, fair = false, l
         if (busy || explains >= MAX_EXPLAINS || !budget.take(userId)) { fail(requestId, REVIEW_ERRORS.busy); return true; }
         explains += 1;
         busy = true;
-        explainFn({ flags, overall: message.overall, fair }, { log: (line) => log(`[${id}] ${line}`) })
+        explainFn({ flags, overall: message.overall, fair, practise }, { log: (line) => log(`[${id}] ${line}`) })
           .then((result) => send({ type: 'explanations', requestId, ...result }))
           .catch((error) => { log(`[${id}] review: explain failed: ${error.constructor?.name ?? 'Error'} ${error.status ?? ''}`.trim()); fail(requestId, REVIEW_ERRORS.failed); })
           .finally(() => { busy = false; });
