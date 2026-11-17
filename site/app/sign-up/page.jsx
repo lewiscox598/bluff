@@ -3,6 +3,7 @@
 // to /auth/sign-up, which opens that page.
 import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import '../../lib/forms.css';
+import { MarginQuote } from '../../lib/margin-quote.jsx';
 
 export const metadata = { title: 'Create your account | Bluff' };
 
@@ -10,7 +11,7 @@ export default function Page() {
   return (
     <>
       <SiteHeader />
-      <main id="main" className="form-page">
+      <main id="main" className="form-page with-margin">
         <h1>Create your account</h1>
         <p className="lead">After this you pay through Stripe, then install the extension.</p>
         <div className="card form-card">
@@ -20,6 +21,7 @@ export default function Page() {
           <a className="button form-submit" href="/auth/sign-up">Create your account</a>
         </div>
         <p className="form-after">Already have an account? <a className="link" href="/log-in">Log in</a></p>
+        <MarginQuote name="sign-up" />
       </main>
       <SiteFooter />
     </>

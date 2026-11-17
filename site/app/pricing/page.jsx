@@ -3,6 +3,7 @@
 // Lewis sets the price, "legal" for his sign-off.
 import { GettingStartedSteps, SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import { CAP, PRICE_PLACEHOLDER } from '../../lib/launch.js';
+import { MarginQuote } from '../../lib/margin-quote.jsx';
 import './pricing.css';
 
 export const metadata = {
@@ -15,7 +16,7 @@ export default function Pricing() {
     <>
       <SiteHeader current="/pricing" />
       <main id="main">
-        <div className="wrap intro">
+        <div className="wrap intro with-margin">
           <h1>One plan, with a monthly usage cap</h1>
           {/* LAUNCH: remove this line once the price is set. */}
           <p className="lead" data-draft="pricing">The price on this page is a placeholder until it is set.</p>
@@ -31,6 +32,7 @@ export default function Pricing() {
             <a className="button plan__action" href="/sign-up">Create your account</a>
             <p className="plan__note">Payment is handled by Stripe.</p>
           </div>
+          <MarginQuote name="pricing" />
         </div>
 
         <section className="wrap section" aria-labelledby="start-heading">

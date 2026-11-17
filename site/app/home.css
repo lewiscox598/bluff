@@ -35,8 +35,9 @@
 .hero-note { position: relative; grid-column: 2; grid-row: 2 / span 2; display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-16); }
 /* The leader rises from the note towards the marked words. */
 .hero-note__leader { position: absolute; bottom: 100%; left: var(--space-5); width: 2px; height: var(--space-16); overflow: visible; stroke: var(--annotation); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.hero-note__card { min-height: 152px; padding: var(--space-4) var(--space-5); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background-color: var(--card); }
+.hero-note__card { padding: var(--space-4) var(--space-5); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background-color: var(--card); }
 .hero-note__kind { font-weight: var(--weight-semibold); }
+@media (min-width: 901px) { .hero-note__card { min-height: 152px; } }
 .hero-note__reason { margin-top: var(--space-2); font-size: var(--text-sm); }
 .hero-note__meta { display: flex; gap: var(--space-4); margin-top: var(--space-3); color: var(--muted-foreground); font-size: var(--text-xs); }
 /* "Less sure" reads differently by more than colour: a dashed rule and a hollow marker, as in the panel. */
@@ -183,7 +184,6 @@
 .ink__inner { max-width: var(--home-max); margin: 0 auto; padding: var(--space-24) var(--site-gutter); }
 .section-title { max-width: 18ch; font-size: var(--display); font-weight: var(--weight-semibold); line-height: var(--leading-tight); letter-spacing: -0.015em; }
 .section-title--serif { max-width: 9ch; font-family: var(--font-serif); font-size: clamp(var(--text-5xl), 7vw, 7rem); font-weight: var(--weight-normal); line-height: 1; }
-.section-title--wide { max-width: none; font-size: clamp(var(--text-5xl), 8vw, 8.5rem); line-height: 0.98; letter-spacing: -0.03em; }
 .section-lede { max-width: var(--site-measure); margin-top: var(--space-4); color: var(--muted-foreground); font-size: var(--text-lg); text-wrap: pretty; }
 
 /* ---------------- 3. Try it: select words, and the margin note inks in ---------------- */
@@ -206,7 +206,7 @@
 /* ---------------- 4. The twelve, as a deck ---------------- */
 .types { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-12); align-items: center; max-width: var(--home-max); margin: 0 auto; padding: var(--space-24) var(--site-gutter); }
 .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2) var(--space-4); margin: var(--space-6) 0 0; padding: 0; color: var(--muted-foreground); font-size: var(--text-sm); list-style: none; }
-.name::before { display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2); border-radius: var(--radius-full); background-color: var(--annotation); content: ''; vertical-align: 2px; }
+.name::before { display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2); border-radius: var(--radius-full); background-color: var(--muted-foreground); content: ''; vertical-align: 2px; }
 .deck { position: relative; padding: 0 28px 28px 0; border-radius: var(--radius-lg); } /* room for the stacked cards' offsets */
 .deck__cards { position: relative; height: 340px; }
 .type-card { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--space-6); padding: var(--space-8); border: var(--border-width) solid var(--border); border-radius: var(--radius-lg); background-color: var(--card); box-shadow: 0 2px 8px rgb(31 28 23 / 8%); transition: transform var(--duration-ink-ui) var(--ease-ink), opacity var(--duration-ink-ui) var(--ease-ink); }
@@ -225,6 +225,7 @@
 .deck__controls button { min-width: 104px; min-height: var(--site-target); padding: 0 var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); cursor: pointer; transition: transform var(--duration-ink-ui) var(--ease-ink); }
 .deck__controls button:active { transform: scale(0.97); }
 .deck__count { color: var(--muted-foreground); font-size: var(--text-sm); }
+@media (max-width: 600px) { .deck { padding: 0 16px 16px 0; } .type-card[data-pos="1"] { transform: translate(8px, 8px) rotate(0.8deg); } .type-card[data-pos="2"], .type-card[data-pos="hidden"] { transform: translate(16px, 16px) rotate(1.6deg); } }
 @media (max-width: 900px) { .types { grid-template-columns: minmax(0, 1fr); } .deck__cards { height: 380px; } .type-card { padding: var(--space-6); } }
 
 /* ---------------- 5. The hidden layer ---------------- */
@@ -232,17 +233,17 @@
 .layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: calc(var(--space-24) + var(--space-6)) var(--space-6); margin-top: calc(var(--space-24) + var(--space-8)); }
 /* The note lies under the card, fully covered at rest. Hover or focus lifts the card to show it. */
 .layer { position: relative; display: grid; border-radius: var(--radius-md); }
-.layer__words { position: relative; z-index: 1; grid-area: 1 / 1; min-height: 168px; padding: var(--space-6); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background-color: var(--card); font-size: var(--text-xl); line-height: 1.4; transition: transform var(--duration-ink-ui) var(--ease-ink), box-shadow var(--duration-ink-ui) var(--ease-ink); }
+.layer__words { position: relative; z-index: 1; grid-area: 1 / 1; min-height: 140px; padding: var(--space-6); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background-color: var(--card); font-size: var(--text-xl); line-height: 1.4; transition: transform var(--duration-ink-ui) var(--ease-ink), box-shadow var(--duration-ink-ui) var(--ease-ink); }
 .layer__note { z-index: 0; grid-area: 1 / 1; align-self: end; margin: 0 var(--space-3); padding: var(--space-3) var(--space-4); border-top: 2px solid var(--annotation); color: var(--foreground); font-size: var(--text-sm); }
 .pencil { text-decoration: underline wavy var(--muted-foreground); text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
 @media (hover: hover) and (pointer: fine) { .layer:hover .layer__words { box-shadow: var(--callout-shadow); transform: translateY(calc(-1 * var(--space-24))) rotate(-0.8deg); } }
-.layer:focus-visible .layer__words { box-shadow: var(--callout-shadow); transform: translateY(calc(-1 * var(--space-24))) rotate(-0.8deg); }
+.layer:focus .layer__words { box-shadow: var(--callout-shadow); transform: translateY(calc(-1 * var(--space-24))) rotate(-0.8deg); }
 .layer:focus-visible { outline-offset: var(--space-1); }
 
 /* ---------------- 6. Limits ---------------- */
 .limits-section { max-width: var(--home-max); margin: 0 auto; padding: 0 var(--site-gutter) var(--space-24); }
 .limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-6); margin: var(--space-8) 0 0; padding: 0; list-style: none; }
-.limits li { padding-top: var(--space-3); border-top: 2px solid var(--annotation); font-size: var(--text-lg); text-wrap: pretty; }
+.limits li { padding-top: var(--space-3); border-top: var(--border-width) solid var(--input); font-size: var(--text-lg); text-wrap: pretty; }
 .limits__audio { margin-top: var(--space-12); color: var(--muted-foreground); }
 
 /* ---------------- 7. The plan ---------------- */
@@ -250,6 +251,7 @@
 .home-price__figure { width: fit-content; padding: var(--space-2) var(--space-4); border: var(--focus-width) dashed var(--annotation); border-radius: var(--radius-md); font-family: var(--font-serif); font-size: var(--text-3xl); line-height: var(--leading-tight); }
 .home-price__list { margin: var(--space-6) 0 var(--space-8); padding-left: var(--space-5); font-size: var(--text-lg); }
 .home-price__list li + li { margin-top: var(--space-2); }
+.home-price__more { margin-top: var(--space-6); color: var(--muted-foreground); }
 @media (max-width: 760px) { .home-price { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------------- Motion: only with support, and never with reduced motion ---------------- */

@@ -30,7 +30,7 @@ input:focus-visible {
 .form-page {
   box-sizing: border-box;
   width: 100%;
-  max-width: calc(var(--form-max-width) + var(--site-gutter) + var(--site-gutter));
+  max-width: calc(var(--site-max-width) + var(--site-gutter) + var(--site-gutter));
   margin: 0 auto;
   padding: var(--space-8) var(--site-gutter) 0;
 }
@@ -94,7 +94,6 @@ input:focus-visible {
 .form-after {
   margin-top: var(--space-4);
   font-size: var(--text-sm);
-  text-align: center;
 }
 
 /* A sign-in that did not complete (task P3-09b). */
@@ -105,6 +104,18 @@ input:focus-visible {
 .form-card > p + p,
 .form-card > p + .button {
   margin-top: var(--space-4);
+}
+
+/* The form column keeps its width; the margin quote sits to its right (lib/margin-quote.css). */
+.form-page.with-margin {
+  grid-template-columns: minmax(0, var(--form-max-width)) minmax(240px, 340px);
+  justify-content: space-between;
+}
+
+@media (max-width: 900px) {
+  .form-page.with-margin {
+    grid-template-columns: minmax(0, var(--form-max-width));
+  }
 }
 
 /* The narrow form pages: a smaller display heading, so it does not break word by word. */

@@ -144,8 +144,8 @@ export default function Home() {
 
         {/* 5. The hidden layer: a reason under every note. */}
         <section className="layered-section" aria-labelledby="layer-title">
-          <h2 id="layer-title" className="section-title section-title--wide">Under every note, a reason.</h2>
-          <p className="section-lede">Hover over a passage, or move to it with the Tab key, to lift the page and read the note beneath.</p>
+          <h2 id="layer-title" className="section-title">Under every note, a reason.</h2>
+          <p className="section-lede">Hover over a passage, tap it, or move to it with the Tab key, to lift the page and read the note beneath.</p>
           <div className="layers">
             {LAYERS.map(([before, marked, after, kind, reason], i) => (
               <article key={kind} className="layer" tabIndex={0} aria-describedby={`layer-${i + 1}`}>
@@ -183,10 +183,8 @@ export default function Home() {
                 <li>Every possible fallacy marked, with a plain reason</li>
                 <li>Cancel from your account page, at any time</li>
               </ul>
-              <div className="opening__actions">
-                <a className="button" href="/sign-up">Create your account</a>
-                <a className="link" href="/pricing">How it works, step by step</a>
-              </div>
+              <a className="button" href="/sign-up">Create your account</a>
+              <p className="home-price__more">The steps from account to first note are on the <a className="link" href="/pricing">pricing page</a>.</p>
             </div>
           </div>
         </section>

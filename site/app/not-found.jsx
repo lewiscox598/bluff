@@ -4,5 +4,5 @@ import { Placeholder } from '../lib/placeholder.jsx';
 export const metadata = { title: 'Page not found | Bluff' };
 
 export default function NotFound() {
-  return <Placeholder title="Page not found" message="There is no page at this address." />;
+  return <Placeholder title="Page not found" message="There is no page at this address." example="not-found" />;
 }

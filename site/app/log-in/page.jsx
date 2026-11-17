@@ -2,6 +2,7 @@
 // and password; this page only sends the browser there, through /auth/log-in.
 import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import '../../lib/forms.css';
+import { MarginQuote } from '../../lib/margin-quote.jsx';
 
 export const metadata = { title: 'Log in | Bluff' };
 
@@ -16,7 +17,7 @@ export default async function Page({ searchParams }) {
   return (
     <>
       <SiteHeader current="/log-in" />
-      <main id="main" className="form-page">
+      <main id="main" className="form-page with-margin">
         <h1>Log in</h1>
         <p className="lead">Use the email address and password you chose when you created your account.</p>
         {problem && <p className="card form-problem" role="alert">{problem}</p>}
@@ -25,6 +26,7 @@ export default async function Page({ searchParams }) {
           <a className="button form-submit" href="/auth/log-in">Log in</a>
         </div>
         <p className="form-after">No account yet? <a className="link" href="/sign-up">Create your account</a></p>
+        <MarginQuote name="log-in" />
       </main>
       <SiteFooter />
     </>
