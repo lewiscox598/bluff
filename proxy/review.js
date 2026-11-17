@@ -19,6 +19,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { MODEL } from './analyser.js';
 import { FALLACIES, FALLACY_DEFINITIONS, definitionsForPrompt } from './fallacies.js';
+import { rulesOnSomeone } from './wording.js';
 
 export const REVIEW_MODEL = MODEL; // claude-haiku-5-5, as the analyser
 export const MAX_QUESTIONS = 20;
@@ -134,7 +135,6 @@ export function checkHistory(history) {
 // character, is left out. A question must be one question, open, and about the point. The fair version also
 // may not endorse: it states the speaker's reasoning at its strongest, never that the speaker or their action
 // is sensible, wise or right.
-const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake)\b/i;
 const ENDORSE = /\b(sensible|sensibly|right to|rightly|(is|are|was|were) right|should|the correct|correctly|wise|wisely|unwise)\b/i;
 const CLOSED_START = /^(is|are|was|were|do|does|did|can|could|will|would|should|has|have|had|isn't|aren't|doesn't|don't|didn't)\b/i;
 export const FAIR_MAX = 400;
@@ -145,7 +145,7 @@ const HARSH = /\b(bad|badly|poor|poorly|failed|failure|fails?|terrible|awful)\b/
 export function fairWording(kind, text, { practise = false } = {}) {
   if (typeof text !== 'string') return null;
   const t = text.trim().replace(/\s+/g, ' ');
-  if (!t || VERDICT.test(t) || (practise && HARSH.test(t))) return null;
+  if (!t || rulesOnSomeone(t) || (practise && HARSH.test(t))) return null;
   if (kind === 'fair') return t.length <= FAIR_MAX && (practise || !ENDORSE.test(t)) ? t : null;
   const marks = (t.match(/\?/g) ?? []).length;
   if (t.length > QUESTION_MAX || !t.endsWith('?') || marks !== 1 || CLOSED_START.test(t)) return null;
@@ -183,7 +183,9 @@ export async function explain({ flags, overall, fair = false, practise = false }
   if (response.stop_reason !== 'end_turn') throw new Error(`stopped with ${response.stop_reason}`);
   const out = response.parsed_output ?? {};
   const asked = new Set(flags.map((f) => f.id));
-  const items = (Array.isArray(out.items) ? out.items : []).filter((i) => asked.has(i.id) && str(i.text, 1200)).map((i) => {
+  // An explanation that rules on anyone is left out (task L-03); the panel then shows the one-line reason.
+  const all = (Array.isArray(out.items) ? out.items : []).filter((i) => asked.has(i.id) && str(i.text, 1200));
+  const items = all.filter((i) => !rulesOnSomeone(i.text) && !(practise && HARSH.test(i.text))).map((i) => {
     const item = { id: i.id, text: i.text };
     if (!fair) return item;
     const strongest = fairWording('fair', i.fair, { practise });
@@ -192,6 +194,7 @@ export async function explain({ flags, overall, fair = false, practise = false }
     if (question) item.question = question;
     return item;
   });
+  if (all.length > items.length) log(`review: ${all.length - items.length} explanations left out by the wording check`);
   const dropped = fair ? items.reduce((n, i) => n + (i.fair ? 0 : 1) + (i.question ? 0 : 1), 0) : 0;
   if (dropped) log(`review: ${dropped} fair versions or questions left out by the wording check`);
   return { items, overall: overall && typeof out.overall === 'string' ? out.overall.slice(0, 1200) : null };

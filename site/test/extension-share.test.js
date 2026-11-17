@@ -76,7 +76,7 @@ test('a moment card by keyboard: the menu, the text fallback when copying is ref
   const fallback = await value("(() => { const a = document.querySelector('.share__fallback'); return { focused: document.activeElement === a, selected: a.selectionEnd - a.selectionStart === a.value.length, text: a.value }; })()");
   assert.equal(fallback.focused, true, 'focus moves to it');
   assert.equal(fallback.selected, true, 'and it is selected');
-  assert.match(fallback.text, /^“So they want every car off the road by next summer\.”\n\nPossible straw man \(Fairly sure, 86%\)\nAt 12:04 in the video on stream\.example\nhttps:\/\/stream\.example\/meeting/);
+  assert.match(fallback.text, /^“So they want every car off the road by next summer\.”\nAutomatic transcript, may contain errors\.\n\nPossible straw man \(Fairly sure, 86%\)\nAt 12:04 in the video on stream\.example\nhttps:\/\/stream\.example\/meeting/);
   assert.match(fallback.text, /At its strongest: .+\n\nA question to ask: .+\?/);
   assert.match(await value("document.querySelector('.share__status').textContent"), /Copying was not allowed here/);
 

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { AI_LABEL, FOOTER, SHARE_DEFAULTS, VERDICT, cardParts, cardText, crc32, markPng, momentLink, siteName, summaryParts, summaryText } from '../extension/share.js';
+import { FALLACY_NAMES_IN_TEXT as API_NAMES, VERDICT as API_VERDICT } from './wording.js';
+import { AI_LABEL, FALLACY_NAMES_IN_TEXT as EXT_NAMES, FOOTER, SHARE_DEFAULTS, TRANSCRIPT_NOTE, VERDICT, rulesOnSomeone, cardParts, cardText, crc32, markPng, momentLink, siteName, summaryParts, summaryText } from '../extension/share.js';
 
 const context = vm.createContext({});
 vm.runInContext(readFileSync(new URL('../extension/labels.js', import.meta.url), 'utf8'), context);
@@ -64,9 +65,9 @@ test('verdict words never reach a card, and the page title shows only when chose
   assert.doesNotMatch(cardText(cardParts(FLAG(1), DONE, TAB, labels)), /Councillor Smith/, 'site name only, by default');
   assert.match(cardText(cardParts(FLAG(1), DONE, TAB, labels, { ...SHARE_DEFAULTS, title: 'page' })), /on Councillor Smith on the Harbour Street bypass/);
   assert.doesNotMatch(cardText(cardParts(FLAG(1), DONE, TAB, labels, { ...SHARE_DEFAULTS, title: 'none' })), / on youtube\.com/);
-  // The list of verdict words is the API's own (proxy/review.js), so the two cannot drift apart.
-  const api = readFileSync(new URL('./review.js', import.meta.url), 'utf8').match(/^const VERDICT = (\/.*\/i);$/m)[1];
-  assert.equal(VERDICT.toString(), api);
+  // The wording check is the API's own (proxy/wording.js), so the two cannot drift apart.
+  assert.equal(VERDICT.toString(), API_VERDICT.toString());
+  assert.equal(EXT_NAMES.toString(), API_NAMES.toString());
 });
 
 test('the summary lists the visible flags in time order, with the overall note, "possible" and the footer', () => {

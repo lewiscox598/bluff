@@ -14,6 +14,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { FALLACIES, definitionsForPrompt } from './fallacies.js';
+import { rulesOnSomeone } from './wording.js';
 
 export { FALLACIES };
 export const MODEL = 'claude-haiku-5-5';
@@ -148,6 +149,11 @@ export function validateFlags(candidates, text, seen, log = () => {}, { logNearM
     const name = FALLACIES.find((f) => f.toLowerCase() === fallacy.toLowerCase());
     if (!name) {
       log(`analyser: dropped a flag with a fallacy not on the list: ${fallacy}`);
+      continue;
+    }
+    // A reason that rules on anyone is never shown (task L-03; wording.js).
+    if (rulesOnSomeone(explanation)) {
+      log('analyser: dropped a flag whose reason rules on someone');
       continue;
     }
     if (!(confidence >= 0 && confidence <= 1)) {

@@ -15,12 +15,16 @@ export const SHARE_DEFAULTS = {
 // and summary images also carry machine-readable marking (markPng, below).
 export const AI_LABEL = 'Made by AI (Bluff)';
 
+export const TRANSCRIPT_NOTE = 'Automatic transcript, may contain errors.';
+
 export const FOOTER = 'Bluff suggests; it does not judge. A possible fallacy, not a ruling on who is right. Words are transcribed automatically and may be misheard.';
 
-// The same verdict words as proxy/review.js (a test keeps the two lists equal). A reason that uses one is
+// The same wording check as proxy/wording.js (a test keeps the two equal). A reason that uses one is
 // replaced on a card by a plain line that only names the possible fallacy.
-export const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake)\b/i;
-const safe = (text) => typeof text === 'string' && text.trim() !== '' && !VERDICT.test(text);
+export const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|misled|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake|corrupt\w*|crook\w*|fraud\w*|cheat\w*|con (artist|man|men)|manipulat\w*|untrustworthy|bad faith|scam\w*|shameless\w*|disgrace\w*)\b/i;
+export const FALLACY_NAMES_IN_TEXT = /\bfalse (dilemma|dichotomy|choice)s?\b/gi;
+export const rulesOnSomeone = (text) => typeof text === 'string' && VERDICT.test(text.replace(FALLACY_NAMES_IN_TEXT, ''));
+const safe = (text) => typeof text === 'string' && text.trim() !== '' && !rulesOnSomeone(text);
 
 // The site's name from a page address: "www.youtube.com" -> "youtube.com". Null for anything not http(s).
 export function siteName(url) {
@@ -77,7 +81,7 @@ export function cardParts(flag, explanation, tab, labels, settings = SHARE_DEFAU
 
 // The card as plain text, for the clipboard.
 export function cardText(parts) {
-  const lines = [`“${parts.quote}”`, '', `${parts.title} (${parts.confidence})`];
+  const lines = [`“${parts.quote}”`, TRANSCRIPT_NOTE, '', `${parts.title} (${parts.confidence})`];
   lines.push([parts.when, parts.source && `on ${parts.source}`].filter(Boolean).join(' '));
   if (parts.link) lines.push(parts.link);
   lines.push('', parts.reason);
@@ -100,7 +104,7 @@ export function summaryText(summary) {
   const lines = [head];
   if (summary.overall) lines.push('', summary.overall);
   summary.cards.forEach((c, i) => {
-    lines.push('', `${i + 1}. ${c.title} (${c.confidence}), ${c.when.charAt(0).toLowerCase()}${c.when.slice(1)}`, `“${c.quote}”`);
+    lines.push('', `${i + 1}. ${c.title} (${c.confidence}), ${c.when.charAt(0).toLowerCase()}${c.when.slice(1)}`, `“${c.quote}”`, TRANSCRIPT_NOTE);
     if (c.link) lines.push(c.link);
     lines.push(c.reason);
     if (c.fair) lines.push(`At its strongest: ${c.fair}`);
@@ -160,6 +164,7 @@ function layout(g, blocks, width, draw) {
 function cardBlocks(parts) {
   const blocks = [
     { text: `“${parts.quote}”`, font: `italic 44px ${SERIF}`, lineHeight: 60, color: INK, mark: true },
+    { text: TRANSCRIPT_NOTE, font: `20px ${SANS}`, lineHeight: 30, color: MUTED, before: 6 },
     { text: `${parts.title} (${parts.confidence})`, font: `600 30px ${SANS}`, lineHeight: 40, color: INK, before: 36 },
     { text: [parts.when, parts.source && `on ${parts.source}`].filter(Boolean).join(' '), font: `24px ${SANS}`, lineHeight: 34, color: MUTED, before: 4 },
     { text: parts.reason, font: `26px ${SANS}`, lineHeight: 38, color: INK, before: 24 },
