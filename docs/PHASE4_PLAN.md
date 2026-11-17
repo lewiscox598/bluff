@@ -185,6 +185,30 @@ Not built:
     - The solicitor's review covers microphone listening (decision 4).
     - Lewis approves each store submission.
 
+### Product track ("then what?" after a flag)
+
+From Lewis's product directions (DECISIONS.md, 2026-11-17). It starts once P4-06 (the brand on the site) is deployed. Order: 18 first; then 19 to 21. Pricing and feature tiers come after these, starting with a proper competitor analysis, which waits for Lewis's go-ahead. Every task keeps the rule that a flag is "possible", never a verdict.
+
+18. **P4-18: the fair version and a question to ask.**
+    - Each flag, when opened, also shows a fairer, stronger version of the speaker's argument (steelmanned) and one question it raises. It is generated in the plain-explanation call that already runs once per opened flag (P3-12b), as two more fields, so no new call and nothing for flags nobody opens.
+    - The panel and the on-page B show both under the reason, with the same "Fairly sure" or "Less sure" label; the site's demo and hero note follow once it is built.
+    - Prompt: the fair version restates the argument at its strongest without agreeing or disagreeing; the question is open, and never "Are you lying?" or a yes/no that implies one.
+    - Cost: about 80 more output tokens per opened flag, measured on a sample before switching it on, and added to the per-hour figure in Cost.
+    - **Check:** schema and validation tests for the new fields, with the old shape still accepted; panel and B tests by keyboard; a wording test over a fixed sample (no "wrong", "lie", "false" or "verdict" said of the speaker; "possible" kept); the measured cost per opened flag; and Lewis approves the wording on ten real examples.
+19. **P4-19: moment cards and the after-debate summary.**
+    - A moment card: an image or a link card with the quote, the note and a link to that second of the video. The after-debate summary: the session's notes in time order, with the same wording.
+    - Images are drawn on the device from the panel's data (no new server storage); a link card carries no transcript in its URL.
+    - Wording is defamation-safe: the speaker's exact words, attributed only as the page attributes them, "possible" on every card, and a fixed footer ("Bluff suggests; it does not judge").
+    - **Check:** card and summary rendering tests (text inserted as text, never HTML), a test that every card says "possible", privacy-page drafts for what a shared card contains, and **Lewis and a solicitor review the card wording** before it ships (a Draft block until then).
+20. **P4-20: skill-building.**
+    - "Spot it first": before a flag shows, the player can mark the words they think are weak; Bluff then shows its own note, and the two are compared without a score that implies Bluff is the right answer.
+    - Your own patterns over time (which kinds you spot, which you miss), kept on the device only, with a way to clear them.
+    - **Check:** game-state tests by keyboard, a storage test that nothing leaves the device (no network request carries pattern data), the clear control, and reduced-motion parity.
+21. **P4-21: practise mode.**
+    - Flags your own speech, through the microphone, for interview or debate practice, on the web app and the phones. It reuses the capture and analyser paths of P4-08 onward.
+    - Privacy of the user's own voice: a separate notice before the microphone is first used, the audio handled exactly as tab audio (sent for transcription and analysis, not kept), nothing saved unless the user saves a summary, and bystanders named in the notice (see decision 4).
+    - **Check:** the notice-before-capture test, permission tests per platform, a test that practise sessions count towards the same cap, the privacy page's drafts updated, and a speech-coaching comparison in the competitor analysis before pricing.
+
 ## Risks
 
 - **Store payment rules** (decision 3) may force in-app purchase, at a commission, on the phones.
