@@ -162,7 +162,7 @@
     const question = element('p', 'explain__question');
     for (const part of [fairHeading, fair, questionHeading, question]) part.hidden = true;
     const confidence = element('p', 'flag__confidence dropdown__confidence');
-    const note = element('p', 'note', 'A possible fallacy, not a ruling on who is right.');
+    const note = element('p', 'note', 'A possible fallacy, not a ruling on who is right. Made by AI (Bluff).');
     const actions = element('div', 'dropdown__actions');
     const backButton = element('button', 'button button--primary');
     backButton.type = 'button';

@@ -144,6 +144,7 @@ test('a whole practice by keyboard: prompt, notice, answer, notes and summary', 
   assert.match(note, /This step may be weak: possible hasty generalisation\./);
   assert.match(note, /A stronger way to make your point/);
   assert.match(note, /A question you might be asked/);
+  assert.equal(await value("document.querySelector('.practise__ai').textContent"), 'Made by AI (Bluff). These notes can be wrong.', 'labelled as AI (task L-02)');
   assert.deepEqual(seen.explains, [{ practise: true, ids: [1] }]);
   await wait(1000);
   assert.equal(seen.frames.length, framesAtDone, 'no audio after the answer');

@@ -15,7 +15,7 @@ import {
 import { createReviewClient } from './review-client.js';
 import { CALL_SITE_REASON, isCallSite } from './call-sites.js';
 import { FALLACY_NAMES, KIND_WINDOW_S, compareLines, matchMarks, patternLines, recordSession, roll } from './spot.js';
-import { SHARE_DEFAULTS, cardParts, cardText, drawCard, drawSummary, summaryParts, summaryText } from './share.js';
+import { AI_LABEL, SHARE_DEFAULTS, markPng, cardParts, cardText, drawCard, drawSummary, summaryParts, summaryText } from './share.js';
 import { signIn, signOut } from './sign-in.js';
 import { RETRY_MS, authMessage, credentialFrom, needsRenewal } from './credentials.js';
 
@@ -234,7 +234,7 @@ function flagItem(flag, newest) {
   hideButton.setAttribute('aria-expanded', 'true');
   hideButton.addEventListener('click', () => { expandedId = null; draw(); });
   note.append(hideButton);
-  box.append(element('h4', 'explain__heading', 'What this means'), text, ...fairParts(flag), note);
+  box.append(element('h4', 'explain__heading', 'What this means'), text, ...fairParts(flag), element('p', 'ai-label', AI_LABEL), note);
   if (shareOn && !e.loading) box.append(flagShare(flag));
   li.append(header, quote, box, footer);
   return li;
@@ -510,7 +510,9 @@ function shareControl(key, label, make) {
       return b;
     };
     const { text, image } = make();
-    const png = () => new Promise((resolve) => image(document.createElement('canvas')).toBlob(resolve, 'image/png'));
+    // Every image carries the machine-readable AI marking (task L-02).
+    const png = () => new Promise((resolve) => image(document.createElement('canvas')).toBlob(resolve, 'image/png'))
+      .then(async (blob) => new Blob([markPng(new Uint8Array(await blob.arrayBuffer()))], { type: 'image/png' }));
     if (SHARE_DEFAULTS.formats.includes('text')) {
       actions.append(action('Copy text', () => navigator.clipboard.writeText(text)
         .then(() => ({ text: 'Copied the text.' }), () => ({ text: 'Copying was not allowed here. The text is below, selected, to copy yourself.', fallback: text }))));

@@ -13,6 +13,8 @@ export default function Privacy() {
         <h2 id="today-heading">Bluff today</h2>
         {/* src: plan task 12 (the Web Store submission is not made yet); DECISIONS.md (Stripe test mode only) */}
         <p>Bluff is still being built and is not yet open to the public. Payments run in Stripe’s test mode. This page describes what the code does now.</p>
+        {/* src: proxy/analyser.js, proxy/review.js; task L-02 (EU AI Act Art. 50) */}
+        <p>Bluff uses AI: its flags, explanations, answers and summaries are written by AI models from Anthropic, and Bluff labels them as made by AI. They are suggestions and can be wrong.</p>
       </section>
 
       <section className="legal-section" aria-labelledby="audio-heading">

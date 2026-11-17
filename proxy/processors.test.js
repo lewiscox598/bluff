@@ -21,6 +21,9 @@ const HOSTS = {
   '127.0.0.1': null, // the local API, development copies only (dev/)
   'www.youtube.com': null, // a link to the moment, written into a shared card (share.js); nothing is sent there
   'youtu.be': null, // the same, for short YouTube addresses
+  'iptc.org': null, // XMP namespace names in a card image's AI marking (share.js); not requests
+  'cv.iptc.org': null,
+  'ns.adobe.com': null,
   x: null, // a placeholder base for parsing a request path (billing.js)
 };
 // Run-time dependencies -> the processor their requests go to, or null for none.

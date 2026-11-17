@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { FOOTER, SHARE_DEFAULTS, VERDICT, cardParts, cardText, momentLink, siteName, summaryParts, summaryText } from '../extension/share.js';
+import { AI_LABEL, FOOTER, SHARE_DEFAULTS, VERDICT, cardParts, cardText, crc32, markPng, momentLink, siteName, summaryParts, summaryText } from '../extension/share.js';
 
 const context = vm.createContext({});
 vm.runInContext(readFileSync(new URL('../extension/labels.js', import.meta.url), 'utf8'), context);
@@ -81,4 +81,39 @@ test('the summary lists the visible flags in time order, with the overall note, 
   assert.ok(text.endsWith(FOOTER));
   assert.doesNotMatch(text, /[—·]/);
   assert.equal(summaryParts(flags, explanations, 'They are all lies.', TAB, labels).overall, null, 'a verdict in the overall note is left out');
+});
+
+// Task L-02 (EU AI Act Art. 50): the visible label, and the machine-readable mark in images.
+test('every card and summary says it is made by AI', () => {
+  assert.equal(AI_LABEL, 'Made by AI (Bluff)');
+  const card = cardText(cardParts(FLAG(1), DONE, TAB, labels));
+  assert.ok(card.endsWith(`${AI_LABEL}. ${FOOTER}`));
+  assert.ok(summaryText(summaryParts([FLAG(1)], new Map(), null, TAB, labels)).endsWith(`${AI_LABEL}. ${FOOTER}`));
+});
+
+test('card images carry IPTC\'s trainedAlgorithmicMedia in an XMP iTXt chunk, right after the header, with a correct CRC', () => {
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926, 'the standard CRC-32 check value');
+  // A minimal PNG: signature, IHDR (1x1), IEND.
+  const chunk = (type, data) => { const td = new Uint8Array([...new TextEncoder().encode(type), ...data]); const out = new Uint8Array(12 + data.length); const v = new DataView(out.buffer); v.setUint32(0, data.length); out.set(td, 4); v.setUint32(8 + data.length, crc32(td)); return out; };
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...chunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]), ...chunk('IEND', [])]);
+  const marked = markPng(png);
+  // Walk the chunks: every CRC is right, and the order is IHDR, iTXt, IEND.
+  const types = [];
+  let at = 8;
+  const view = new DataView(marked.buffer, marked.byteOffset);
+  while (at < marked.length) {
+    const length = view.getUint32(at);
+    const typeAndData = marked.subarray(at + 4, at + 8 + length);
+    assert.equal(view.getUint32(at + 8 + length), crc32(typeAndData));
+    types.push(new TextDecoder().decode(typeAndData.subarray(0, 4)));
+    if (types.at(-1) === 'iTXt') {
+      const text = new TextDecoder().decode(typeAndData.subarray(4));
+      assert.ok(text.startsWith('XML:com.adobe.xmp\0\0\0\0\0'));
+      assert.match(text, /Iptc4xmpExt:DigitalSourceType="http:\/\/cv\.iptc\.org\/newscodes\/digitalsourcetype\/trainedAlgorithmicMedia"/);
+    }
+    at += 12 + length;
+  }
+  assert.deepEqual(types, ['IHDR', 'iTXt', 'IEND']);
+  const notPng = new Uint8Array([1, 2, 3]);
+  assert.deepEqual(markPng(notPng), notPng, 'anything else is left alone');
 });

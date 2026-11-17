@@ -736,3 +736,10 @@ textarea:focus-visible {
   font-family: inherit;
   cursor: pointer;
 }
+
+/* AI disclosure (task L-02): a quiet line wherever generated text is shown. */
+.ai-label {
+  margin: var(--space-2) 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}

@@ -179,7 +179,7 @@ export function PractiseApp({ apiUrl, csrf, prompts }) {
       explanation?.fair ? `A stronger way to make your point: ${explanation.fair}` : null,
       explanation?.question ? `A question you might be asked: ${explanation.question}` : null,
     ].filter(Boolean).join('\n')) : ['Bluff noticed no weak steps in this answer. It can miss things, so it is worth a second listen.']),
-  ].join('\n\n')).join('\n\n') + '\n\nBluff suggests; it does not judge.\n';
+  ].join('\n\n')).join('\n\n') + '\n\nMade by AI (Bluff). Bluff suggests; it does not judge.\n';
 
   function save() {
     const a = document.createElement('a');
@@ -275,9 +275,12 @@ export function PractiseApp({ apiUrl, csrf, prompts }) {
   );
 }
 
+// AI disclosure (task L-02): every set of notes says it is made by AI.
 function Notes({ notes }) {
   if (!notes.length) return <p className="practise__none">Bluff noticed no weak steps in this answer. It can miss things, so it is worth a second listen.</p>;
   return (
+    <>
+    <p className="practise__ai muted small">Made by AI (Bluff). These notes can be wrong.</p>
     <ol className="practise__notes">
       {notes.map(({ flag, explanation }, i) => (
         <li key={`${flag.id}-${i}`} className="card practise__note">
@@ -289,5 +292,6 @@ function Notes({ notes }) {
         </li>
       ))}
     </ol>
+    </>
   );
 }

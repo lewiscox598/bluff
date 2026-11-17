@@ -11,6 +11,10 @@ export const SHARE_DEFAULTS = {
   formats: ['text', 'image'],
 };
 
+// AI disclosure (task L-02; EU AI Act Art. 50): every generated text is labelled where it is shown, and card
+// and summary images also carry machine-readable marking (markPng, below).
+export const AI_LABEL = 'Made by AI (Bluff)';
+
 export const FOOTER = 'Bluff suggests; it does not judge. A possible fallacy, not a ruling on who is right. Words are transcribed automatically and may be misheard.';
 
 // The same verdict words as proxy/review.js (a test keeps the two lists equal). A reason that uses one is
@@ -79,7 +83,7 @@ export function cardText(parts) {
   lines.push('', parts.reason);
   if (parts.fair) lines.push('', `At its strongest: ${parts.fair}`);
   if (parts.question) lines.push('', `A question to ask: ${parts.question}`);
-  lines.push('', FOOTER);
+  lines.push('', `${AI_LABEL}. ${FOOTER}`);
   return lines.join('\n');
 }
 
@@ -102,7 +106,7 @@ export function summaryText(summary) {
     if (c.fair) lines.push(`At its strongest: ${c.fair}`);
     if (c.question) lines.push(`A question to ask: ${c.question}`);
   });
-  lines.push('', FOOTER);
+  lines.push('', `${AI_LABEL}. ${FOOTER}`);
   return lines.join('\n');
 }
 
@@ -171,7 +175,7 @@ function paint(canvas, groups, heading) {
   const width = CARD_WIDTH - PAD * 2;
   const head = [{ text: 'Bluff', font: `600 34px ${SANS}`, lineHeight: 44, color: INK }];
   if (heading) head.push({ text: heading, font: `24px ${SANS}`, lineHeight: 34, color: MUTED, before: 8 });
-  const footer = [{ text: FOOTER, font: `20px ${SANS}`, lineHeight: 30, color: MUTED }];
+  const footer = [{ text: `${AI_LABEL}. ${FOOTER}`, font: `20px ${SANS}`, lineHeight: 30, color: MUTED }];
   const inner = width - 48 * 2; // the card's padding on both sides
   const heights = groups.map((blocks) => layout(g, blocks, inner, false) + 48 * 2);
   const total = PAD + layout(g, head, width, false) + 32 + heights.reduce((a, h) => a + h + 24, 0) + layout(g, footer, width, false) + PAD;
@@ -205,4 +209,45 @@ export function drawSummary(canvas, summary) {
   const groups = summary.cards.map((c) => cardBlocks(c));
   if (summary.overall) groups.unshift([{ text: summary.overall, font: `26px ${SANS}`, lineHeight: 38, color: INK }]);
   return paint(canvas, groups, heading);
+}
+
+// ---- Machine-readable marking (task L-02; EU AI Act Art. 50(2)): an XMP packet in a PNG iTXt chunk, right
+// after the header, saying the image is AI-made in IPTC's vocabulary (DigitalSourceType trainedAlgorithmicMedia).
+// The URIs below are names in that vocabulary, not addresses anything is sent to.
+export const AI_XMP = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+  + '<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" xmlns:xmp="http://ns.adobe.com/xap/1.0/"'
+  + ' Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia" xmp:CreatorTool="Bluff"/>'
+  + '</rdf:RDF></x:xmpmeta>';
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+export function crc32(bytes) {
+  let c = 0xffffffff;
+  for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+// The PNG's bytes with the marking added after IHDR. Anything that is not a PNG is returned unchanged.
+export function markPng(png) {
+  const bytes = png instanceof Uint8Array ? png : new Uint8Array(png);
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (bytes.length < 33 || signature.some((b, i) => bytes[i] !== b)) return bytes;
+  const ihdrEnd = 8 + 4 + 4 + 13 + 4;
+  const enc = new TextEncoder();
+  // iTXt: keyword, null, compression flag 0, method 0, language "", null, translated keyword "", null, text.
+  const data = new Uint8Array([...enc.encode('XML:com.adobe.xmp'), 0, 0, 0, 0, 0, ...enc.encode(AI_XMP)]);
+  const typeAndData = new Uint8Array([...enc.encode('iTXt'), ...data]);
+  const chunk = new Uint8Array(12 + data.length);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, data.length);
+  chunk.set(typeAndData, 4);
+  view.setUint32(8 + data.length, crc32(typeAndData));
+  const out = new Uint8Array(bytes.length + chunk.length);
+  out.set(bytes.subarray(0, ihdrEnd), 0);
+  out.set(chunk, ihdrEnd);
+  out.set(bytes.subarray(ihdrEnd), ihdrEnd + chunk.length);
+  return out;
 }

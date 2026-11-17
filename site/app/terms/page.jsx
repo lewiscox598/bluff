@@ -19,6 +19,8 @@ export default function Terms() {
         <p>Bluff is an extension for Chrome on a computer. Once you start it on a tab, it transcribes what is said and points out possible logical fallacies, each with a short reason and a confidence figure.</p>
         {/* src: site/app/page.jsx:84-86 */}
         <p>A flag is a suggestion to think again, not a verdict. Bluff can be wrong, it does not say who is right, and it does not check whether facts are correct.</p>
+        {/* src: proxy/analyser.js, proxy/review.js (Anthropic's models); task L-02 (EU AI Act Art. 50) */}
+        <p>Bluff’s flags, explanations, answers, summaries and shareable cards are made by AI, and Bluff labels them as such. Card images also carry a machine-readable mark saying they were made by AI.</p>
       </section>
 
       <section className="legal-section" aria-labelledby="limits-heading">

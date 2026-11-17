@@ -140,3 +140,8 @@ test('the landing page lists exactly the fallacies in docs/FALLACIES.md, in orde
   const listed = [...pages.get('/').html.matchAll(/<li class="name">([^<]*)<\/li>/g)].map((m) => m[1]);
   assert.deepEqual(listed, doc.map(({ name }) => name[0].toUpperCase() + name.slice(1)));
 });
+
+test('the privacy and terms pages say that Bluff\'s generated text is made by AI (task L-02)', () => {
+  assert.ok(pages.get('/privacy').html.includes('its flags, explanations, answers and summaries are written by AI models from Anthropic, and Bluff labels them as made by AI'));
+  assert.ok(pages.get('/terms').html.includes('are made by AI, and Bluff labels them as such. Card images also carry a machine-readable mark'));
+});

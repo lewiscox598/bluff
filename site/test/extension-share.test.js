@@ -89,6 +89,8 @@ test('a moment card by keyboard: the menu, the text fallback when copying is ref
   const png = readFileSync(join(saved, file));
   assert.equal(png.subarray(1, 4).toString(), 'PNG');
   assert.equal(png.readUInt32BE(16), 1200, 'the card is 1200 px wide');
+  assert.equal(png.subarray(37, 41).toString(), 'iTXt', 'the AI marking comes straight after the header (task L-02)');
+  assert.ok(png.includes('trainedAlgorithmicMedia'));
   assert.ok(png.readUInt32BE(20) >= 630, 'and at least 630 px tall');
   assert.match(await value("document.querySelector('.share__status').textContent"), /Saved the image/);
   assert.deepEqual(browser.errors, []);

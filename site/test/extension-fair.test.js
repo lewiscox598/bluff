@@ -57,6 +57,8 @@ test('the side panel shows the fair version and the question, reached by keyboar
     assert.equal(await value("document.querySelector('.explain__question').textContent"), FAIR[newest][1]);
     assert.equal(await value("document.querySelector('.explain__text').textContent"), EXPLAIN[newest]);
     assert.match(await value("document.querySelector('.explain .note').textContent"), /A possible fallacy, not a ruling/, 'the "possible" note stays');
+    assert.equal(await value("document.querySelector('.explain .ai-label')?.textContent"), 'Made by AI (Bluff)', 'labelled as AI (task L-02)');
+    assert.match(await value("document.querySelector('#flags-section .ai-label').textContent"), /^Flags and their notes are made by AI \(Bluff\)/);
 
     // After Stop, Enter on "Let's break it down": every flag gets both parts.
     await go(`${served.base}/panel.html?tab=1&scenario=breakdown`);
