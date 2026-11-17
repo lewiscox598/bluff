@@ -19,6 +19,8 @@ const HOSTS = {
   'ijmnaofgeenpabmhgglmpcibjnepacgf.chromiumapp.org': null, // Chrome catches this sign-in redirect itself
   'www.w3.org': null, // the SVG namespace name, not a request
   '127.0.0.1': null, // the local API, development copies only (dev/)
+  'www.youtube.com': null, // a link to the moment, written into a shared card (share.js); nothing is sent there
+  'youtu.be': null, // the same, for short YouTube addresses
   x: null, // a placeholder base for parsing a request path (billing.js)
 };
 // Run-time dependencies -> the processor their requests go to, or null for none.

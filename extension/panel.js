@@ -13,6 +13,7 @@ import {
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
+import { SHARE_DEFAULTS, cardParts, cardText, drawCard, drawSummary, summaryParts, summaryText } from './share.js';
 import { signIn, signOut } from './sign-in.js';
 import { RETRY_MS, authMessage, credentialFrom, needsRenewal } from './credentials.js';
 
@@ -48,6 +49,13 @@ let ticker = null;
 const explanations = new Map(); // flag id -> { status: 'loading' | 'done' | 'failed', text, fair, question }
 let expandedId = null; // the flag whose explanation is open (state h)
 let breakdownOpen = false;
+// Moment cards and the summary (task P4-19): off until the wording is signed off (P4-19d); on only with
+// chrome.storage.local shareCards: true. share: which menu is open, its last status line, and the text shown
+// for copying by hand when the clipboard refused it.
+let shareOn = false;
+chrome.storage.local.get('shareCards').then(({ shareCards }) => { shareOn = shareCards === true; draw(); });
+let share = { open: null, status: null, fallback: null };
+let focusAfterDraw = null; // a selector to focus once draw() has rebuilt the list
 let overall = { status: 'idle', text: '' };
 let chat = { log: [], questionsLeft: MAX_QUESTIONS, asking: false, problem: '' };
 
@@ -214,6 +222,7 @@ function flagItem(flag, newest) {
   hideButton.addEventListener('click', () => { expandedId = null; draw(); });
   note.append(hideButton);
   box.append(element('h4', 'explain__heading', 'What this means'), text, ...fairParts(flag), note);
+  if (shareOn && !e.loading) box.append(flagShare(flag));
   li.append(header, quote, box, footer);
   return li;
 }
@@ -298,6 +307,7 @@ function drawBreakdown() {
   o.textContent = overall.status === 'done' ? overall.text
     : overall.status === 'loading' ? 'Bluff is writing an overview of these flags…'
       : 'The overview could not be written just now.';
+  $('summary-share').replaceChildren(...(shareOn && overall.status !== 'loading' && list.length ? [summaryShare()] : []));
   $('groups').replaceChildren(...groupByType(list).map((g) => {
     const section = element('section', 'group');
     section.setAttribute('aria-label', `Possible ${g.fallacy}`);
@@ -342,6 +352,85 @@ function draw() {
   drawFlags();
   drawBreakdown();
   if (current?.view === 'stopped') $('stopped').hidden = breakdownOpen;
+  if (focusAfterDraw) { document.querySelector(focusAfterDraw)?.focus(); focusAfterDraw = null; }
+}
+
+// --- Sharing (task P4-19) ---
+
+// The share control for one flag ('flag-<id>') or the summary ('summary'). make() gives { text, image }:
+// the text, and a function drawing the image on a canvas. Built afresh on each draw, so its state is in share.
+function shareControl(key, label, make) {
+  const box = element('div', 'share');
+  box.dataset.share = key;
+  const toggle = element('button', 'button button--outline button--small share__toggle', label);
+  toggle.type = 'button';
+  const open = share.open === key;
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.addEventListener('click', () => {
+    share = { open: open ? null : key, status: null, fallback: null };
+    focusAfterDraw = open ? `[data-share="${key}"] .share__toggle` : `[data-share="${key}"] .share__actions button`;
+    draw();
+  });
+  box.append(toggle);
+  if (open) {
+    const actions = element('div', 'share__actions');
+    actions.setAttribute('role', 'group');
+    actions.setAttribute('aria-label', label);
+    const action = (text, run) => {
+      const b = element('button', 'button button--outline button--small', text);
+      b.type = 'button';
+      b.addEventListener('click', () => run().then((status) => {
+        share = { ...share, status: status.text, fallback: status.fallback ?? null };
+        focusAfterDraw = status.fallback ? `[data-share="${key}"] .share__fallback` : `[data-share="${key}"] .share__actions button`;
+        draw();
+      }));
+      return b;
+    };
+    const { text, image } = make();
+    const png = () => new Promise((resolve) => image(document.createElement('canvas')).toBlob(resolve, 'image/png'));
+    if (SHARE_DEFAULTS.formats.includes('text')) {
+      actions.append(action('Copy text', () => navigator.clipboard.writeText(text)
+        .then(() => ({ text: 'Copied the text.' }), () => ({ text: 'Copying was not allowed here. The text is below, selected, to copy yourself.', fallback: text }))));
+    }
+    if (SHARE_DEFAULTS.formats.includes('image')) {
+      actions.append(action('Copy image', () => png().then((blob) => navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]))
+        .then(() => ({ text: 'Copied the image.' }), () => ({ text: 'The image could not be copied here. Use Save image instead.' }))));
+      actions.append(action('Save image', () => png().then((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `bluff-${key}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        return { text: 'Saved the image to your downloads.' };
+      }, () => ({ text: 'The image could not be made just now.' }))));
+    }
+    const status = element('p', 'share__status', share.status ?? '');
+    status.setAttribute('role', 'status');
+    box.append(actions, status);
+    if (share.fallback) {
+      const area = element('textarea', 'share__fallback');
+      area.readOnly = true;
+      area.value = share.fallback;
+      area.setAttribute('aria-label', 'The text to copy');
+      area.addEventListener('focus', () => area.select());
+      box.append(area);
+    }
+  }
+  return box;
+}
+
+function flagShare(flag) {
+  return shareControl(`moment-${flag.id}`, 'Share this moment', () => {
+    const parts = cardParts(flag, explanations.get(flag.id), current?.tab, globalThis.BluffLabels);
+    return { text: cardText(parts), image: (canvas) => drawCard(canvas, parts) };
+  });
+}
+
+function summaryShare() {
+  return shareControl('summary', 'Share the summary', () => {
+    const summary = summaryParts(visible(), explanations, overall.status === 'done' ? overall.text : null, current?.tab, globalThis.BluffLabels);
+    return { text: summaryText(summary), image: (canvas) => drawSummary(canvas, summary) };
+  });
 }
 
 function tick() {
