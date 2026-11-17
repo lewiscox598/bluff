@@ -100,14 +100,15 @@ export const WATCH =`document.addEventListener('securitypolicyviolation', (e) =>
 
 // Starts the browser with the watchdog and returns { page, errors, close }. errors collects console
 // errors, page errors and log errors; clear it between pages. close() always stops the browser.
-export async function openBrowser() {
+// args: more flags, such as Chrome's fake microphone for practise mode (it plays nothing; --mute-audio stays).
+export async function openBrowser({ args = [] } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'bluff-shots-'));
   const baseline = new Set(audioAssertions());
   const browser = spawn(chromePath(), [
     '--headless', '--mute-audio', '--autoplay-policy=document-user-activation-required',
     '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--disable-extensions', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-    `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0', ...args, 'about:blank',
   ], { stdio: 'ignore' });
   let stopped = false;
   const stop = () => { if (!stopped) { stopped = true; browser.kill('SIGKILL'); } };
