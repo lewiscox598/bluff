@@ -75,6 +75,21 @@ Built from the tab's address, which the panel has while it holds the session (ba
 - The privacy page gains a short section (a Draft block first): what a shared card contains (quote, note,
   page title or site, link), that sharing is the person's choice, and that Bluff does not see where it goes.
 
+## Spike results (P4-19a, 2026-11-17)
+
+Run in the silent harness: a throwaway extension with exactly Bluff's permissions (tabCapture, offscreen,
+activeTab, scripting, identity, storage, sidePanel; no clipboardWrite, no downloads), loaded in Chrome for
+Testing (headless), with its page opened at its chrome-extension:// address.
+
+- **Saving:** an `<a download>` to a blob address saved the PNG with no `downloads` permission. Confirmed.
+- **Clipboard:** the extension page reports `clipboard-write` as `granted` with no `clipboardWrite` permission,
+  so a copy after a press needs no manifest change. The write itself was not run there, so the browser could
+  not touch the Mac's clipboard (its change count stayed the same); one press in real Chrome confirms it.
+- **On an ordinary web page** in the headless shell the write was refused (`NotAllowedError`), as expected for
+  an unfocused page. So the panel keeps a fallback: if a copy is refused, the text is shown selected in a box
+  for the person to copy, and the image can still be saved.
+- **No manifest change** is needed for P4-19b or P4-19c.
+
 ## Tasks
 
 1. **P4-19a: the spike (half a day).** Clipboard text and image, and the blob save, from the panel, in
