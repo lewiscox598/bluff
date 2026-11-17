@@ -6,6 +6,8 @@
 //   sign-in callback   20 per address        (no user yet; a real sign-in needs one)
 //   checkout, portal   30 per address, 10 per user, each
 //   delete              20 per address,  5 per user
+//   practise callback   20 per address        (task P4-21; as the sign-in callback)
+//   practise token      60 per address, 30 per user (one per practice start)
 //
 // The address: behind App Service (BLUFF_TRUST_PROXY=1, set by deploy-site.sh) the front end appends the
 // address it saw to X-Forwarded-For, so only the rightmost entry is trusted, with its port dropped, as in the
@@ -18,6 +20,8 @@ export const LIMITS = {
   checkout: { ip: 30, user: 10 },
   portal: { ip: 30, user: 10 },
   delete: { ip: 20, user: 5 },
+  'practise-callback': { ip: 20 },
+  'practise-token': { ip: 60, user: 30 },
 };
 const MAX_KEYS = 10_000; // a flood of new addresses cannot grow memory without bound
 

@@ -36,13 +36,15 @@ export async function createClient(credential) {
 }
 
 // The address to send the browser to, and the sealed cookie value for the callback.
-export async function start(client, { redirectUri, signUp, keyBase64, now = Date.now() }) {
+// scopes and prompt (task P4-21): practise mode asks for the API's scope too, silently (prompt=none) when the
+// tenant still knows the browser. Sign-in itself keeps SCOPES and no prompt, as before.
+export async function start(client, { redirectUri, signUp, keyBase64, now = Date.now(), scopes = SCOPES, prompt }) {
   const { verifier, challenge } = pkce();
   const state = random();
   const nonce = random();
   const url = await client.getAuthCodeUrl({
-    scopes: SCOPES, redirectUri, state, nonce, codeChallenge: challenge, codeChallengeMethod: 'S256', responseMode: 'query',
-    ...(signUp ? { prompt: 'create' } : {}),
+    scopes, redirectUri, state, nonce, codeChallenge: challenge, codeChallengeMethod: 'S256', responseMode: 'query',
+    ...(signUp ? { prompt: 'create' } : prompt ? { prompt } : {}),
   });
   const cookieValue = seal({ state, nonce, verifier, exp: Math.floor(now / 1000) + AUTH_SECONDS }, keyBase64);
   return { url, cookieValue };
@@ -60,7 +62,20 @@ export function exchangeFailure(error) {
   return aadsts ? `${code} ${aadsts}` : code;
 }
 
-export async function finish(client, { query, cookieValue, redirectUri, keyBase64, now = Date.now(), log = console.log }) {
+export async function finish(client, options) {
+  return (await exchange(client, options)).subject;
+}
+
+// The same checks, keeping the access token for the API (task P4-21): { subject, accessToken, expiresAt }.
+export async function finishWithToken(client, options) {
+  const { subject, result } = await exchange(client, options);
+  if (typeof result?.accessToken !== 'string' || !result.accessToken) throw new SignInError('no access token');
+  const expiresAt = result.expiresOn instanceof Date ? result.expiresOn.getTime() : NaN;
+  if (!Number.isFinite(expiresAt)) throw new SignInError('the access token has no expiry');
+  return { subject, accessToken: result.accessToken, expiresAt };
+}
+
+async function exchange(client, { query, cookieValue, redirectUri, keyBase64, now = Date.now(), log = console.log, scopes = SCOPES }) {
   const saved = unseal(cookieValue, keyBase64, now);
   if (!saved) throw new SignInError('no sign-in in progress in this browser, or it expired');
   if (typeof query.state !== 'string' || query.state !== saved.state) throw new SignInError('state did not match');
@@ -69,7 +84,7 @@ export async function finish(client, { query, cookieValue, redirectUri, keyBase6
   let result;
   try {
     result = await client.acquireTokenByCode({
-      code: query.code, scopes: SCOPES, redirectUri, codeVerifier: saved.verifier, nonce: saved.nonce, state: saved.state,
+      code: query.code, scopes, redirectUri, codeVerifier: saved.verifier, nonce: saved.nonce, state: saved.state,
     });
   } catch (error) {
     log(`auth: token exchange failed (${exchangeFailure(error)})`);
@@ -82,5 +97,5 @@ export async function finish(client, { query, cookieValue, redirectUri, keyBase6
   if (claims.tid !== AUTH.tenantId) throw new SignInError('the token is from another tenant');
   if (claims.iss !== AUTH.issuer) throw new SignInError('the token has another issuer');
   if (!UUID.test(claims.oid ?? '')) throw new SignInError('the token has no object ID');
-  return `entra:${claims.oid}`;
+  return { subject: `entra:${claims.oid}`, result };
 }

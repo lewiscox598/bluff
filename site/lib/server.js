@@ -15,6 +15,7 @@ import { keyVaultAssertion } from './credential.js';
 import { billingSession } from './billing.js';
 import { deleteAccountSteps } from './deletion.js';
 import { createLimiter, limited } from './rate-limit.js';
+import { NEEDS_INTERACTION, PRACTISE_AUTH_COOKIE, PRACTISE_COOKIE, beginToken, completeToken, openToken, practiseOn } from './practise.js';
 import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, postAllowed, seal, sessionUser } from './session.js';
 
 const need = (name) => {
@@ -199,4 +200,57 @@ export async function deleteAccountRoute(request, deps = {}) {
     uid, subscription, stripe, deleteRow: deps.deleteRow ?? deleteAccountRow, log: deps.log,
   });
   return json(status, answer, status === 200 ? { 'Set-Cookie': cookie(SESSION_COOKIE, '', 0) } : {});
+}
+
+// ---- Practise mode's token (task P4-21; lib/practise.js). Every step answers 404 while BLUFF_PRACTISE is off.
+const notFound = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+export const practiseRedirectUri = () => `${siteOrigin()}/practise/token/callback`;
+
+// GET /practise/token/start: the signed-in user, off to the tenant for the API's scope. The in-progress cookie
+// says whether this attempt is the interactive one, so a silent attempt falls back to it once, never more.
+export async function beginPractiseToken(request, deps = {}) {
+  if (!practiseOn(deps.env)) return { notFound: true };
+  if (!currentUser(request.cookies.get(SESSION_COOKIE)?.value)) return { location: '/log-in', setCookies: [] };
+  const interactive = request.nextUrl.searchParams.get('interactive') === '1';
+  const client = await (deps.client ?? authClient());
+  const { url, cookieValue } = await beginToken(client, { redirectUri: deps.redirectUri ?? practiseRedirectUri(), keyBase64: deps.key ?? sessionKey(), interactive });
+  return { location: url, setCookies: [cookie(PRACTISE_AUTH_COOKIE, `${interactive ? 'i' : 's'}.${cookieValue}`, AUTH_SECONDS)] };
+}
+
+// GET /practise/token/callback: the token kept for the page, or back to /practise with a problem.
+export async function completePractiseToken(request, deps = {}) {
+  if (!practiseOn(deps.env)) return { notFound: true };
+  const log = deps.log ?? console.log;
+  const clear = cookie(PRACTISE_AUTH_COOKIE, '', 0);
+  const query = Object.fromEntries(request.nextUrl.searchParams);
+  const saved = request.cookies.get(PRACTISE_AUTH_COOKIE)?.value ?? '';
+  const [mode, ...rest] = saved.split('.');
+  if (mode === 's' && NEEDS_INTERACTION.has(query.error)) {
+    log('practise: token needs an interactive sign-in');
+    return { location: '/practise/token/start?interactive=1', setCookies: [clear] };
+  }
+  try {
+    const client = await (deps.client ?? authClient());
+    const { sealed, maxAge } = await completeToken(client, {
+      query, cookieValue: rest.join('.'), redirectUri: deps.redirectUri ?? practiseRedirectUri(), keyBase64: deps.key ?? sessionKey(),
+      sessionUid: currentUser(request.cookies.get(SESSION_COOKIE)?.value), userFor: deps.userFor ?? userFor, log,
+    });
+    log('practise: token kept');
+    return { location: '/practise', setCookies: [clear, cookie(PRACTISE_COOKIE, sealed, maxAge)] };
+  } catch (error) {
+    log(error instanceof SignInError ? `practise: token refused: ${error.message}` : `practise: token failed: ${error.constructor?.name ?? 'Error'}`);
+    return { location: '/practise?problem=token', setCookies: [clear] };
+  }
+}
+
+// POST /practise/token: { token, expiresAt } for the page, or { needsToken: true } when it must fetch one.
+export function practiseTokenRoute(request, deps = {}) {
+  if (!practiseOn(deps.env)) return notFound();
+  const uid = postingUser(request);
+  const tooMany = rateLimited('practise-token', request, uid);
+  if (tooMany) return tooMany;
+  if (!uid) return json(403, { error: 'forbidden' });
+  const kept = openToken(request.cookies.get(PRACTISE_COOKIE)?.value, deps.key ?? sessionKey());
+  if (!kept || kept.uid !== uid) return json(200, { needsToken: true });
+  return json(200, { token: kept.token, expiresAt: kept.exp * 1000 });
 }

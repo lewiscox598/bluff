@@ -1,0 +1,40 @@
+/* Practise mode (task P4-21): the brand's paper, ink and ochre; one column; every control at least 44 px. */
+.practise__app { display: flex; flex-direction: column; gap: var(--space-6); max-width: var(--site-measure); margin-top: var(--space-8); }
+.practise__app h2 { font-size: var(--text-2xl); }
+.practise__prompts { display: grid; gap: var(--space-2); margin: var(--space-4) 0 var(--space-6); padding: 0; list-style: none; }
+.practise__prompt { width: 100%; min-height: var(--site-target); padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
+.practise__prompt[aria-pressed="true"] { border-color: var(--annotation); background-color: var(--card); }
+.practise__own-label { display: block; margin-bottom: var(--space-2); font-weight: var(--weight-medium); }
+.practise__own { box-sizing: border-box; width: 100%; min-height: var(--site-target); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background-color: var(--card); color: var(--foreground); font: inherit; }
+.practise__start, .practise__record, .practise__done { margin-top: var(--space-6); border: 0; font-family: inherit; cursor: pointer; }
+.practise__start:disabled { opacity: 0.5; cursor: not-allowed; }
+.practise__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
+.practise__actions .button { border: var(--border-width) solid transparent; font-family: inherit; cursor: pointer; }
+.practise__notice p { margin-top: var(--space-3); }
+.practise__topic { font-size: var(--text-3xl); font-weight: var(--weight-normal); line-height: 1.25; }
+.practise__status { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); color: var(--muted-foreground); }
+.practise__dot { width: 10px; height: 10px; border-radius: var(--radius-full); background-color: var(--annotation); }
+.practise__meter { height: 6px; margin-top: var(--space-3); overflow: hidden; border-radius: var(--radius-full); background-color: var(--muted); }
+.practise__meter-bar { height: 100%; background-color: var(--annotation); transform: scaleX(0); transform-origin: left; transition: transform 120ms var(--ease-ink); }
+.practise__meter-bar[data-level="0"] { transform: scaleX(0.0); }
+.practise__meter-bar[data-level="1"] { transform: scaleX(0.1); }
+.practise__meter-bar[data-level="2"] { transform: scaleX(0.2); }
+.practise__meter-bar[data-level="3"] { transform: scaleX(0.3); }
+.practise__meter-bar[data-level="4"] { transform: scaleX(0.4); }
+.practise__meter-bar[data-level="5"] { transform: scaleX(0.5); }
+.practise__meter-bar[data-level="6"] { transform: scaleX(0.6); }
+.practise__meter-bar[data-level="7"] { transform: scaleX(0.7); }
+.practise__meter-bar[data-level="8"] { transform: scaleX(0.8); }
+.practise__meter-bar[data-level="9"] { transform: scaleX(0.9); }
+.practise__meter-bar[data-level="10"] { transform: scaleX(1.0); }
+.practise__notes { display: grid; gap: var(--space-4); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.practise__note p { margin-top: var(--space-2); }
+.practise__quote { margin: 0; font-size: var(--text-xl); line-height: 1.4; }
+.practise__mark { text-decoration: underline; text-decoration-color: var(--annotation); text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.practise__kind { font-weight: var(--weight-semibold); }
+.practise__label { margin-top: var(--space-4) !important; color: var(--muted-foreground); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.practise__answer { margin-top: var(--space-8); }
+.practise__answer h3 { font-size: var(--text-xl); font-weight: var(--weight-normal); }
+.practise__problem { border-color: var(--destructive); }
+.practise__feedback-heading:focus, .practise__summary-heading:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .practise__meter-bar { transition: none; } }

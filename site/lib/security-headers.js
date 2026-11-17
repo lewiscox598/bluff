@@ -7,14 +7,15 @@
 // Styles: only stylesheets from the site itself, or a nonce. The pages use no inline style attributes.
 // Nothing is loaded from another origin: no analytics, no third-party scripts, no web fonts.
 
-export function contentSecurityPolicy(nonce, { dev = false } = {}) {
+// connect: more addresses for connect-src, on one page only (practise mode's API websocket, task P4-21).
+export function contentSecurityPolicy(nonce, { dev = false, connect = [] } = {}) {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' ${dev ? "'unsafe-inline'" : `'nonce-${nonce}'`}`,
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${connect.map((c) => ` ${c}`).join('')}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -23,12 +24,15 @@ export function contentSecurityPolicy(nonce, { dev = false } = {}) {
   ].join('; ');
 }
 
-// Name and value pairs, apart from the policy.
+// The Permissions-Policy on every page; practise mode's page alone may use the microphone, from this site.
+export const PERMISSIONS = 'camera=(), microphone=(), geolocation=()';
+export const PRACTISE_PERMISSIONS = 'camera=(), microphone=(self), geolocation=()';
+
+// Name and value pairs, apart from the policy and Permissions-Policy.
 export const STATIC_HEADERS = [
   ['Strict-Transport-Security', 'max-age=63072000; includeSubDomains'],
   ['X-Content-Type-Options', 'nosniff'],
   ['Referrer-Policy', 'strict-origin-when-cross-origin'],
-  ['Permissions-Policy', 'camera=(), microphone=(), geolocation=()'],
 ];
 
 // 16 random bytes, base64: unguessable and new for every request.
