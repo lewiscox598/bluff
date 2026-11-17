@@ -9,6 +9,15 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-17: Product direction ("then what?" after a flag). Lewis chose to explore all four:
+  1. **The fair version and a question to ask:** each flag also gets a stronger (steelmanned) version of the argument and one question it raises. Recommended first, since it is cheap and uses the explanation step that already runs.
+  2. **Moment cards and an after-debate summary:** shareable cards with the quote, the note and a link to that second of the video. The wording must keep "possible, not a verdict"; legal review for defamation risk.
+  3. **Skill-building:** a "spot it first" game and your own patterns over time, kept on the device.
+  4. **Practise mode:** flags your own speech, interview or debate preparation through the microphone; possibly the larger market.
+  These are added to Phase 4 as a product track after P4-06. Lewis's order: build these features first, then set pricing and feature tiers, starting with a proper competitor analysis (direct rivals, features, reviews, positioning, and speech-coaching apps for practise mode). Lewis also noted the earlier competitor scan was only prices; a proper competitor analysis is pending his go-ahead. At £4.99 a month the typical-user margin is about £1.24 to £2.01, and heavy users make a loss.
+
+- 2026-11-17: Hero animation (P4-04, three prototypes): Lewis liked "sound to words" (2) and "rotating debates" (3); "live captions" (1) did not load fully for him. The orchestrator recommended, and the builder is building (P4-05), a combined hero: 2's waveform plays once on load and becomes the first quote, then 3's rotating debates loop; hero 1 is dropped and its loading fault investigated. Built as 1e475c8 (the fault: hovering anywhere over the opening paused it, so a pointer resting there on load froze it at the first word; fixed). Lewis approved the combined hero ("combined looks good"); next is P4-06, applying the prototype to the real site. DOM, SVG and CSS only, not screen recordings; invented quotes; pause controls; a still version under reduced motion.
+
 - 2026-11-17: Website direction A (Manuscript: the marked words and margin notes) chosen, with all four "wow" elements: a scroll-driven device demo (the real panel rebuilt in the page, native CSS scroll-driven animations, a captioned still fallback for reduced motion), a sticky chapter bar, try-it widgets (mark a quote, a fallacy card deck), and paper texture with a hidden note layer. Lewis judged the P4-02 mockup "the most vanilla web design I have ever seen", so the next step is a bold scrollable prototype (P4-03) instead of static PNGs, keeping the palette and fonts but with editorial scale, ink-and-paper motion and dark sections. Inspiration research picked Shopify Editions Winter '26 "Renaissance", Apple's MacBook Pro page and Dropbox Brand (Awwwards). Design tooling: nothing installed; useful repos' guidance distilled into docs/DESIGN.md and docs/DESIGN_RULES.md with attribution. Builder reports are now about 5 lines.
 
 - 2026-11-17: Lewis approved Phase 4, in this order:
