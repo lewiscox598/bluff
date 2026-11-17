@@ -57,11 +57,12 @@ export const ITEMS = [
         "proxy/billing.test.js: Stripe's current subscription decides, so a late or out-of-order event cannot re-entitle",
         'proxy/db/billing.live.js: subscription events update by subscription ID; cancelling ends entitlement',
       ] },
-      { check: 'no webhook: visiting the success URL grants nothing; a forged client status is ignored', status: 'partial', tests: [
+      { check: 'no webhook: visiting the success URL grants nothing; a forged client status is ignored', status: 'covered', tests: [
+        'proxy/db/api.live.js: the success URL and a forged "paid" webhook leave entitlement unchanged (security item 3, task P3-12s gap H)',
+        'proxy/routes.test.js: the site success URL (/account?subscribed=1) only reads: the account page writes nothing (security item 3)',
         'proxy/billing.test.js: events that must not change anything: a bad client_reference_id, live mode, other types, unknown statuses',
-        'proxy/db/billing.live.js: checkout for a user that does not exist, or with another user\'s customer, is recorded and ignored; bluff_app still cannot write subscriptions',
-        'site/test/billing.test.js: checkout is for the signed-in user: their ID as client_reference_id, their customer if they have one',
-      ], note: 'By design no route accepts a status from the client and the success URLs (/billing/done, /account?subscribed=1) only render, but no test visits them and then checks entitlement is unchanged. Proposal: add that to api.live.js.' },
+        "proxy/db/billing.live.js: checkout for a user that does not exist, or with another user's customer, is recorded and ignored; bluff_app still cannot write subscriptions",
+      ] },
       { check: 'checkout and the portal are for the signed-in user only', status: 'covered', tests: [
         'site/test/billing.test.js: checkout is refused to a live subscription, and without a price or Stripe; the portal needs a customer',
         "site/test/sign-in.test.js: every POST needs this site's origin and the session's CSRF token",

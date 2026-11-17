@@ -57,3 +57,9 @@ test('the checker itself catches a route that reads a user from its input', () =
     assert.doesNotMatch(fine, USER_FROM_INPUT, fine);
   }
 });
+
+test('the site success URL (/account?subscribed=1) only reads: the account page writes nothing (security item 3)', () => {
+  const page = read('site/app/account/page.jsx');
+  assert.match(page, /await subscriptionOf\(uid\)/);
+  assert.doesNotMatch(page, /searchParams|subscribed|INSERT|UPDATE|DELETE|\.query\(|fetch\(|method: 'POST'/, 'the page reads its query or writes');
+});
