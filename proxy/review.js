@@ -6,7 +6,10 @@
 // keeps nothing: no text is stored, and the log holds counts, timings and tokens only.
 //
 // Messages, on a review connection (and explain also on a listening one, for the on-page B):
-//   {type:'explain', requestId, flags, overall}  ->  {type:'explanations', requestId, items:[{id, text}], overall}
+//   {type:'explain', requestId, flags, overall}  ->  {type:'explanations', requestId, items:[{id, text, fair?, question?}], overall}
+//   fair and question (task P4-18): the argument at its strongest, and one open question it raises. Each is
+//   left out when it fails the wording check (fairWording), so a flag never says more than "possible". They
+//   are asked for only with BLUFF_FAIR=on (fairSettings); off, the call is exactly as before.
 //   {type:'ask', requestId, question, flags, history}  ->  {type:'answer', requestId, text, questionsLeft}
 //   a request that cannot be answered  ->  {type:'review-error', requestId, code, reason}
 // Limits: 20 questions per review session (Lewis, 2026-11-16), enforced here; one request at a time per
@@ -23,7 +26,7 @@ export const MAX_EXPLAINS = 40;
 export const MAX_FLAGS = 30;
 export const CALLS_PER_HOUR = 150;
 export const ANSWER_MAX_TOKENS = 300;
-export const EXPLAIN_MAX_TOKENS = 2048; // about 90 tokens per explanation, for up to MAX_FLAGS, and the note
+export const EXPLAIN_MAX_TOKENS = 6144; // with BLUFF_FAIR on: about 170 tokens per flag (explanation, fair version, question), for up to MAX_FLAGS, and the note; 2048 when off
 const LIMITS = { quote: 600, reason: 600, context: 700, question: 500, history: 6, historyText: 1500 };
 
 export const REVIEW_ERRORS = {
@@ -38,11 +41,21 @@ Write in British English for a reading age of about 9 to 11. Use no technical wo
 
 const definitionsOf = (flags) => definitionsForPrompt(FALLACY_DEFINITIONS.filter((d) => flags.some((f) => f.fallacy === d.name)));
 
-export function explainPrompt(flags, overall) {
+// BLUFF_FAIR: on asks each explanation for the fair version and a question; off (the default) does not, so
+// cost can be measured on a sample before it is switched on. A bad value stops the start.
+export function fairSettings(env = process.env) {
+  const value = env.BLUFF_FAIR ?? 'off';
+  if (!['on', 'off'].includes(value)) throw new Error(`BLUFF_FAIR must be on or off, not "${value}".`);
+  return value === 'on';
+}
+
+export function explainPrompt(flags, overall, fair = false) {
   return `You explain possible logical fallacies that Bluff flagged while someone listened.
 
 For each flag, write "text": 2 or 3 short sentences. First, what the speaker said, in plain words. Second, why it may be this fallacy, using its definition below. Third, what to listen for.
-${overall ? 'Also write "overall": 2 or 3 neutral sentences about the flags as a whole: how many there were, of which types, and when, from their times. No verdict on the speaker or the topic.' : 'Leave "overall" empty.'}
+${fair ? `Also write "fair": one or two sentences giving the speaker's point at its strongest, as a fair-minded person would make it, without the weak step. Do not agree or disagree with it, and do not say whether it is true.
+And "question": one short, open question a listener could ask to test the point, ending with a question mark. It asks about the reasoning or the evidence, never about the speaker's honesty or character, and it cannot be answered with yes or no.
+` : ''}${overall ? 'Also write "overall": 2 or 3 neutral sentences about the flags as a whole: how many there were, of which types, and when, from their times. No verdict on the speaker or the topic.' : 'Leave "overall" empty.'}
 
 ${shared}
 
@@ -96,36 +109,65 @@ export function checkHistory(history) {
   return ok ? history.map(({ role, text }) => ({ role, text })) : null;
 }
 
-const SCHEMA = {
+// The wording check for the fair version and the question (task P4-18): Bluff suggests, it never rules. A
+// text that calls anything wrong, false or a lie, gives a verdict, or speaks of the speaker's honesty or
+// character, is left out. A question must be one question, open, and about the point.
+const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake)\b/i;
+const CLOSED_START = /^(is|are|was|were|do|does|did|can|could|will|would|should|has|have|had|isn't|aren't|doesn't|don't|didn't)\b/i;
+export const FAIR_MAX = 400;
+export const QUESTION_MAX = 200;
+export function fairWording(kind, text) {
+  if (typeof text !== 'string') return null;
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (!t || VERDICT.test(t)) return null;
+  if (kind === 'fair') return t.length <= FAIR_MAX ? t : null;
+  const marks = (t.match(/\?/g) ?? []).length;
+  if (t.length > QUESTION_MAX || !t.endsWith('?') || marks !== 1 || CLOSED_START.test(t)) return null;
+  return t;
+}
+
+const schemaFor = (fair) => ({
   type: 'object',
   properties: {
-    items: { type: 'array', items: { type: 'object', properties: { id: { type: 'integer' }, text: { type: 'string' } }, required: ['id', 'text'], additionalProperties: false } },
+    items: { type: 'array', items: fair
+      ? { type: 'object', properties: { id: { type: 'integer' }, text: { type: 'string' }, fair: { type: 'string' }, question: { type: 'string' } }, required: ['id', 'text', 'fair', 'question'], additionalProperties: false }
+      : { type: 'object', properties: { id: { type: 'integer' }, text: { type: 'string' } }, required: ['id', 'text'], additionalProperties: false } },
     overall: { type: 'string' },
   },
   required: ['items', 'overall'],
   additionalProperties: false,
-};
+});
 
 let defaultClient = null;
 const usageLine = (u = {}) => `tokens ${u.input_tokens ?? '?'} in (cache read ${u.cache_read_input_tokens ?? '?'}) ${u.output_tokens ?? '?'} out`;
 
 // One explain call. Returns { items, overall } with only the ids asked for, or throws.
-export async function explain({ flags, overall }, { client, log = console.log } = {}) {
+export async function explain({ flags, overall, fair = false }, { client, log = console.log } = {}) {
   client ??= defaultClient ??= new Anthropic();
   const started = performance.now();
   const response = await client.messages.stream({
     model: REVIEW_MODEL,
-    max_tokens: EXPLAIN_MAX_TOKENS,
+    max_tokens: fair ? EXPLAIN_MAX_TOKENS : 2048,
     thinking: { type: 'disabled' },
-    output_config: { effort: 'low', format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
-    system: [{ type: 'text', text: explainPrompt(flags, overall) }],
+    output_config: { effort: 'low', format: jsonSchemaOutputFormat(schemaFor(fair), { transform: false }) },
+    system: [{ type: 'text', text: explainPrompt(flags, overall, fair) }],
     messages: [{ role: 'user', content: explainMessage(flags) }],
   }).finalMessage();
   log(`review: explain ${flags.length} flags${overall ? ' with the note' : ''}, ${Math.round(performance.now() - started)} ms, ${usageLine(response.usage)}, stop ${response.stop_reason}`);
   if (response.stop_reason !== 'end_turn') throw new Error(`stopped with ${response.stop_reason}`);
   const out = response.parsed_output ?? {};
   const asked = new Set(flags.map((f) => f.id));
-  const items = (Array.isArray(out.items) ? out.items : []).filter((i) => asked.has(i.id) && str(i.text, 1200));
+  const items = (Array.isArray(out.items) ? out.items : []).filter((i) => asked.has(i.id) && str(i.text, 1200)).map((i) => {
+    const item = { id: i.id, text: i.text };
+    if (!fair) return item;
+    const strongest = fairWording('fair', i.fair);
+    const question = fairWording('question', i.question);
+    if (strongest) item.fair = strongest;
+    if (question) item.question = question;
+    return item;
+  });
+  const dropped = fair ? items.reduce((n, i) => n + (i.fair ? 0 : 1) + (i.question ? 0 : 1), 0) : 0;
+  if (dropped) log(`review: ${dropped} fair versions or questions left out by the wording check`);
   return { items, overall: overall && typeof out.overall === 'string' ? out.overall.slice(0, 1200) : null };
 }
 
@@ -164,7 +206,7 @@ export function createCallBudget({ max = CALLS_PER_HOUR, windowMs = 3600 * 1000,
 
 // One connection's explanations and questions. send(message) sends to the client; canAsk: whether
 // questions are allowed (review connections only). explainFn and answerFn are replaced in tests.
-export function createReview({ userId, id, send, budget, canAsk, log = console.log, explainFn = explain, answerFn = answer }) {
+export function createReview({ userId, id, send, budget, canAsk, fair = false, log = console.log, explainFn = explain, answerFn = answer }) {
   let questions = 0;
   let explains = 0;
   let busy = false;
@@ -183,7 +225,7 @@ export function createReview({ userId, id, send, budget, canAsk, log = console.l
         if (busy || explains >= MAX_EXPLAINS || !budget.take(userId)) { fail(requestId, REVIEW_ERRORS.busy); return true; }
         explains += 1;
         busy = true;
-        explainFn({ flags, overall: message.overall }, { log: (line) => log(`[${id}] ${line}`) })
+        explainFn({ flags, overall: message.overall, fair }, { log: (line) => log(`[${id}] ${line}`) })
           .then((result) => send({ type: 'explanations', requestId, ...result }))
           .catch((error) => { log(`[${id}] review: explain failed: ${error.constructor?.name ?? 'Error'} ${error.status ?? ''}`.trim()); fail(requestId, REVIEW_ERRORS.failed); })
           .finally(() => { busy = false; });

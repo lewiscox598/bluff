@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { contextAround } from './analyser.js';
 import { EXTENSION_ORIGIN, createApi, createRateLimiter } from './api.js';
-import { MAX_QUESTIONS, REVIEW_MODEL, answer, askMessage, askPrompt, createCallBudget, explain, explainPrompt } from './review.js';
+import { FAIR_MAX, MAX_QUESTIONS, QUESTION_MAX, REVIEW_MODEL, answer, askMessage, askPrompt, createCallBudget, explain, createReview, explainPrompt, fairSettings, fairWording } from './review.js';
 
 const PASS = 'a'.repeat(64);
 const FLAG = (id, extra = {}) => ({
@@ -245,4 +245,77 @@ test('a flag carries about 600 characters of context around its quote, cut at wo
   assert.ok(long.length <= 602 && long.startsWith('…') && long.endsWith('…'));
   assert.match(long, /^…word /, 'starts at a whole word');
   assert.match(long, / more…$/, 'ends at a whole word');
+});
+
+// Task P4-18: the fair version and a question to ask, under the wording check that keeps a flag "possible".
+test('each explanation carries a fair version and an open question, and either is left out if it rules on anyone', async () => {
+  const items = [
+    { id: 1, text: 'Plain one.', fair: 'Keeping the libraries open matters, and tonight’s vote affects their funding.', question: 'What would happen to the libraries if the bill passed next month instead?' },
+    { id: 2, text: 'Plain two.', fair: 'The speaker is lying about the figures.', question: 'Is the speaker being honest?' },
+    { id: 3, text: 'Plain three.', fair: 'x'.repeat(FAIR_MAX + 1), question: 'Which schemes? And who was asked?' },
+    { id: 4, text: 'Plain four.' }, // the shape before P4-18: still an explanation
+  ];
+  const lines = [];
+  const client = fakeClient({ stop_reason: 'end_turn', parsed_output: { items, overall: '' }, usage: {} });
+  const out = await explain({ flags: [FLAG(1), FLAG(2), FLAG(3), FLAG(4)], overall: false, fair: true }, { client, log: (l) => lines.push(l) });
+  assert.deepEqual(out.items, [
+    { id: 1, text: 'Plain one.', fair: items[0].fair, question: items[0].question },
+    { id: 2, text: 'Plain two.' },
+    { id: 3, text: 'Plain three.' },
+    { id: 4, text: 'Plain four.' },
+  ]);
+  assert.ok(lines.some((l) => /6 fair versions or questions left out/.test(l)), 'the count is logged');
+  for (const l of lines) assert.doesNotMatch(l, /libraries|lying|schemes|Plain/, 'no text in the log');
+
+  const prompt = explainPrompt([FLAG(1)], false, true);
+  assert.match(JSON.stringify(client.sent[0].output_config.format), /"required":\["id","text","fair","question"\]/, 'the schema asks for both');
+  assert.match(prompt, /"fair": one or two sentences giving the speaker's point at its strongest/);
+  assert.match(prompt, /Do not agree or disagree with it, and do not say whether it is true/);
+  assert.match(prompt, /"question": one short, open question .* never about the speaker's honesty or character/s);
+});
+
+test('the wording check: a fixed sample of fair versions and questions, kept or left out', () => {
+  const KEPT = [
+    ['fair', 'Running a business is one kind of experience that could help in judging an economic plan.'],
+    ['fair', 'Many people the speaker knows dislike the scheme, which may be a sign worth looking into.'],
+    ['question', 'What evidence connects this vote to every library closing?'],
+    ['question', 'How many people affected by the scheme were asked?'],
+    ['question', 'Which parts of the plan would need business experience to judge?'],
+  ];
+  const LEFT_OUT = [
+    ['fair', 'This argument is wrong.'], ['fair', 'The claim is false.'], ['fair', 'He lied about the budget.'],
+    ['fair', 'A dishonest attempt to win votes.'], ['fair', 'Our verdict: weak.'], ['fair', 'Only a fool would believe this.'],
+    ['fair', 'It is misleading.'], ['fair', 'The speaker is a hypocrite.'], ['fair', ''],
+    ['question', 'Is the speaker telling the truth?'], ['question', 'Does this make sense?'], ['question', 'Why is she lying?'],
+    ['question', 'What is the evidence'], ['question', 'Who? And when?'], ['question', `Why ${'x'.repeat(QUESTION_MAX)}?`],
+  ];
+  for (const [kind, text] of KEPT) assert.equal(fairWording(kind, text), text, `kept: ${text}`);
+  for (const [kind, text] of LEFT_OUT) assert.equal(fairWording(kind, text), null, `left out: ${text.slice(0, 40)}`);
+  assert.equal(fairWording('question', '  How   was it measured? '), 'How was it measured?', 'spacing tidied');
+  assert.equal(fairWording('fair', undefined), null);
+});
+
+test('with BLUFF_FAIR off (the default) the explain call is as before: no fair version, no question, no extra tokens', async () => {
+  assert.equal(fairSettings({}), false);
+  assert.equal(fairSettings({ BLUFF_FAIR: 'off' }), false);
+  assert.equal(fairSettings({ BLUFF_FAIR: 'on' }), true);
+  assert.throws(() => fairSettings({ BLUFF_FAIR: 'yes' }), /BLUFF_FAIR must be on or off/);
+  const prompt = explainPrompt([FLAG(1)], false);
+  assert.doesNotMatch(prompt, /"fair"|"question"/);
+  const items = [{ id: 1, text: 'Plain.', fair: 'Ignored when off.', question: 'What is ignored?' }];
+  const client = fakeClient({ stop_reason: 'end_turn', parsed_output: { items, overall: '' }, usage: {} });
+  assert.deepEqual((await explain({ flags: [FLAG(1)], overall: false }, { client, log: () => {} })).items, [{ id: 1, text: 'Plain.' }]);
+  const schema = JSON.stringify(client.sent[0].output_config.format);
+  assert.doesNotMatch(schema, /fair|question/, 'the schema is as before');
+  assert.equal(client.sent[0].max_tokens, 2048, 'the token ceiling is as before');
+
+  // The setting reaches each connection's explain call.
+  for (const fair of [true, false]) {
+    let seen;
+    const review = createReview({ userId: 'u', id: 'c', send: () => {}, budget: createCallBudget(), canAsk: false, fair, log: () => {},
+      explainFn: async (args) => { seen = args.fair; return { items: [], overall: null }; } });
+    review.handle({ type: 'explain', requestId: 1, flags: [FLAG(1)], overall: false });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(seen, fair);
+  }
 });

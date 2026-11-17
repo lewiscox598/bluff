@@ -27,6 +27,7 @@ import { addSeconds, appPool, billingPeriod, hasConsent, isEntitled, recordConse
 import { createTokenVerifier } from './token.js';
 import { loggingMode, startSession } from './session.js';
 import { createVerifier, verifierSettings } from './verifier.js';
+import { fairSettings } from './review.js';
 
 const HOST = process.env.BLUFF_HOST || '127.0.0.1';
 // deploy.sh stamps the git commit into the packaged package.json as bluffBuild; a local run shows 'dev'.
@@ -99,9 +100,12 @@ const billing = createBilling({
   customerId: (userId) => stripeCustomerId(pool, userId),
 });
 // The second stage (task P3-13d): off unless BLUFF_VERIFIER is sonnet or opus. A bad value stops the start.
+// The fair version and a question to ask (task P4-18): off unless BLUFF_FAIR=on. A bad value stops the start.
 let verification;
+let fair;
 try {
   verification = verifierSettings(process.env);
+  fair = fairSettings(process.env);
 } catch (error) {
   console.log(error.message);
   process.exit(1);
@@ -109,6 +113,7 @@ try {
 const verifier = verification.model ? createVerifier({ model: verification.model }) : null;
 const settings = { intervalMs: INTERVAL_MS, retryAfterMs: RETRY_AFTER_MS, holdMs: HOLD_MS, showText: mode.showText, apiKey: process.env.ELEVENLABS_API_KEY };
 const server = createApi({
+  review: { fair },
   testPass: process.env.BLUFF_TEST_PASS,
   isEntitled: (userId) => isEntitled(pool, userId),
   billingPeriod: (userId) => billingPeriod(pool, userId),
