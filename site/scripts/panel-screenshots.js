@@ -32,9 +32,9 @@ export const EXPLAIN = {
 };
 // Task P4-18: the point at its strongest and a question to ask, as the stand-in API gives them.
 export const FAIR = {
-  8: ['Cutting traffic matters to the other side, and some of their plans would mean fewer cars on the road.', 'Which of the other side’s plans would change how many cars are on the road, and by when?'],
-  5: ['A new bridge could do a lot for the town’s future, so it deserves serious thought.', 'What other ways of keeping the town connected have been looked at, and what would they cost?'],
-  3: ['People respected in public life can raise points worth looking into, even outside their own field.', 'What reasons about the roads themselves were given for or against the bypass?'],
+  8: ['The strongest version of this point would be that the other side’s plans, followed through, would mean far fewer cars on the road.', 'Which of the other side’s plans would change how many cars are on the road, and by when?'],
+  5: ['The strongest version of this point would be that the town’s future depends heavily on a reliable crossing, and the new bridge is the option the speaker has weighed.', 'What other ways of keeping the town connected have been looked at, and what would they cost?'],
+  3: ['The strongest version of this point would be that a respected public figure has raised a concern about the bypass that is worth looking into.', 'What reasons about the roads themselves were given for or against the bypass?'],
 };
 const OVERALL = 'Bluff noticed three possible fallacies, each of a different type. All three came between 6 and 13 minutes in, while the bypass was being argued about. They are worth a second listen, but they do not show who is right about the bypass.';
 const ANSWER = 'A strong opinion on its own is fine. It may be a false dilemma because the speaker gave only two choices, when there could be more, like mending the old bridge. If the speaker had explained why the other choices would not work, it would be less likely to be one.';
