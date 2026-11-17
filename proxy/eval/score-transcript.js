@@ -14,6 +14,7 @@
 //   --segment-sentences <n> sentences per committed segment (default 2, as Scribe commits at short pauses)
 //   --words-per-second <n>  the speaking rate the replay assumes (default 2.5)
 //   --max-minutes <n>       stop the whole run after this many minutes of wall time (default 240)
+//   --practise              use practise mode's prompt (task P4-21, analyser.js PRACTISE_PROMPT), for its cost
 // Progress goes to stderr every 20 calls: calls made and the spend so far (counts only).
 //
 // How it replays: the transcript is split into sentences with the session's own splitter. Each sentence is
@@ -32,7 +33,7 @@
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONFIDENCE_FLOOR, FALLACIES, MIN_INTERVAL_MS, MODEL, analyse, contextAround, createAnalyser, validateFlags } from '../analyser.js';
+import { CONFIDENCE_FLOOR, FALLACIES, MIN_INTERVAL_MS, MODEL, PRACTISE_PROMPT, analyse, contextAround, createAnalyser, validateFlags } from '../analyser.js';
 import { createReadyText, splitSentences } from '../stable-partials.js';
 import { assertOutsideRepo, costUsd, createBudget, parseArgs, totalUsage } from './money.js';
 
@@ -86,7 +87,7 @@ const words = (s) => s.split(/\s+/).filter(Boolean).length;
 // onCall(calls, costUsd) is told after each call, for the progress line.
 export async function scoreTranscript(text, {
   client, budget, segmentSentences = 2, wordsPerSecond = 2.5, intervalMs = MIN_INTERVAL_MS, realIntervalMs = MIN_INTERVAL_MS,
-  onCandidate = quiet, onCall = quiet, deadline = Infinity,
+  onCandidate = quiet, onCall = quiet, deadline = Infinity, prompt,
 }) {
   const tally = createTally();
   const seenAt = new Map(FLOORS.map((x) => [x, new Map()])); // each floor dedupes on its own
@@ -116,7 +117,7 @@ export async function scoreTranscript(text, {
       stream.finalMessage = async () => { response = await finalMessage(); return response; };
       return stream;
     } } };
-    const kept = await analyse(input, { ...options, client: recording, log: quiet, retryAfterMs: 0 });
+    const kept = await analyse(input, { ...options, client: recording, log: quiet, retryAfterMs: 0, ...(prompt ? { prompt } : {}) });
     tally.calls += 1;
     if (response) {
       tally.usage.push(response.usage);
@@ -227,7 +228,7 @@ export async function main(argv, {
     const text = readFileSync(file, 'utf8');
     progress(`score: ${path.basename(file)}: started`);
     const tally = await scoreTranscript(text, {
-      client, budget, intervalMs, realIntervalMs, deadline,
+      client, budget, intervalMs, realIntervalMs, deadline, ...(options['--practise'] ? { prompt: PRACTISE_PROMPT } : {}),
       onCall: (calls) => { if (calls % 20 === 0) progress(`score: ${path.basename(file)}: ${calls} calls, spent about £${budget.spentGbp.toFixed(4)}`); },
       segmentSentences: Number(options['--segment-sentences'] ?? 2), wordsPerSecond: Number(options['--words-per-second'] ?? 2.5),
       onCandidate: (c) => {

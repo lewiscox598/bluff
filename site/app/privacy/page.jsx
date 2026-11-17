@@ -153,6 +153,14 @@ export default function Privacy() {
         </Draft>
       </section>
 
+      <section className="legal-section" aria-labelledby="practise-heading">
+        <h2 id="practise-heading">Practising with your microphone</h2>
+        {/* site/app/practise; off until signed off (BLUFF_PRACTISE, P4-21e) */}
+        <Draft id="practise" title="practise mode (not switched on yet)">
+          <p>Bluff may later let you practise answering out loud on this website, with your own microphone. While you answer, what the microphone hears is sent for transcription and analysis, in the same way as audio from a tab, and is not kept. Bluff keeps a record that you accepted the practise notice, and the time you practised, which counts towards your monthly limit. The notes stay on the page until you close it, unless you save them as a file on your device. The microphone may also hear other people near you, so the notice asks you to practise where they know. This is not switched on, and its wording is still to be reviewed.</p>
+        </Draft>
+      </section>
+
       <section className="legal-section" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Deleting your account</h2>
         {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); lib/deletion.js; 006_account_deletion.sql */}

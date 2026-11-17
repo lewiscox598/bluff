@@ -118,3 +118,18 @@ harness, never a real microphone) before it is switched on, as P4-18's cost was.
 3. The cap: shared 20 hours (recommended), or a separate allowance with pricing.
 4. A built-in list of practice prompts (recommended), or none.
 5. The consent wording above, for the solicitor's review with decision 4.
+
+## Status and the measured cost (2026-11-17)
+
+Built with the recommended defaults (website first, feedback after each answer, the shared 20-hour cap, a
+built-in prompt list), behind `PRACTISE=off` in infra/deploy.sh and deploy-site.sh, so /practise answers 404
+and the API accepts only the extension until Lewis and the solicitor sign off the notice. Before switching on:
+run infra/site-practise-scope.sh (the site's token permission and callback), then set PRACTISE=on in both
+scripts and deploy both.
+
+**Measured cost** (proxy/eval/score-transcript.js, the real analyser, about 5.7 minutes of invented practice
+answers at 2.5 words a second, 2026-11-17; results in ~/bluff-eval/): the analyser cost $0.0058 with the
+practice prompt and $0.0051 with the listening prompt on the same text, so practice adds about **$0.007 an hour**
+(from $0.054 to $0.061 for the analyser). A practice hour therefore costs about the measured listening hour,
+**$0.51**, plus about £0.021 for the Sonnet check: **roughly £0.43 an hour**, less with the pauses that are not
+counted. Opened explanations add under a penny an hour. The two runs spent about £0.009 of the £0.10 cap.
