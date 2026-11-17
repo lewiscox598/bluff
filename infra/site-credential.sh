@@ -213,8 +213,10 @@ fi
 app=$(az_do 'B4. find the Bluff site registration' az rest --method GET --uri "$GRAPH/applications?\$filter=appId%20eq%20'$SITE_CLIENT_ID'&\$select=id" --query 'value[0].id' --output tsv)
 [ -n "$DRY_RUN" ] || [ -n "$app" ] || stop "No app registration with client ID $SITE_CLIENT_ID in this tenant."
 
-# 4. The public certificate. keyCredentials is replaced as a whole and Graph never returns existing keys, so
-# this adds the certificate only when the registration has none, or has exactly this one already.
+# 4. The public certificate. A PATCH replaces keyCredentials as a whole, so this adds the certificate only
+# when the registration has none, or finds exactly this one already (by name), and never replaces others.
+# (Graph returns each key's bytes only with $select on one application; rotate-site-certificate.sh uses that
+# to keep the old key during a rotation. Here the name is enough.)
 keys=$(az_do 'B4. read its certificates' az rest --method GET --uri "$GRAPH/applications/$app?\$select=keyCredentials" --query 'keyCredentials[].displayName' --output tsv)
 if [ -n "$DRY_RUN" ] || [ -z "$keys" ]; then
   body=$(mktemp)
