@@ -66,7 +66,7 @@ elif [[ "$action" == test ]]; then
   if ! (
     export PGHOST="$host" PGDATABASE="$database"
     export BLUFF_APP_DB_PASSWORD="$app_password" BLUFF_BILLING_DB_PASSWORD="$billing_password"
-    exec node --test --test-concurrency=1 db/rls.live.js db/api.live.js db/usage.live.js db/billing.live.js db/consent.live.js db/signin.live.js db/token.live.js db/deletion.live.js
+    exec node --test --test-concurrency=1 db/rls.live.js db/api.live.js db/usage.live.js db/billing.live.js db/consent.live.js db/signin.live.js db/token.live.js db/deletion.live.js db/injection.live.js
   ); then
     echo "STOP: the live tests on $database failed (see above). Paste this back to Claude Code."
     exit 1

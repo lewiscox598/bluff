@@ -15,9 +15,13 @@ export const ITEMS = [
         'proxy/sql-safety.test.js: the checker catches built SQL and allows parameterised queries',
         'proxy/sql-safety.test.js: no Bluff code builds SQL from strings',
       ] },
-      { check: 'every route gets injection strings in every field: 400 or the normal result, no other rows', status: 'partial', tests: [
+      { check: 'every route gets injection strings in every field: 400 or the normal result, no other rows', status: 'covered', tests: [
+        'proxy/db/injection.live.js: the API refuses injection strings in every field of the first message, and in every later message',
+        'proxy/db/injection.live.js: the billing routes refuse injection strings in the header, origin and query, and the webhook in its signature',
+        'proxy/db/injection.live.js: every database function the API and site call keeps injection strings as data or refuses them by type',
+        'proxy/db/injection.live.js: afterwards every table exists, the throwaway user is intact, and no subscription changed',
         'proxy/db/signin.live.js: a malformed subject is refused, and bluff_app still sees only its own user',
-      ], note: 'Only the sign-in subject is tried with "; DROP TABLE" against the real database. No sweep of every API and site route and field. Proposal: one live test that sends the strings in every websocket field, query string, header and body the routes read, against bluff_test.' },
+      ], note: 'Live, against bluff_test. The site routes read no field that reaches SQL other than through these functions (userFor, subscriptionOf, deleteAccountRow), which the sweep calls directly.' },
     ],
   },
   {
@@ -111,11 +115,13 @@ export const ITEMS = [
         "site/test/site.test.js: every script carries this response's nonce, and the nonce is new for each response",
       ] },
       { check: 'npm audit reports no high or critical issues', status: 'covered', tests: [], note: 'Run by infra/security-pass.sh for proxy/ and site/ (it asks the npm registry, so it needs the network).' },
-      { check: 'every route rejects oversized or malformed input', status: 'partial', tests: [
+      { check: 'every route rejects oversized or malformed input', status: 'covered', tests: [
         'proxy/api.test.js: a valid pass with a subscription streams; bad or unknown messages after it are refused',
         'proxy/review.test.js: a review connection is refused without entitlement or consent, and for anything but valid requests',
         'proxy/token.test.js: only a token from the tenant, for the API, version 2 with audio.stream, is accepted',
-      ], note: 'The websocket checks size (16 KiB, 1009), type and shape, and the delete route needs its exact body; the site routes otherwise read no body. Not swept route by route; folds into the item 1 proposal.' },
+        'proxy/db/injection.live.js: the API refuses injection strings in every field of the first message, and in every later message',
+        "site/test/sign-in.test.js: every POST needs this site's origin and the session's CSRF token",
+      ], note: 'The websocket checks size (16 KiB, 1009), type and shape; the delete route needs its exact body (400 otherwise); the other site routes read no body.' },
     ],
   },
   {
