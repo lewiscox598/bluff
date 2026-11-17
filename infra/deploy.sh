@@ -41,6 +41,11 @@ PROPOSER_FLOOR=0.6
 # app setting. On since Lewis approved the second sample's wording (2026-11-17); FAIR=off turns it off.
 FAIR=on
 
+# Practise mode (task P4-21): on or off. On, the API also accepts the website's origin, for practise
+# connections only (BLUFF_SITE_ORIGIN); off, only the extension may connect. Off until Lewis and the solicitor
+# sign off its notice; then PRACTISE=on here and in infra/deploy-site.sh, and run both.
+PRACTISE=off
+
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -48,6 +53,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/infra/common.sh"
 APP="bluff-api-$SUFFIX"
 APP_HOST="$APP.azurewebsites.net"
+SITE_ORIGIN=""
+[ "$PRACTISE" = on ] && SITE_ORIGIN="https://bluff-site-$SUFFIX.azurewebsites.net"
 ORIGIN="chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf"
 SECRETS="elevenlabs-api-key anthropic-api-key bluff-app-db-password bluff-billing-db-password bluff-test-pass stripe-restricted-key stripe-webhook-secret"
 REFERENCES=7
@@ -103,8 +110,9 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "BLUFF_VERIFIER=$VERIFIER" \
   "BLUFF_PROPOSER_FLOOR=$PROPOSER_FLOOR" \
   "BLUFF_FAIR=$FAIR" \
+  "BLUFF_SITE_ORIGIN=$SITE_ORIGIN" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
-echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR, fair version $FAIR"
+echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR, fair version $FAIR, practise mode $PRACTISE"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
 echo "   startup command: node proxy/server.js"
 az webapp log config --name "$APP" --resource-group "$RESOURCE_GROUP" --docker-container-logging filesystem --output none
@@ -266,6 +274,20 @@ if ! grep -qx "BLUFF_FAIR	$FAIR" <<<"$fair_now"; then
   exit 1
 fi
 echo "   fair version and question: $FAIR (read back from the app settings)"
+
+# The website's origin (practise mode), read back the same way: empty while practise mode is off.
+if ! site_now=$(az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" \
+  --query "[?name=='BLUFF_SITE_ORIGIN'].[name, value]" -o tsv); then
+  echo "STOP: could not read the website-origin setting back (see above). Paste this back to Claude Code."
+  exit 1
+fi
+if [ "$(cut -f2 <<<"$site_now")" != "$SITE_ORIGIN" ]; then
+  echo "STOP: the app's website-origin setting is not \"$SITE_ORIGIN\". It reads:"
+  echo "$site_now"
+  echo "Paste this back to Claude Code."
+  exit 1
+fi
+echo "   practise mode: $PRACTISE (website origin ${SITE_ORIGIN:-not accepted}, read back from the app settings)"
 
 echo "Done: the API is live at wss://$APP_HOST"
 echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"

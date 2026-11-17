@@ -41,6 +41,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RESOURCE_GROUP=rg-bluff
+# Practise mode (task P4-21): on or off. Off until Lewis and the solicitor sign off its notice; then
+# PRACTISE=on here and in infra/deploy.sh, and run both. Off, /practise and its routes answer 404.
+PRACTISE=off
+
 DRY_RUN=${DRY_RUN:-}
 PACKAGE_ONLY=${PACKAGE_ONLY:-}
 STEP='starting'
@@ -200,8 +204,10 @@ az_do 'set the run settings' az webapp config appsettings set --name "$APP" --re
   "NODE_ENV=production" \
   "NEXT_TELEMETRY_DISABLED=1" \
   "BLUFF_TRUST_PROXY=1" \
+  "BLUFF_PRACTISE=$PRACTISE" \
+  "BLUFF_API_URL=wss://bluff-api-$SUFFIX.azurewebsites.net" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false" > /dev/null
-echo '   NODE_ENV=production, telemetry off, no build on App Service, rate limits by the forwarded address'
+echo "   NODE_ENV=production, telemetry off, no build on App Service, rate limits by the forwarded address; practise mode $PRACTISE"
 # Next.js's standalone server listens on PORT (App Service sets it) and HOSTNAME, which in the container is
 # the container's own name, so it is set to all addresses here.
 az_do 'set the startup command' az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "HOSTNAME=0.0.0.0 node server.js" --output none > /dev/null
@@ -221,7 +227,7 @@ if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: curl https://$HOST/healthz until it answers \"ok $build\" (10 minutes at most)" >&2
   az_do 'read the Key Vault reference status' az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
     --query "value[?properties.status!='Resolved'].[name, properties.status]" --output tsv > /dev/null
-  echo "DRY RUN: curl -D - https://$HOST/ (200, HSTS, nosniff, referrer and permissions policies, nonce CSP); /log-in 200;" >&2
+  echo "DRY RUN: curl -D - https://$HOST/ (200, HSTS, nosniff, referrer and permissions policies, nonce CSP); /log-in 200; /practise 404 while practise mode is off;" >&2
   echo "DRY RUN: /account to https://$HOST/log-in and /auth/callback to https://$HOST/log-in?... (raw Location headers); /auth/log-in to $TENANT_HOST (else az webapp restart once, then again)" >&2
   echo "Dry run complete: nothing was changed or built."
   exit 0
@@ -279,6 +285,12 @@ raw_redirect() { # url -> "status location"
 read -r code location < <(raw_redirect "https://$HOST/account")
 [[ "$code" =~ ^30[378]$ && "$location" == "https://$HOST/log-in" ]] || stop "/account answered $code to ${location:-nothing}, not a redirect to https://$HOST/log-in."
 echo "   /account: a signed-out visitor is sent to https://$HOST/log-in"
+# Practise mode (task P4-21): while off, the page is not there.
+if [ "$PRACTISE" != on ]; then
+  practise_code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/practise" || true)
+  [ "$practise_code" = 404 ] || stop "Practise mode is off, but https://$HOST/practise answered $practise_code, not 404. Check BLUFF_PRACTISE in the app settings."
+  echo '   /practise answers 404 (practise mode off)'
+fi
 read -r code location < <(raw_redirect "https://$HOST/auth/callback")
 [[ "$code" == 303 && "$location" == "https://$HOST/log-in?"* ]] || stop "/auth/callback answered $code to ${location:-nothing}, not to https://$HOST/log-in."
 echo "   /auth/callback: its redirect is on https://$HOST"

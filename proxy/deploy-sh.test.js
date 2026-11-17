@@ -33,3 +33,18 @@ test('deploy.sh sets the fair version (task P4-18) from a variable at its top, o
   assert.equal(fairSettings({ BLUFF_FAIR: 'off' }), false, 'switching it off gives a value the API accepts');
   assert.doesNotMatch(source, /BLUFF_FAIR=\$\(ref /, 'not a Key Vault reference');
 });
+
+test('deploy.sh and deploy-site.sh keep practise mode (task P4-21) off together, and the origin is one the API accepts', async () => {
+  const { siteOrigin } = await import('./api.js');
+  const site = readFileSync(new URL('../infra/deploy-site.sh', import.meta.url), 'utf8');
+  assert.equal(source.match(/^PRACTISE=(\w+)$/m)?.[1], 'off', 'deploy.sh: off until the notice is signed off');
+  assert.equal(site.match(/^PRACTISE=(\w+)$/m)?.[1], 'off', 'deploy-site.sh: off too');
+  assert.match(source, /SITE_ORIGIN=""\n\[ "\$PRACTISE" = on \] && SITE_ORIGIN="https:\/\/bluff-site-\$SUFFIX\.azurewebsites\.net"/, 'the origin only when on');
+  assert.match(source, /"BLUFF_SITE_ORIGIN=\$SITE_ORIGIN" \\/);
+  assert.match(source, /--query "\[\?name=='BLUFF_SITE_ORIGIN'\]\.\[name, value\]"/);
+  assert.match(source, /STOP: the app's website-origin setting is not/);
+  assert.equal(siteOrigin(''), null, 'off: the API accepts only the extension');
+  assert.equal(siteOrigin('https://bluff-site-3e5ed6.azurewebsites.net'), 'https://bluff-site-3e5ed6.azurewebsites.net', 'on: a value the API accepts');
+  assert.match(site, /"BLUFF_PRACTISE=\$PRACTISE" \\\n {2}"BLUFF_API_URL=wss:\/\/bluff-api-\$SUFFIX\.azurewebsites\.net" \\/);
+  assert.match(site, /\/practise answered \$practise_code, not 404/, 'checked after the deploy while off');
+});
