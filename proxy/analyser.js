@@ -189,7 +189,9 @@ let defaultClient = null;
 // retryAfterMs: when set, a call with no first token after that long is aborted and tried once more.
 // Off by default; Lewis decides whether to use it (task P2-07d). A 5xx or connection error is
 // always retried once (task P2-08a), after the SDK's own retries. Never more than one retry a call.
-export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0, logNearMisses = false } = {}) {
+// floor: the confidence floor for this call (CONFIDENCE_FLOOR, or a lower one when a verifier checks each
+// flag before it is shown: verifier.js, BLUFF_PROPOSER_FLOOR).
+export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0, logNearMisses = false, floor = CONFIDENCE_FLOOR } = {}) {
   const started = performance.now();
   try {
     client ??= defaultClient ??= new Anthropic();
@@ -256,7 +258,7 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
       return [];
     }
     const raw = response.parsed_output?.flags;
-    const flags = validateFlags(raw, text, seen, log, { logNearMisses });
+    const flags = validateFlags(raw, text, seen, log, { logNearMisses, floor });
     log(`analyser: window ${text.length} chars, ${Array.isArray(raw) ? raw.length : 0} raw flags, ${flags.length} kept, ${timing}`);
     return flags;
   } catch (error) {
@@ -299,9 +301,14 @@ export function contextAround(text, quote, max = CONTEXT_CHARS) {
 // offline scoring harness replays speech on its own clock (eval/score-transcript.js), so it passes timers
 // that run on that clock too: a real setTimeout measured against a replay clock that only moves when the
 // next sentence is fed would wait for ever.
+//
+// check (task P3-13d, off unless BLUFF_VERIFIER is set): check(flag, context) resolves to { show, label,
+// reason } for each flag before it is shown (verifier.js). Checks run beside the next calls, not before
+// them. A flag not to be shown stays in the dedupe set, so the same quote is never checked twice; a flag
+// whose quote is withdrawn while it is being checked is never shown. floor: passed to run.
 export function createAnalyser({
   onFlags, onRetract = () => {}, run = analyse, log = console.log, intervalMs = MIN_INTERVAL_MS, windowMs = WINDOW_MS,
-  showText = true, now = () => Date.now(), timers = { set: setTimeout, clear: clearTimeout },
+  showText = true, now = () => Date.now(), timers = { set: setTimeout, clear: clearTimeout }, check = null, floor = CONFIDENCE_FLOOR,
 } = {}) {
   const seen = new Map();
   let segments = [];
@@ -314,6 +321,7 @@ export function createAnalyser({
   let inFlight = false;
   let timer = null;
   let closed = false;
+  let checking = 0; // flags being checked (verifier.js) and not yet shown or dropped
 
   const windowText = () => {
     const cutoff = now() - windowMs;
@@ -331,17 +339,21 @@ export function createAnalyser({
     try {
       const callStart = now();
       const text = windowText();
-      const found = await run({ text }, { seen, log });
+      const found = await run({ text }, { seen, log, floor });
       const callEnd = now();
       // Each flag gets an id, so it can be retracted, and its render reported, later, and the words around
       // its quote, for explaining it later.
       const flags = found.map((flag) => ({ id: nextId++, ...flag, context: contextAround(text, flag.quote) }));
       const committed = committedText();
-      for (const flag of flags) {
-        const key = normaliseQuote(flag.quote);
-        if (wordOverlap(key, committed) < SAME_QUOTE_OVERLAP) pending.push({ flag, key });
+      const entries = flags.map((flag) => ({ flag, key: normaliseQuote(flag.quote), shown: !check, withdrawn: false }));
+      for (const entry of entries) {
+        if (wordOverlap(entry.key, committed) < SAME_QUOTE_OVERLAP) pending.push(entry);
       }
-      if (flags.length) onFlags(flags, { callStart, callEnd });
+      if (!check) {
+        if (flags.length) onFlags(flags, { callStart, callEnd });
+      } else {
+        for (const entry of entries) checkThenShow(entry, callStart);
+      }
     } catch (error) {
       log(`analyser: ${error.message}`);
     } finally {
@@ -350,12 +362,38 @@ export function createAnalyser({
     }
   };
 
+  // The second stage: shows the flag only if the check says so, with its label (and the checker's plain
+  // reason), unless its quote was withdrawn meanwhile. Logs counts and fallacy names only.
+  async function checkThenShow(entry, callStart) {
+    checking += 1;
+    try {
+      const decision = await check(entry.flag, entry.flag.context);
+      if (closed) return;
+      if (entry.withdrawn) { log(`analyser: flag ${entry.flag.id} was withdrawn while being checked, not shown`); return; }
+      if (!decision?.show) {
+        pending = pending.filter((p) => p !== entry);
+        log(`analyser: flag ${entry.flag.id} (${entry.flag.fallacy}) not shown after its check${decision?.fallback ? ' (fallback rule)' : ''}`);
+        return;
+      }
+      entry.flag.label = decision.label;
+      if (decision.reason) entry.flag.explanation = decision.reason;
+      entry.shown = true;
+      onFlags([entry.flag], { callStart, callEnd: now() });
+    } catch (error) {
+      log(`analyser: check failed: ${error.message}`);
+    } finally {
+      checking -= 1;
+    }
+  }
+
   // A flag from partial text whose quote has since gone from the transcript is withdrawn quietly.
-  // Its quote leaves the dedupe set, so the corrected wording can still be flagged.
+  // Its quote leaves the dedupe set, so the corrected wording can still be flagged. One still being
+  // checked was never shown, so it is only marked, and never shown.
   function retract(entry, where) {
     pending = pending.filter((p) => p !== entry);
     seen.delete(entry.key);
     log(`analyser: retracted flag ${entry.flag.id}, its quote is not in ${where}${showText ? `: "${entry.flag.quote}"` : ''}`);
+    if (!entry.shown) { entry.withdrawn = true; return; }
     onRetract(entry.flag);
   }
 
@@ -372,7 +410,7 @@ export function createAnalyser({
   return {
     // True while a call runs, one is waiting for its slot, or new text has not been analysed yet. For the
     // offline scoring harness, which waits for the analyser before feeding the next sentence.
-    get busy() { return inFlight || timer !== null || version !== analysedVersion; },
+    get busy() { return inFlight || timer !== null || version !== analysedVersion || checking > 0; },
     // The complete sentences of the current partial (ready text), and the whole partial. Called on
     // every partial; only new ready text counts. A pending flag whose quote has gone from the whole
     // partial is retracted.

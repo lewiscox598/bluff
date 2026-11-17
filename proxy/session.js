@@ -12,6 +12,7 @@ import { createScribeRelay } from './scribe-relay.js';
 import { createLatencyLog } from './latency.js';
 import { SILENCE_PEAK } from './limits.js';
 import { createFlagTimes } from './flag-times.js';
+import { decide } from './verifier.js';
 
 const EXPECTED_BYTES_PER_SECOND = 32000; // 16 kHz, mono, 16-bit.
 const SUMMARY_SECONDS = 60;
@@ -51,8 +52,10 @@ function summaryLine(id, summary, label) {
 // onForwarded(bytes, audible) is told of each frame sent to Scribe, for usage metering (api.js, plan task 6):
 // audible is whether the frame's peak reached SILENCE_PEAK, so time with no sound is not counted.
 // relay and run can be replaced in tests, so no real Scribe or Claude call is made.
+// verify(flag, context): the second stage (verifier.js, task P3-13d), bound to this account, or null (off).
+// floor: the first stage's confidence floor (verifier.js verifierSettings).
 export function startSession(client, id, {
-  write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {},
+  write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {}, verify = null, floor,
 } = {}) {
   const { intervalMs = MIN_INTERVAL_MS, retryAfterMs = DEFAULT_RETRY_MS, holdMs = 0, showText = false, apiKey } = settings;
   const log = (text) => write(`${new Date().toISOString()} [${id}] ${text}`);
@@ -81,6 +84,8 @@ export function startSession(client, id, {
     intervalMs,
     showText,
     run: (input, options) => run(input, { ...options, retryAfterMs, logNearMisses: showText }),
+    ...(floor === undefined ? {} : { floor }),
+    check: verify ? async (flag, context) => decide(flag, await verify(flag, context)) : null,
   });
 
   let readyText = '';

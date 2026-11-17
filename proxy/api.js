@@ -123,7 +123,7 @@ export function clientAddress(request, trustProxy) {
 // billingPeriod(userId): the start date ('YYYY-MM-DD') of the user's Stripe billing period, or null; the
 //   usage period is that, or else the UTC calendar month.
 // http(request, response): extra plain-HTTP routes (billing.js); resolves true if it handled the request.
-// startSession(client, id, { onForwarded }): starts Scribe and the analyser and returns
+// startSession(client, id, { onForwarded, userId }): starts Scribe and the analyser and returns
 //   { onAudio, onText, close }; it calls onForwarded(bytes, audible) for each frame actually sent to Scribe,
 //   and only audible time (limits.js SILENCE_PEAK) counts towards the cap.
 // verifyToken(token): resolves { subject, expiresAt } or rejects with a TokenError (token.js); null turns
@@ -291,7 +291,7 @@ export function createApi({
       if (state === 'closed' || client.readyState !== WebSocket.OPEN) return;
       if (!slots.tryOpen()) { state = 'closed'; return refuse(REFUSALS.busy); }
       meter = createMeter({ userId, add: usage.add, period: () => period });
-      session = startSession(client, id, { onForwarded });
+      session = startSession(client, id, { onForwarded, userId });
       state = 'live';
       checkTimer = setInterval(check, checkIntervalMs);
       lengthTimer = setTimeout(() => end(REFUSALS.sessionTooLong), maxSessionSeconds * 1000);

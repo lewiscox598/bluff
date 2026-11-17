@@ -297,7 +297,7 @@
     parts.title.replaceChildren('Possible ', element('span', 'flag__name', flag.fallacy));
     parts.quote.textContent = `“${flag.quote}”`;
     showExplanation(flag);
-    const c = confidenceLabel(flag.confidence);
+    const c = confidenceLabel(flag.confidence, flag.label);
     parts.confidence.replaceChildren(element('span', 'flag__marker'), c.text);
     parts.dropdown.classList.toggle('flag--lower', c.lower);
 

@@ -17,3 +17,14 @@ test('each missing secret or database setting stops the API at start, naming it 
     assert.doesNotMatch(r.stdout + r.stderr, /value-(el|an|pw)/, 'a value was printed');
   }
 });
+
+test('a bad verifier setting, or a low floor without a verifier, stops the API at start (task P3-13d)', () => {
+  for (const [extra, message] of [
+    [{ BLUFF_VERIFIER: 'haiku' }, /BLUFF_VERIFIER must be off, sonnet or opus/],
+    [{ BLUFF_PROPOSER_FLOOR: '0.55' }, /needs BLUFF_VERIFIER on/],
+  ]) {
+    const r = spawnSync(process.execPath, [SERVER], { env: { PATH: process.env.PATH, ...FULL, ...extra }, encoding: 'utf8', timeout: 20000 });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout, message);
+  }
+});

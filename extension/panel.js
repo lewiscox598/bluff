@@ -141,7 +141,7 @@ function jumpButton(flag) {
 }
 
 function confidenceLine(flag) {
-  const c = confidenceLabel(flag.confidence);
+  const c = confidenceLabel(flag.confidence, flag.label);
   const p = element('p', 'flag__confidence');
   p.append(element('span', 'flag__marker'), c.text);
   return p;
@@ -159,7 +159,7 @@ function flagItem(flag, newest) {
     li.append(undoButton);
     return li;
   }
-  const c = confidenceLabel(flag.confidence);
+  const c = confidenceLabel(flag.confidence, flag.label);
   const where = timeLabel(flag);
   const expanded = flag.id === expandedId;
   const li = element('li', `flag${c.lower ? ' flag--lower' : ''}${expanded ? ' flag--expanded' : newest ? ' flag--new' : ''}`);
@@ -233,7 +233,7 @@ async function openBreakdown() {
 }
 
 function groupItem(flag) {
-  const c = confidenceLabel(flag.confidence);
+  const c = confidenceLabel(flag.confidence, flag.label);
   const where = timeLabel(flag);
   const item = element('div', `group__item${c.lower ? ' flag--lower' : ''}`);
   const e = explanationText(flag);

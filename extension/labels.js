@@ -3,12 +3,14 @@
 // Node by proxy/extension-panel.test.js.
 (() => {
   // Confidence in words and the number. The word changes at 80%, the existing lower-confidence line;
-  // the API never sends flags under 70% (CONFIDENCE_FLOOR in proxy/analyser.js).
+  // the API never sends flags under 70% (CONFIDENCE_FLOOR in proxy/analyser.js). When the API's verifier
+  // checked the flag (task P3-13d), it sends a label, 'fairly' or 'less', and the word comes from that
+  // instead; the number is still shown beside it, for now.
   const LOWER_BELOW = 80;
 
-  function confidenceLabel(confidence) {
+  function confidenceLabel(confidence, label) {
     const percent = Math.round(confidence * 100);
-    const lower = percent < LOWER_BELOW;
+    const lower = label === 'fairly' ? false : label === 'less' ? true : percent < LOWER_BELOW;
     return { text: `${lower ? 'Less sure' : 'Fairly sure'} · ${percent}%`, lower };
   }
 

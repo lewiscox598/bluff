@@ -91,6 +91,11 @@ test('confidence reads "Fairly sure" from 80% and "Less sure" from 70% to 79%, w
     assert.equal(label.lower, lower, String(value));
   }
   assert.equal(BluffLabels.LOWER_BELOW, 80);
+  // A verified flag's label (task P3-13d) decides the word; the number stays beside it.
+  const fields = (l) => [l.text, l.lower]; // labels.js runs in its own context, so compare its fields
+  assert.deepEqual(fields(BluffLabels.confidenceLabel(0.58, 'fairly')), ['Fairly sure · 58%', false]);
+  assert.deepEqual(fields(BluffLabels.confidenceLabel(0.91, 'less')), ['Less sure · 91%', true]);
+  for (const user of ['page-b.js', 'panel.js']) assert.doesNotMatch(read(user), /confidenceLabel\(flag\.confidence\)/, `${user} passes the label`);
   // The page script draws the same dashed, hollow styling from the same flag.
   assert.match(read('page-b.js'), /classList\.toggle\('flag--lower', c\.lower\)/);
 });
