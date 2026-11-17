@@ -28,8 +28,8 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { FALLACIES } from '../fallacies.js';
-import { VERIFIER_PROMPT } from '../verifier.js';
+import { ALL_NAMES, familyOf } from '../fallacies.js';
+import { VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT } from '../verifier.js';
 import { SAME_QUOTE_OVERLAP, normaliseQuote, wordOverlap } from '../analyser.js';
 import { EFFORTS, VERDICTS, apiErrorMessage } from './judge-sample.js';
 import { PRICES, assertOutsideRepo, costUsd, createBudget, parseArgs } from './money.js';
@@ -37,9 +37,11 @@ import { PRICES, assertOutsideRepo, costUsd, createBudget, parseArgs } from './m
 export const VERIFIER_MODELS = ['claude-sonnet-5-5', 'claude-opus-5-5'];
 export const VERIFY_MAX_TOKENS = 2048;
 
-// The live verifier's own prompt (verifier.js), so what is evaluated is what would run: one system prompt for
-// every fallacy, cached once and shared, with a plain reason for the person listening.
-export { VERIFIER_PROMPT };
+// The live verifier's own prompts (verifier.js), so what is evaluated is what would run: one system prompt for
+// every fallacy, cached once and shared, with a plain reason for the person listening; the other kinds of note
+// (task P4-22) get the kinds prompt, chosen as verifier.js chooses it.
+export { VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT };
+export const promptFor = (name) => (familyOf(name) === 'fallacy' ? VERIFIER_PROMPT : VERIFIER_KINDS_PROMPT);
 
 const SCHEMA = {
   type: 'object',
@@ -62,7 +64,7 @@ export function keptAt(items, floor) {
   const keptByFile = new Map();
   const out = [];
   for (const item of items) {
-    if (!(item.confidence >= floor) || item.confidence > 1 || !FALLACIES.includes(item.fallacy)) continue;
+    if (!(item.confidence >= floor) || item.confidence > 1 || !ALL_NAMES.includes(item.fallacy)) continue;
     const kept = keptByFile.get(item.file) ?? [];
     if (kept.some((k) => sameQuote(k.quote, item.quote))) continue;
     kept.push(item);
@@ -91,7 +93,7 @@ export async function verify(item, { client, model, effort = 'low', now = () => 
     max_tokens: VERIFY_MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort, format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
-    system: [{ type: 'text', text: VERIFIER_PROMPT, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: promptFor(item.fallacy), cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: verifierMessage(item) }],
   }).finalMessage();
   const ms = now() - started;

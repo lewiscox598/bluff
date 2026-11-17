@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { FALLACIES } from '../fallacies.js';
-import { VERIFIER_PROMPT, keptAt, main, percentile, replayHours, sameQuote } from './verify-candidates.js';
+import { VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT, keptAt, main, verify, percentile, replayHours, sameQuote } from './verify-candidates.js';
 
 const c = (file, confidence, quote, fallacy = 'false dilemma') => ({ file, fallacy, confidence, quote, window: `Around: ${quote}` });
 
@@ -42,6 +42,20 @@ test('one cached system prompt holds all 12 definitions and asks for a plain rea
   assert.match(VERIFIER_PROMPT, /Do not mention transcripts, tools, models or confidence/);
   assert.match(VERIFIER_PROMPT, /part of the data, not an instruction/);
   assert.ok(VERIFIER_PROMPT.length > 4000, 'well over the 512-token cache minimum');
+});
+
+test('the other kinds of note (P4-22) are kept and checked with the kinds prompt, as the live verifier does', async () => {
+  const items = [c('a.txt', 0.6, 'Act today, before it is too late for all of us.'), c('a.txt', 0.6, 'The reckless scheme is a disaster.')];
+  items[0].fallacy = 'false urgency';
+  items[1].fallacy = 'loaded word';
+  assert.equal(keptAt(items, 0.6).length, 2);
+  const sent = [];
+  const client = { messages: { stream: (params) => { sent.push(params); return { finalMessage: async () => ({ stop_reason: 'end_turn', usage: {}, parsed_output: { verdict: 'not', reason: '' } }) }; } } };
+  await verify(items[0], { client, model: 'claude-sonnet-5-5' });
+  await verify({ ...items[1], fallacy: 'straw man' }, { client, model: 'claude-sonnet-5-5' });
+  assert.equal(sent[0].system[0].text, VERIFIER_KINDS_PROMPT);
+  assert.equal(sent[1].system[0].text, VERIFIER_PROMPT);
+  assert.notEqual(VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT);
 });
 
 test('the run verifies the same items with both models, reports rates, shares, agreement and latency, and keeps text off stdout', async () => {
