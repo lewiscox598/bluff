@@ -28,7 +28,8 @@
 #   4. Upload with --async; step 5 is the readiness gate.
 #   5. /healthz answers "ok <build>", then all 3 Key Vault references resolve, then: the home page is 200
 #      with HSTS, nosniff, the referrer and permissions policies and a nonce CSP; /log-in is 200; /account
-#      sends a signed-out visitor to /log-in; /auth/log-in sends the browser to the tenant (so the settings
+#      sends a signed-out visitor to /log-in and /auth/callback stays on the site, both by their raw Location
+#      header, on https://<site>; /auth/log-in sends the browser to the tenant (so the settings
 #      and session key loaded). If that last one fails, the app is restarted once and checked again.
 #
 # https://learn.microsoft.com/en-us/cli/azure/webapp
@@ -221,7 +222,7 @@ if [ -n "$DRY_RUN" ]; then
   az_do 'read the Key Vault reference status' az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
     --query "value[?properties.status!='Resolved'].[name, properties.status]" --output tsv > /dev/null
   echo "DRY RUN: curl -D - https://$HOST/ (200, HSTS, nosniff, referrer and permissions policies, nonce CSP); /log-in 200;" >&2
-  echo "DRY RUN: /account to /log-in; /auth/log-in to $TENANT_HOST (else az webapp restart once, then again)" >&2
+  echo "DRY RUN: /account to https://$HOST/log-in and /auth/callback to https://$HOST/log-in?... (raw Location headers); /auth/log-in to $TENANT_HOST (else az webapp restart once, then again)" >&2
   echo "Dry run complete: nothing was changed or built."
   exit 0
 fi
@@ -266,13 +267,26 @@ echo '   home page: 200, with HSTS, nosniff, the referrer and permissions polici
 code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "https://$HOST/log-in" || true)
 [[ "$code" == 200 ]] || stop "/log-in answered $code, not 200."
 echo '   /log-in: 200'
-read -r code location < <(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://$HOST/account" || echo 'none none')
-[[ "$code" =~ ^30[378]$ && "$location" == */log-in ]] || stop "/account answered $code to $location, not a redirect to /log-in."
-echo '   /account: a signed-out visitor is sent to /log-in'
+# The raw Location header, as the browser gets it (curl's redirect_url would resolve a relative or wrong one
+# against the address asked for, and hide the bug where the site sent browsers to http://0.0.0.0:8080).
+raw_redirect() { # url -> "status location"
+  local h code
+  h=$(mktemp)
+  code=$(curl -sS --max-time 20 -o /dev/null -D "$h" -w '%{http_code}' "$1" || echo none)
+  printf '%s %s\n' "$code" "$(tr -d '\r' < "$h" | awk 'tolower($1) == "location:" { print $2; exit }')"
+  rm -f "$h"
+}
+read -r code location < <(raw_redirect "https://$HOST/account")
+[[ "$code" =~ ^30[378]$ && "$location" == "https://$HOST/log-in" ]] || stop "/account answered $code to ${location:-nothing}, not a redirect to https://$HOST/log-in."
+echo "   /account: a signed-out visitor is sent to https://$HOST/log-in"
+read -r code location < <(raw_redirect "https://$HOST/auth/callback")
+[[ "$code" == 303 && "$location" == "https://$HOST/log-in?"* ]] || stop "/auth/callback answered $code to ${location:-nothing}, not to https://$HOST/log-in."
+echo "   /auth/callback: its redirect is on https://$HOST"
+
 
 # /auth/log-in needs the tenant settings and the session key: it answers 303 to the tenant when they loaded,
 # and to /log-in?problem=unavailable when not (for example, the app started before the references resolved).
-sign_in_check() { curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{redirect_url}\n' "https://$HOST/auth/log-in" || echo 'none none'; }
+sign_in_check() { raw_redirect "https://$HOST/auth/log-in"; }
 read -r code location < <(sign_in_check)
 if [[ "$code" != 303 || "$location" != "$TENANT_HOST"* ]]; then
   echo "   /auth/log-in went to ${location%%\?*}, not the tenant; restarting the app once"

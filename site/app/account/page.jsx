@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import { CAP, PRICE_PLACEHOLDER } from '../../lib/launch.js';
-import { currentUser, sessionKey, subscriptionOf } from '../../lib/server.js';
+import { currentUser, sessionKey, siteOrigin, subscriptionOf } from '../../lib/server.js';
 import { SESSION_COOKIE, csrfToken } from '../../lib/session.js';
 import { BillingButton, PortalButton } from './portal-button.jsx';
 import { DeleteAccount } from './delete-account.jsx';
@@ -25,7 +25,7 @@ const STATUS = {
 export default async function Page() {
   const cookieValue = (await cookies()).get(SESSION_COOKIE)?.value;
   const uid = currentUser(cookieValue);
-  if (!uid) redirect('/log-in');
+  if (!uid) redirect(`${siteOrigin()}/log-in`); // absolute on BLUFF_SITE_URL, never the request's internal host
   const subscription = await subscriptionOf(uid);
   const csrf = csrfToken(cookieValue, sessionKey());
   return (

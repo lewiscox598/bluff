@@ -11,5 +11,5 @@ export async function POST(request) {
     origin: request.headers.get('origin'), siteOrigin: siteOrigin(), cookieValue, token: form?.get('csrf'), keyBase64: sessionKey(),
   });
   if (!allowed) return new Response('Forbidden', { status: 403 });
-  return redirect('/', [cookie(SESSION_COOKIE, '', 0)], request.url);
+  return redirect('/', [cookie(SESSION_COOKIE, '', 0)]);
 }

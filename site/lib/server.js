@@ -24,6 +24,18 @@ const need = (name) => {
 };
 
 export const siteOrigin = () => need('BLUFF_SITE_URL').replace(/\/$/, '');
+
+// BLUFF_SITE_URL is the address every absolute URL for the browser is built on (redirects, Stripe's return
+// URLs, the sign-in redirect URI). It must be an origin: https, or http only for this Mac (127.0.0.1 or
+// localhost), with no path. Checked when the server starts (instrumentation.js).
+export function checkSiteUrl(value = process.env.BLUFF_SITE_URL) {
+  let url;
+  try { url = new URL(value ?? ''); } catch { throw new Error('BLUFF_SITE_URL is not set to a URL: the site cannot build its links.'); }
+  const local = ['127.0.0.1', 'localhost'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) throw new Error('BLUFF_SITE_URL must be https (http only for 127.0.0.1 or localhost).');
+  if (url.pathname !== '/' || url.search || url.hash) throw new Error('BLUFF_SITE_URL must be an origin, with no path.');
+  if (['0.0.0.0', '::'].includes(url.hostname)) throw new Error('BLUFF_SITE_URL must be the public address, not 0.0.0.0.');
+}
 export const sessionKey = () => need('SESSION_KEY');
 export const redirectUri = () => `${siteOrigin()}/auth/callback`;
 

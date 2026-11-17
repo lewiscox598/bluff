@@ -9,5 +9,5 @@ export async function GET(request) {
   if (tooMany) return tooMany;
   const query = Object.fromEntries(request.nextUrl.searchParams);
   const { location, setCookies } = await completeSignIn(query, request.cookies.get(AUTH_COOKIE)?.value);
-  return redirect(location, setCookies, request.url);
+  return redirect(location, setCookies);
 }

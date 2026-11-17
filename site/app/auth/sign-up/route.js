@@ -6,9 +6,9 @@ import { redirect } from '../redirect.js';
 export async function GET(request) {
   try {
     const { location, setCookies } = await beginSignIn(true);
-    return redirect(location, setCookies, request.url);
+    return redirect(location, setCookies);
   } catch (error) {
     console.log(`sign-in: could not start: ${error.constructor?.name ?? 'Error'}`);
-    return redirect('/log-in?problem=unavailable', [], request.url);
+    return redirect('/log-in?problem=unavailable', []);
   }
 }
