@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluff: notes in the margin of every argument</title>
+<meta name="description" content="Bluff listens to the tab you choose and writes a short note beside any step in the argument that may be weak. A prototype of the Manuscript direction (task P4-03).">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="prototype.css">
+<!--
+  Task P4-03: a prototype page for direction A, Manuscript (design only, not the site). Plain HTML, CSS and JS;
+  no dependency. Serve design/ on 127.0.0.1 and open /prototype/ (see design/prototype/README.md).
+  Motion is added only where the browser supports scroll-driven animations and the visitor has not asked for
+  reduced motion; otherwise every step is shown still, with its caption. Speech is invented and attributed to
+  nobody. The price is a draft (data-draft="pricing").
+-->
+</head>
+<body>
+<svg class="defs" aria-hidden="true" focusable="false">
+  <!-- A hand-drawn underline and a pencil ring, reused below. -->
+  <symbol id="ink-underline" viewBox="0 0 400 24" preserveAspectRatio="none"><path d="M3 15 C 60 9, 110 18, 170 12 S 290 8, 340 13 S 385 15, 397 10" /></symbol>
+  <symbol id="pencil-ring" viewBox="0 0 220 80" preserveAspectRatio="none"><path d="M18 46 C 10 20, 70 6, 120 9 C 180 12, 214 28, 206 48 C 198 70, 120 76, 70 72 C 30 68, 8 58, 22 36" /></symbol>
+  <symbol id="pencil-caret" viewBox="0 0 40 40"><path d="M6 32 L 20 8 L 34 32" /></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to the demo</a>
+
+<header class="masthead">
+  <a class="wordmark" href="#">Bluff</a>
+  <nav aria-label="Main"><a href="#try">Try it</a><a href="#types">The twelve</a><a href="#price">Pricing</a><a href="#">Log in</a></nav>
+</header>
+
+<main id="main">
+  <!-- 1. The opening. The marked quote is the hero object: the speaker's words, huge, the weak step marked in ink,
+       and Bluff's note inking in beside it. Hold the note to see how a less sure note reads. -->
+  <section class="opening" aria-labelledby="title">
+    <figure class="hero-quote">
+      <blockquote class="hero-quote__words"><span class="hero-quote__lead">“We patch the old bridge, or we watch this town fall apart.”</span> <span class="hero-quote__mark">“Those are the only <span class="inked">two&nbsp;choices.<svg class="underline" aria-hidden="true"><use href="#ink-underline" /></svg></span>”</span></blockquote>
+      <figcaption class="hero-quote__source">A councillor, invented for this page</figcaption>
+    </figure>
+    <aside class="hero-note" aria-labelledby="hero-note-kind">
+      <svg class="hero-note__leader" aria-hidden="true" viewBox="0 0 2 100" preserveAspectRatio="none"><line x1="1" y1="0" x2="1" y2="100" /></svg>
+      <div class="hero-note__card" id="hero-note" data-sure="fairly">
+        <p class="hero-note__kind" id="hero-note-kind">Possible false dilemma</p>
+        <p class="hero-note__reason" data-for="fairly">Only two options are offered. Mending the bridge properly, or running more buses, might also be possible.</p>
+        <p class="hero-note__reason" data-for="less">This may offer only two options. Listen for whether any others come up before deciding.</p>
+        <p class="hero-note__meta"><span data-for="fairly">Fairly sure, 86%</span><span data-for="less">Less sure, 72%</span><span class="num">12:02</span></p>
+      </div>
+      <button type="button" class="hold" id="hold" aria-pressed="false" aria-controls="hero-note">Hold to see a less sure note</button>
+      <p class="hold__hint">Press and hold, or press once to switch.</p>
+    </aside>
+    <div class="opening__claim">
+      <h1 id="title" class="display">Notes in the margin of every argument you&nbsp;hear.</h1>
+      <p class="opening__lede">Bluff listens to the tab you choose. When a step in the reasoning may be weak, it marks the speaker’s words and writes a short note beside them, with one plain reason. It suggests; you decide.</p>
+      <a class="button" href="#">Add Bluff to Chrome</a>
+    </div>
+    <p class="opening__aside" aria-hidden="true"><svg class="caret"><use href="#pencil-caret" /></svg>scroll to watch it work</p>
+  </section>
+
+  <!-- 2. The demo: a device pinned while four steps play out with the scroll. -->
+  <section class="demo" id="demo" aria-labelledby="demo-title">
+    <nav class="chapters" aria-label="Demo chapters">
+      <h2 id="demo-title" class="visually-hidden">How Bluff works, in four steps</h2>
+      <ol>
+        <li><a href="#ch-listen" data-chapter="0">Listen</a></li>
+        <li><a href="#ch-flag" data-chapter="1">Flag</a></li>
+        <li><a href="#ch-jump" data-chapter="2">Jump back</a></li>
+        <li><a href="#ch-explain" data-chapter="3">Explain</a></li>
+      </ol>
+    </nav>
+    <div class="stage">
+      <div class="device" role="img" aria-label="A laptop showing a council debate video with Bluff's side panel. The words just spoken are marked, the B shows one note, and the panel explains a possible false dilemma.">
+        <div class="device__screen">
+          <div class="app">
+            <div class="app__main">
+              <div class="player">
+                <div class="player__picture" aria-hidden="true"><span></span><span></span></div>
+                <div class="b"><span class="b__letter">B</span><span class="b__count">1</span></div>
+                <div class="player__bar">
+                  <span class="t">12:02</span>
+                  <span class="track"><span class="played"></span><span class="head"><i></i></span></span>
+                  <span class="t">18:00</span>
+                </div>
+              </div>
+              <p class="live"><span class="live__words">“…or we watch this town fall apart. <span class="live__mark">Those are the only two choices.<span class="live__rule" aria-hidden="true"></span></span>”</span></p>
+            </div>
+            <aside class="app__panel">
+              <div class="p-head"><span class="p-wordmark">Bluff</span><span class="p-status"><i class="p-dot"></i>Listening <span class="num">12:04</span></span></div>
+              <div class="p-note">
+                <p class="p-kind">Possible false dilemma</p>
+                <p class="p-quote">“Those are the only two choices.”</p>
+                <p class="p-meta"><span>At 12:02</span><span>Fairly sure, 86%</span></p>
+                <span class="p-jump">Jump back</span>
+              </div>
+              <div class="p-explain">
+                <p class="p-explain__title">Why it may be weak</p>
+                <p>The speaker offers two options, patch or decline, as if there were no others. Mending the bridge properly, or running more buses, might also be possible. Listen for whether other choices are mentioned.</p>
+              </div>
+            </aside>
+          </div>
+        </div>
+        <div class="device__base" aria-hidden="true"></div>
+        <div class="hotspots">
+          <button type="button" class="hotspot" style="--x:57%;--y:10%" aria-describedby="hs-b"><span aria-hidden="true">1</span><span class="visually-hidden">The B</span></button>
+          <span class="hotspot__note" id="hs-b" role="tooltip" style="--x:57%;--y:10%">The B sits on the video and counts the notes you haven’t seen.</span>
+          <button type="button" class="hotspot" style="--x:2.5%;--y:91%" aria-describedby="hs-words"><span aria-hidden="true">2</span><span class="visually-hidden">The marked words</span></button>
+          <span class="hotspot__note" id="hs-words" role="tooltip" style="--x:2.5%;--y:91%">Only the exact words are marked, never the speaker.</span>
+          <button type="button" class="hotspot" style="--x:36%;--y:81%" aria-describedby="hs-time"><span aria-hidden="true">3</span><span class="visually-hidden">The timeline</span></button>
+          <span class="hotspot__note" id="hs-time" role="tooltip" style="--x:36%;--y:81%">Every note keeps its moment, so you can hear it again.</span>
+          <button type="button" class="hotspot" style="--x:97%;--y:22%" aria-describedby="hs-panel"><span aria-hidden="true">4</span><span class="visually-hidden">The side panel</span></button>
+          <span class="hotspot__note" id="hs-panel" role="tooltip" style="--x:97%;--y:22%">The side panel keeps every note until you close it. Nothing is stored.</span>
+        </div>
+      </div>
+      <p class="look-closer">Look closer: hover over or tab to the numbered marks on the device.</p>
+      <ol class="captions">
+        <li class="caption" id="ch-listen"><span class="caption__n">Listen.</span>You open Bluff on the tab you’re watching. It hears the speech, as it’s spoken, and nothing else.</li>
+        <li class="caption" id="ch-flag"><span class="caption__n">Flag.</span>When a step may be weak, Bluff marks the exact words and the B shows a note is waiting.</li>
+        <li class="caption" id="ch-jump"><span class="caption__n">Jump back.</span>One press takes the video back to the moment, so you can hear it again.</li>
+        <li class="caption" id="ch-explain"><span class="caption__n">Explain.</span>A plain reason, in a sentence or two. Bluff suggests; the judgement stays yours.</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- 3. Try it: an ink section for rhythm. -->
+  <section class="ink" id="try" aria-labelledby="try-title">
+    <div class="ink__inner">
+      <h2 id="try-title" class="section-title">Mark the weak step yourself.</h2>
+      <p class="section-lede">Select the words that do the weak work in this quote, or pick a phrase below. The margin note answers.</p>
+      <div class="try">
+        <blockquote class="try__quote" id="try-quote"><span data-part="a">“Every expert I’ve asked agrees with me,</span> <span data-part="b" class="try__target">so anyone who disagrees simply doesn’t understand the subject.</span> <span data-part="c">The figures speak for themselves.”</span></blockquote>
+        <div class="try__note" id="try-note" aria-live="polite">
+          <svg class="leader" aria-hidden="true" viewBox="0 0 100 2" preserveAspectRatio="none"><line x1="0" y1="1" x2="100" y2="1" /></svg>
+          <p class="try__kind" id="try-kind">Your note will appear here.</p>
+          <p class="try__reason" id="try-reason">Choose some words first.</p>
+        </div>
+      </div>
+      <div class="try__chips" role="group" aria-label="Or choose a phrase">
+        <button type="button" data-pick="a">“Every expert I’ve asked agrees with me”</button>
+        <button type="button" data-pick="b">“so anyone who disagrees simply doesn’t understand”</button>
+        <button type="button" data-pick="c">“The figures speak for themselves”</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. The twelve, as a deck. -->
+  <section class="types" id="types" aria-labelledby="types-title">
+    <div class="types__head">
+      <h2 id="types-title" class="section-title section-title--serif">Twelve kinds of weak step.</h2>
+      <p class="section-lede">Bluff knows these twelve, and only flags a possible one. Flick through them.</p>
+    </div>
+    <div class="deck" id="deck" tabindex="0" role="region" aria-roledescription="card deck" aria-label="The twelve fallacy types. Use the left and right arrow keys, or the buttons.">
+      <div class="deck__cards" id="deck-cards"></div>
+      <div class="deck__controls">
+        <button type="button" id="deck-prev" aria-label="Previous type">Previous</button>
+        <p class="deck__count num" id="deck-count" aria-live="polite">1 of 12</p>
+        <button type="button" id="deck-next" aria-label="Next type">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. The hidden layer: a reason under every note. -->
+  <section class="layered-section" aria-labelledby="layer-title">
+    <h2 id="layer-title" class="section-title section-title--wide">Under every note, a reason.</h2>
+    <p class="section-lede">Hover over a passage, or move to it with the Tab key, to lift the page and read the editor’s note beneath.</p>
+    <div class="layers">
+      <article class="layer" tabindex="0" aria-describedby="layer-1">
+        <p class="layer__words">“My opponent was caught speeding last year. Why would you trust <span class="pencil">his transport plan</span>?”</p>
+        <p class="layer__note" id="layer-1"><strong>Possible ad hominem.</strong> A speeding fine says nothing about whether the plan works.</p>
+      </article>
+      <article class="layer" tabindex="0" aria-describedby="layer-2">
+        <p class="layer__words">“The new park opened in May, and burglaries fell in June. <span class="pencil">The park did that.</span>”</p>
+        <p class="layer__note" id="layer-2"><strong>Possible post hoc.</strong> One thing following another doesn’t show that one caused the other.</p>
+      </article>
+      <article class="layer" tabindex="0" aria-describedby="layer-3">
+        <p class="layer__words">“If we allow one food van on the square, <span class="pencil">soon it’ll be a car park</span>.”</p>
+        <p class="layer__note" id="layer-3"><strong>Possible slippery slope.</strong> It jumps to an extreme end without showing the steps between.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- 6. The price, in the manuscript's voice. -->
+  <section class="ink price" id="price" aria-labelledby="price-title">
+    <div class="ink__inner price__inner">
+      <h2 id="price-title" class="section-title">One plan.</h2>
+      <p class="price__figure"><span class="num" data-draft="pricing">£6.99</span><span class="price__per">a month</span></p>
+      <ul class="price__list"><li>Up to 20 hours of listening a month</li><li>Every note explained, and a breakdown after</li><li>Cancel any time</li></ul>
+      <a class="button button--on-ink" href="#">Add Bluff to Chrome</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><span class="wordmark">Bluff</span><span>Possible, never a verdict.</span><a href="#">Privacy</a><a href="#">Terms</a></footer>
+<script src="prototype.js"></script>
+</body>
+</html>
