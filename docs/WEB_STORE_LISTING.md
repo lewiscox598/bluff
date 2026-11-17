@@ -24,7 +24,7 @@ At the launch gate, run it with `--launch`. That fails until the test pass code 
 
 > Bluff listens to the audio of one browser tab you choose, such as a debate, an interview or a video, and flags moments that may be logical fallacies: a straw man, a false dilemma, an ad hominem and nine others. Each flag shows the words it is about, the kind of fallacy, how sure Bluff is, and a plain explanation. You can jump back to the moment in the video, hide a flag you disagree with, and after you stop, see a breakdown of the session and ask questions about it.
 >
-> Bluff only points at possible problems in the reasoning. It does not check facts, and it does not tell you who is right.
+> Bluff only points at possible problems in the reasoning. It does not check facts or detect lies, and it does not tell you who is right.
 >
 > How it works: when you click the Bluff button on a tab and press Start, Bluff sends that tab's audio to its server, which passes it to ElevenLabs to be turned into text. That text goes to Anthropic's Claude, which looks for the fallacies. Bluff does not store the audio, the transcript or the flags. Before the first start, Bluff shows a notice explaining this, and listening needs your "I understand".
 >

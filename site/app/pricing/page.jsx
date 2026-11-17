@@ -43,6 +43,16 @@ export default function Pricing() {
         <section className="wrap section" aria-labelledby="faq-heading">
           <h2 id="faq-heading">Questions</h2>
           <div className="faq">
+            {/* Task L-04 (bluff-eval/legal-risk-research.md, item 7): what Bluff is not, and what its figures mean.
+                No accuracy figure is published: none would be, without a representative evaluation on file. */}
+            <details className="faq__item" open>
+              <summary className="faq__question">Does Bluff check facts or detect lies?</summary>
+              <p className="faq__answer">No. Bluff doesn’t check facts or detect lies. It points out where a step in an argument may be weak, with a short reason, and it can be wrong. It doesn’t say who is right.</p>
+            </details>
+            <details className="faq__item" open>
+              <summary className="faq__question">What does the percentage beside a note mean?</summary>
+              <p className="faq__answer">It is how sure Bluff’s AI model is about that one note: “Fairly sure” or “Less sure”. It is not a measure of how accurate Bluff is, and Bluff publishes no accuracy figure.</p>
+            </details>
             <details className="faq__item" open>
               <summary className="faq__question">What do I need?</summary>
               <p className="faq__answer">An account, a subscription, and Chrome on a computer. You install the extension from the Chrome Web Store and sign in to it with the same account.</p>

@@ -63,7 +63,7 @@ export default function Home() {
               <a className="button" href="/sign-up">Create your account</a>
               <a className="link" href="/pricing">See pricing</a>
             </div>
-            <p className="muted small">Bluff is an extension for Chrome on a computer.</p>
+            <p className="muted small">Bluff is an extension for Chrome on a computer. It doesn’t check facts or detect lies.</p>
           </div>
           <p className="opening__aside" aria-hidden="true"><svg className="caret" viewBox="0 0 40 40"><path d="M6 32 L 20 8 L 34 32" /></svg>scroll to watch it work</p>
         </section>
@@ -160,8 +160,9 @@ export default function Home() {
         <section className="limits-section" aria-labelledby="limits-heading">
           <h2 id="limits-heading" className="section-title">What Bluff won’t do.</h2>
           <ul className="limits">
+            {/* Task L-04 (bluff-eval/legal-risk-research.md, item 7): plainly, no fact-checking and no lie detection. */}
+            <li>It doesn’t check facts or detect lies. It looks at how an argument is made, not at whether it is true.</li>
             <li>It won’t say who is right, or judge the person speaking.</li>
-            <li>It looks at how an argument is made, not at whether its facts are correct.</li>
             <li>It can be wrong. Each note is a suggestion to think again, not a verdict.</li>
           </ul>
           <div className="prose limits__audio">
@@ -180,7 +181,7 @@ export default function Home() {
               <p className="home-price__figure" data-draft="pricing">{PRICE_PLACEHOLDER}</p>
               <ul className="home-price__list">
                 <li>Up to {CAP} of listening</li>
-                <li>Every possible fallacy marked, with a plain reason</li>
+                <li>Possible fallacies marked, each with a plain reason</li>
                 <li>Cancel from your account page, at any time</li>
               </ul>
               <a className="button" href="/sign-up">Create your account</a>
