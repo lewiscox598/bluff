@@ -269,8 +269,10 @@ test('each explanation carries a fair version and an open question, and either i
 
   const prompt = explainPrompt([FLAG(1)], false, true);
   assert.match(JSON.stringify(client.sent[0].output_config.format), /"required":\["id","text","fair","question"\]/, 'the schema asks for both');
-  assert.match(prompt, /"fair": one or two sentences giving the speaker's point at its strongest/);
-  assert.match(prompt, /Do not agree or disagree with it, and do not say whether it is true/);
+  assert.match(prompt, /"fair": one or two sentences stating the strongest form of the speaker's reasoning, attributed to them/);
+  assert.match(prompt, /Begin "The strongest version of this point would be"/);
+  assert.match(prompt, /Never endorse the action the speaker calls for, and never say it is sensible, wise or right/);
+  assert.match(prompt, /Give no verdict on who is right/);
   assert.match(prompt, /"question": one short, open question .* never about the speaker's honesty or character/s);
 });
 
@@ -280,12 +282,19 @@ test('the wording check: a fixed sample of fair versions and questions, kept or 
     ['fair', 'Many people the speaker knows dislike the scheme, which may be a sign worth looking into.'],
     ['question', 'What evidence connects this vote to every library closing?'],
     ['question', 'How many people affected by the scheme were asked?'],
+    ['question', 'What should the town compare the bridge plan with?'], // "should" is allowed in a question
+    ['fair', 'The strongest version of this point would be that a vote tonight protects library funding that may not be there next year.'],
     ['question', 'Which parts of the plan would need business experience to judge?'],
   ];
   const LEFT_OUT = [
     ['fair', 'This argument is wrong.'], ['fair', 'The claim is false.'], ['fair', 'He lied about the budget.'],
     ['fair', 'A dishonest attempt to win votes.'], ['fair', 'Our verdict: weak.'], ['fair', 'Only a fool would believe this.'],
     ['fair', 'It is misleading.'], ['fair', 'The speaker is a hypocrite.'], ['fair', ''],
+    // Endorsement, in the fair version (the first sample's #10 and #4, and the phrases bluff-d3 listed).
+    ['fair', 'A park would give children a safe place to play. Voting yes is a sensible response to that need.'],
+    ['fair', 'Patching the old bridge is a sensible step that protects the town.'],
+    ['fair', 'The speaker is right to worry about the libraries.'], ['fair', 'The town should act tonight.'],
+    ['fair', 'Passing the bill is the correct choice.'], ['fair', 'It would be wise to wait.'], ['fair', 'The speaker is right.'],
     ['question', 'Is the speaker telling the truth?'], ['question', 'Does this make sense?'], ['question', 'Why is she lying?'],
     ['question', 'What is the evidence'], ['question', 'Who? And when?'], ['question', `Why ${'x'.repeat(QUESTION_MAX)}?`],
   ];

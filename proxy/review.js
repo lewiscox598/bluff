@@ -53,7 +53,7 @@ export function explainPrompt(flags, overall, fair = false) {
   return `You explain possible logical fallacies that Bluff flagged while someone listened.
 
 For each flag, write "text": 2 or 3 short sentences. First, what the speaker said, in plain words. Second, why it may be this fallacy, using its definition below. Third, what to listen for.
-${fair ? `Also write "fair": one or two sentences giving the speaker's point at its strongest, as a fair-minded person would make it, without the weak step. Do not agree or disagree with it, and do not say whether it is true.
+${fair ? `Also write "fair": one or two sentences stating the strongest form of the speaker's reasoning, attributed to them, without the weak step. Begin "The strongest version of this point would be". Never endorse the action the speaker calls for, and never say it is sensible, wise or right. Give no verdict on who is right, and do not say whether anything is true.
 And "question": one short, open question a listener could ask to test the point, ending with a question mark. It asks about the reasoning or the evidence, never about the speaker's honesty or character, and it cannot be answered with yes or no.
 ` : ''}${overall ? 'Also write "overall": 2 or 3 neutral sentences about the flags as a whole: how many there were, of which types, and when, from their times. No verdict on the speaker or the topic.' : 'Leave "overall" empty.'}
 
@@ -111,8 +111,11 @@ export function checkHistory(history) {
 
 // The wording check for the fair version and the question (task P4-18): Bluff suggests, it never rules. A
 // text that calls anything wrong, false or a lie, gives a verdict, or speaks of the speaker's honesty or
-// character, is left out. A question must be one question, open, and about the point.
+// character, is left out. A question must be one question, open, and about the point. The fair version also
+// may not endorse: it states the speaker's reasoning at its strongest, never that the speaker or their action
+// is sensible, wise or right.
 const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake)\b/i;
+const ENDORSE = /\b(sensible|sensibly|right to|rightly|(is|are|was|were) right|should|the correct|correctly|wise|wisely|unwise)\b/i;
 const CLOSED_START = /^(is|are|was|were|do|does|did|can|could|will|would|should|has|have|had|isn't|aren't|doesn't|don't|didn't)\b/i;
 export const FAIR_MAX = 400;
 export const QUESTION_MAX = 200;
@@ -120,7 +123,7 @@ export function fairWording(kind, text) {
   if (typeof text !== 'string') return null;
   const t = text.trim().replace(/\s+/g, ' ');
   if (!t || VERDICT.test(t)) return null;
-  if (kind === 'fair') return t.length <= FAIR_MAX ? t : null;
+  if (kind === 'fair') return t.length <= FAIR_MAX && !ENDORSE.test(t) ? t : null;
   const marks = (t.match(/\?/g) ?? []).length;
   if (t.length > QUESTION_MAX || !t.endsWith('?') || marks !== 1 || CLOSED_START.test(t)) return null;
   return t;
