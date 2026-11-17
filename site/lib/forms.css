@@ -106,3 +106,8 @@ input:focus-visible {
 .form-card > p + .button {
   margin-top: var(--space-4);
 }
+
+/* The narrow form pages: a smaller display heading, so it does not break word by word. */
+.form-page h1 {
+  font-size: clamp(var(--text-3xl), 3.4vw, var(--text-5xl));
+}

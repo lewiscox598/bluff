@@ -39,7 +39,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="wrap site-footer__inner">
-        <span className="muted">Bluff</span>
+        <p className="site-footer__brand"><a className="wordmark" href="/">Bluff</a><span className="muted">Possible, never a verdict.</span></p>
         <nav className="site-nav" aria-label="Footer">
           <a className="link" href="/privacy">Privacy policy</a>
           <a className="link" href="/terms">Terms</a>

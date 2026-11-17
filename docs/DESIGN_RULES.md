@@ -86,6 +86,18 @@ Each of these breaks a rule above or in a source on purpose.
 3. **The middle dot in metadata.** The built panel shows "Fairly sure · 86%", and one source bans middle-dot separators. *Decision for Lewis:* keep it in compact panel metadata, or change the panel to separate lines. Until he decides, it is allowed only inside one metadata line, never in headings, navigation or marketing copy.
 4. **The listening dot.** One source counts decorative status dots as a tell. Bluff's dot shows real state (listening or not), changes with it, and has a text label beside it, so it stays.
 
+The site's brand (task P4-06, from the approved prototype in design/prototype/) adds these, each with its guard:
+
+5. **A drawn laptop and phone frame**, though device frames are a listed reflex. The product needs a tab and a side panel to make sense; the frame becomes a phone below 600 px.
+6. **Product UI rebuilt in the DOM**, not a capture, so the scroll can drive each step. Every element copies the built panel's wording and states.
+7. **More than five type sizes.** The editorial scale adds a giant display size for the hero quote and display sizes for section heads. Running text keeps the token sizes.
+8. **Serif at display size, and upright serif as an accent.** The giant quote is speech, so it is italic. Upright serif marks a few editorial accents only: the price, the demo's step words, one section head and the step numbers. Italic serif stays reserved for speakers' words.
+9. **Ink motion longer than 300 ms** (`--duration-ink-draw`, 900 ms, with `--ease-ink`). Only for a mark drawing itself or a note inking in, never for interface state (260 ms), and off with reduced motion. The hero's wipes and reveals stay under a second each and stop with its Pause button.
+10. **A paper grain overlay**: faint SVG noise, below the contrast floors (measured), never in the pointer's way, lighter in dark mode.
+11. **A tinted shadow on stacked cards** (the deck), and nowhere else.
+12. **Hand-drawn underlines revealed with clip-path**, not stroke-dashoffset, so motion stays to transform, opacity and clip-path.
+13. **44 px targets on the site** (`--site-target` in site/app/site.css), above the 24 px token the extension keeps. Links inside running text are exempt, as WCAG allows.
+
 ## The 12-point checklist
 
 Run it on screenshots of every page or mockup at 1440, 768 and 390 px, in light and dark.
