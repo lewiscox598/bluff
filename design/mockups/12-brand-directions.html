@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluff brand directions</title>
+<meta name="description" content="Three brand directions for Bluff, task P4-02, for Lewis to choose from.">
+<link rel="stylesheet" href="../tokens.css">
+<!--
+  Task P4-02: three brand directions, each built on the concept in docs/DESIGN.md (the speaker's exact words,
+  marked, with a margin note beside them) and checked against docs/DESIGN_RULES.md. Only tokens.css values:
+  no new colour, font or size. Choose with ?d=a|b|c and ?theme=light|dark; site/scripts/brand-screenshots.js
+  writes the PNGs at 1440, 768 and 390 px. Speech is invented and attributed to nobody. The price is a draft
+  (data-draft="pricing"). Panel metadata keeps the built "Fairly sure · 86%" form (DESIGN_RULES override 3).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: var(--text-base); line-height: var(--leading-normal); }
+  ::selection { background: var(--annotation-track); color: var(--foreground); }
+  a { color: inherit; }
+  :focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }
+  .wrap { max-width: var(--site-max-width); margin: 0 auto; padding: 0 var(--site-gutter); }
+  .board { padding: var(--space-6) 0 var(--space-16); }
+  .board__label { margin: 0 0 var(--space-8); padding: var(--space-3) var(--space-4); border: var(--border-width) dashed var(--input); border-radius: var(--radius-md); color: var(--muted-foreground); font-size: var(--text-sm); }
+  .board__label strong { color: var(--foreground); }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: var(--text-display); font-weight: var(--weight-semibold); line-height: var(--leading-tight); text-wrap: balance; }
+  h2 { font-size: var(--text-xl); font-weight: var(--weight-semibold); line-height: var(--leading-tight); text-wrap: balance; }
+  p { text-wrap: pretty; }
+  .lede { max-width: var(--site-measure); color: var(--muted-foreground); }
+  .muted { color: var(--muted-foreground); }
+  .note-size { font-size: var(--text-sm); }
+  .meta { font-size: var(--text-xs); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Header: the wordmark is the word, with a short ochre mark under its last letters, the way a word is marked. */
+  .site-header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); min-height: 64px; margin-bottom: var(--space-12); }
+  .wordmark { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-xl); font-weight: var(--weight-semibold); text-decoration: none; }
+  .wordmark::after { content: ''; position: absolute; left: 1.1em; right: 0; bottom: 8px; height: 2px; background: var(--annotation); }
+  .panel .wordmark { min-height: 0; }
+  .panel .wordmark::after { bottom: -2px; }
+  .nav { display: flex; gap: var(--space-2); font-size: var(--text-sm); }
+  .nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-2); text-decoration: none; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-5); border-radius: var(--radius-md); background: var(--primary); color: var(--primary-foreground); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none; white-space: nowrap; }
+
+  /* The two parts of the concept, shared by every direction. */
+  .words { font-family: var(--font-serif); font-style: italic; font-size: var(--text-xl); line-height: var(--leading-relaxed); }
+  .mark { text-decoration: underline; text-decoration-color: var(--annotation); text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+  .note { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); background: var(--card); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); }
+  .note__kind { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+  .note__reason { font-size: var(--text-sm); }
+
+  .price { font-size: var(--text-display); font-weight: var(--weight-semibold); line-height: 1; }
+  .pricing { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-4) var(--space-8); padding: var(--space-6) 0; border-top: var(--border-width) solid var(--border); border-bottom: var(--border-width) solid var(--border); }
+  .pricing ul { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); }
+
+  /* The side panel, 360 px, and the B, as built. */
+  .panel { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); background: var(--background); border: var(--border-width) solid var(--border); border-radius: var(--radius-lg); }
+  .panel__head, .panel__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+  .panel__foot { padding-top: var(--space-3); border-top: var(--border-width) solid var(--border); font-size: var(--text-xs); }
+  .panel__foot a, .panel__head a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-xs); }
+  .panel .note { padding: var(--space-3) 0 0; background: none; border: 0; border-top: var(--border-width) solid var(--border); border-radius: 0; }
+  .status { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+  .dot { width: 10px; height: 10px; border-radius: var(--radius-full); background: var(--annotation); flex: none; }
+  .b { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-full); background: var(--card); color: var(--foreground); box-shadow: var(--callout-shadow); font-weight: var(--weight-semibold); }
+  .b::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 10px; height: 2px; background: var(--annotation); }
+  .count { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 var(--space-1-5); border-radius: var(--radius-full); background: var(--foreground); color: var(--background); font-size: var(--text-xs); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+  .player { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-md); background: var(--mock-controls-bg); border: var(--border-width) solid var(--input); overflow: hidden; }
+  .player__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-4); color: var(--mock-controls-fg); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+  .player__track { flex: 1; height: 4px; border-radius: var(--radius-full); background: var(--mock-scrub-track); }
+  .player .b { position: absolute; top: var(--space-4); right: var(--space-4); }
+  .tail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-8); align-items: start; margin-top: var(--space-16); }
+
+  /* ---------- A. Manuscript: an annotated passage, notes in a real margin, joined by leaders. ---------- */
+  .a .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--space-6) var(--space-12); }
+  .a .hero__intro { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; margin-bottom: var(--space-8); }
+  .a .hero__intro .button { align-self: flex-start; margin-top: var(--space-2); }
+  .a .passage { display: flex; flex-direction: column; gap: var(--space-12); padding-right: var(--space-6); border-right: var(--border-width) solid var(--border); }
+  .a .passage .meta { font-style: normal; font-family: var(--font-sans); }
+  .a .margin { display: flex; flex-direction: column; gap: var(--space-6); padding-top: var(--space-16); } /* each leader meets its marked line */
+  .a .margin .note { position: relative; }
+  .a .margin .note::before { content: ''; position: absolute; top: 22px; right: 100%; width: calc(var(--space-12) + var(--space-6) + 1px); height: 1px; background: var(--annotation); }
+  @media (max-width: 767px) {
+    .a .hero { grid-template-columns: minmax(0, 1fr); }
+    .a .passage { padding-right: 0; border-right: 0; }
+    .a .margin { padding-top: 0; gap: var(--space-8); }
+    .a .margin .note::before { top: auto; bottom: 100%; right: auto; left: var(--space-6); width: 1px; height: var(--space-6); }
+  }
+
+  /* ---------- B. Timeline: every note belongs to a moment in the audio. ---------- */
+  .bdir .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-8) var(--space-12); align-items: end; }
+  .bdir .hero__intro { display: flex; flex-direction: column; gap: var(--space-4); }
+  .bdir .hero__intro .button { align-self: flex-start; margin-top: var(--space-2); }
+  .bdir .strip { grid-column: 1 / -1; margin-top: var(--space-12); }
+  .bdir .track { position: relative; height: 2px; background: var(--border); margin: var(--space-8) 0 var(--space-6); }
+  .bdir .tick { position: absolute; top: -9px; width: 2px; height: 20px; background: var(--annotation); }
+  .bdir .at { position: absolute; top: -34px; transform: translateX(-50%); font-size: var(--text-xs); color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bdir .tick--lower { background: none; border-left: 2px dashed var(--annotation); }
+  .bdir .moments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); }
+  .bdir .moment { text-align: center; align-items: center; }
+  .bdir .moment > .meta { display: none; } /* the marker above already gives the time */
+  .bdir .moment::before { content: ''; width: 1px; height: var(--space-6); background: var(--annotation); }
+  .bdir .jump { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; padding: 0 var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); font-size: var(--text-sm); font-weight: var(--weight-medium); text-decoration: none; }
+  @media (max-width: 767px) { .bdir .moments { grid-template-columns: minmax(0, 1fr); } .bdir .moment { text-align: left; align-items: flex-start; } .bdir .moment > .meta { display: block; } .bdir .moment::before { display: none; } .bdir .track, .bdir .ends { display: none; } }
+  .bdir .moment { display: flex; flex-direction: column; gap: var(--space-3); }
+  .bdir .moment .words { font-size: var(--text-base); }
+  .bdir .ends { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  @media (max-width: 767px) { .bdir .hero { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---------- C. On the video: the product's own moment, the B and its note over a player, the words marked beneath. ---------- */
+  .c .hero { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: var(--space-8) var(--space-12); align-items: start; }
+  .c .hero__intro { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-8); }
+  .c .hero__intro .button { align-self: flex-start; margin-top: var(--space-2); }
+  .c .stage { display: flex; flex-direction: column; gap: var(--space-4); }
+  .c .player .note { position: absolute; top: calc(var(--space-4) + 52px); right: var(--space-4); width: min(300px, calc(100% - 2 * var(--space-4))); box-shadow: var(--callout-shadow); }
+  .c .caption { display: flex; gap: var(--space-4); align-items: baseline; }
+  .c .caption .meta { flex: none; }
+  @media (max-width: 1023px) { .c .hero { grid-template-columns: minmax(0, 1fr); } .c .hero__intro { padding-top: 0; } }
+  @media (max-width: 520px) {
+    .c .player { aspect-ratio: auto; display: flex; flex-direction: column; }
+    .c .player__frame { aspect-ratio: 16 / 9; }
+    .c .player__bar { position: static; }
+    .c .player .note { position: static; width: auto; margin: 0 var(--space-3) var(--space-3); box-shadow: none; order: 3; }
+  }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- A. Manuscript -->
+<div class="board a" id="a" hidden>
+  <div class="wrap">
+    <p class="board__label"><strong>A. Manuscript.</strong> The page is an annotated text: the speaker's words in a column, Bluff's notes in the margin, joined to the marked words by a fine ochre leader. Closest to the editor's-margin idea; text-led and calm.</p>
+    <header class="site-header"><a class="wordmark" href="#">Bluff</a><nav class="nav" aria-label="Main"><a href="#">How it works</a><a href="#">Pricing</a><a href="#">Log in</a></nav></header>
+    <main>
+      <section class="hero" aria-labelledby="a-title">
+        <div class="hero__intro">
+          <h1 id="a-title">Notes in the margin of every argument you hear.</h1>
+          <p class="lede">Bluff listens to the tab you choose. When a step in the reasoning may be weak, it marks the words and writes a short note beside them. It suggests; you decide.</p>
+          <a class="button" href="#">Add Bluff to Chrome</a>
+        </div>
+        <div class="passage">
+          <p class="meta num">Council debate, 12:02</p>
+          <p class="words">“We can keep patching the old bridge for another ten years, or we can watch this town fall apart. <span class="mark">Those are the only two choices</span> in front of us tonight.”</p>
+          <p class="words">“And my colleague's plan? <span class="mark">So they want every car off the road by next summer.</span> I don't think people here will accept that.”</p>
+        </div>
+        <div class="margin">
+          <aside class="note"><p class="note__kind">Possible false dilemma</p><p class="note__reason">Only two options are offered. Mending the bridge or running more buses might also be possible.</p><p class="meta">Fairly sure, 86% <span aria-hidden="true">&nbsp;</span> 12:02</p></aside>
+          <aside class="note"><p class="note__kind">Possible straw man</p><p class="note__reason">This may answer a stronger claim than the one the colleague made.</p><p class="meta">Less sure, 74% <span aria-hidden="true">&nbsp;</span> 12:04</p></aside>
+        </div>
+      </section>
+      <div class="tail">
+        <section aria-labelledby="a-price"><h2 id="a-price">One plan</h2><div class="pricing" style="margin-top:var(--space-4)"><p><span class="price num" data-draft="pricing">£6.99</span> <span class="muted note-size">a month</span></p><ul><li>Up to 20 hours of listening a month</li><li>Notes explained, and a breakdown after</li><li>Cancel any time</li></ul></div></section>
+        <section class="panel" aria-label="Side panel">
+          <div class="panel__head"><span class="wordmark" style="font-size:var(--text-base)">Bluff</span><a href="#">Settings</a></div>
+          <p class="status"><span class="dot"></span>Listening <span class="num muted" style="font-weight:var(--weight-normal)">12:04</span></p>
+          <aside class="note"><p class="note__kind">Possible straw man</p><p class="words" style="font-size:var(--text-base)">“So they want every car off the road by next summer.”</p><p class="meta">At 12:04 in the video · Less sure · 74%</p></aside>
+          <div class="panel__foot"><span class="muted">Signed in as you@example.com</span><span><a href="#">Account</a>&ensp;<a href="#">Sign out</a></span></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- B. Timeline -->
+<div class="board bdir" id="b" hidden>
+  <div class="wrap">
+    <p class="board__label"><strong>B. Timeline.</strong> The notes are laid along the session, each hanging from its moment, so the brand is "a second listen". It stresses going back to the exact words (Jump), and suits the breakdown after a session.</p>
+    <header class="site-header"><a class="wordmark" href="#">Bluff</a><nav class="nav" aria-label="Main"><a href="#">How it works</a><a href="#">Pricing</a><a href="#">Log in</a></nav></header>
+    <main>
+      <section class="hero" aria-labelledby="b-title">
+        <div class="hero__intro">
+          <h1 id="b-title">Go back to the exact words.</h1>
+          <p class="lede">Bluff listens with you and notes possible fallacies at the moment they're spoken. Afterwards, every note takes you back to the words, so you can listen again and decide for yourself.</p>
+          <a class="button" href="#">Add Bluff to Chrome</a>
+        </div>
+        <aside class="note" style="align-self:end"><p class="note__kind">Possible straw man</p><p class="note__reason">This may answer a stronger claim than the one actually made. Listen to what was said, then decide.</p><p class="meta">Fairly sure, 86% <span aria-hidden="true">&nbsp;</span> 15:00</p><a class="jump" href="#">Jump back to 15:00</a></aside>
+        <div class="strip" aria-label="A session of 18 minutes with three notes">
+          <div class="track"><span class="tick" style="left:16.6%"></span><span class="at" style="left:16.6%">3:00</span><span class="tick tick--lower" style="left:50%"></span><span class="at" style="left:50%">9:00</span><span class="tick" style="left:83.3%"></span><span class="at" style="left:83.3%">15:00</span></div>
+          <div class="ends"><span>0:00</span><span>18:00</span></div>
+          <div class="moments" style="margin-top:var(--space-6)">
+            <div class="moment"><p class="meta">3:00</p><p class="words">“Everyone I've spoken to in Leeds <span class="mark">hates this scheme</span>.”</p><p class="note__kind">Possible hasty generalisation</p></div>
+            <div class="moment"><p class="meta">9:00</p><p class="words">“<span class="mark">So you can ignore his budget</span>.”</p><p class="note__kind">Possible ad hominem</p></div>
+            <div class="moment"><p class="meta">15:00</p><p class="words">“<span class="mark">They want every car off the road</span> by next summer.”</p><p class="note__kind">Possible straw man</p></div>
+          </div>
+        </div>
+      </section>
+      <div class="tail">
+        <section aria-labelledby="b-price"><h2 id="b-price">One plan</h2><div class="pricing" style="margin-top:var(--space-4)"><p><span class="price num" data-draft="pricing">£6.99</span> <span class="muted note-size">a month</span></p><ul><li>Up to 20 hours of listening a month</li><li>Every note kept to the end of the session</li><li>Cancel any time</li></ul></div></section>
+        <section class="panel" aria-label="Side panel">
+          <div class="panel__head"><span class="wordmark" style="font-size:var(--text-base)">Bluff</span><a href="#">Settings</a></div>
+          <p class="status"><span class="dot"></span>Listening <span class="num muted" style="font-weight:var(--weight-normal)">15:10</span></p>
+          <aside class="note"><p class="note__kind">Possible straw man</p><p class="meta">At 15:00 in the video · Fairly sure · 86%</p></aside>
+          <aside class="note"><p class="note__kind">Possible ad hominem</p><p class="meta">At 9:00 in the video · Less sure · 74%</p></aside>
+          <div class="panel__foot"><span class="muted">Signed in as you@example.com</span><span><a href="#">Account</a>&ensp;<a href="#">Sign out</a></span></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- C. On the video -->
+<div class="board c" id="c" hidden>
+  <div class="wrap">
+    <p class="board__label"><strong>C. On the video.</strong> The brand is the product's own moment: the B and its note over the player, and the line just spoken marked beneath it. The most literal and the easiest to understand at a glance; the demo recording (P4-04) slots straight in.</p>
+    <header class="site-header"><a class="wordmark" href="#">Bluff</a><nav class="nav" aria-label="Main"><a href="#">How it works</a><a href="#">Pricing</a><a href="#">Log in</a></nav></header>
+    <main>
+      <section class="hero" aria-labelledby="c-title">
+        <div class="hero__intro">
+          <h1 id="c-title">A quiet note, right when it matters.</h1>
+          <p class="lede">While you watch, Bluff marks the words that may hide a weak step in the argument, with one plain reason. No scores, no verdicts on the speaker.</p>
+          <a class="button" href="#">Add Bluff to Chrome</a>
+        </div>
+        <div class="stage">
+          <div class="player" aria-label="A video playing, with Bluff's B and a note over it">
+            <div class="player__frame"></div>
+            <div class="b" aria-hidden="true">B<span class="count">1</span></div>
+            <aside class="note"><p class="note__kind">Possible false dilemma</p><p class="note__reason">Only two options are offered, when others may exist.</p><p class="meta">Fairly sure, 86% <span aria-hidden="true">&nbsp;</span> 12:02</p></aside>
+            <div class="player__bar"><span>12:02</span><span class="player__track"></span><span>18:00</span></div>
+          </div>
+          <p class="caption"><span class="meta">12:02</span><span class="words">“We patch the old bridge, or <span class="mark">we watch this town fall apart</span>.”</span></p>
+        </div>
+      </section>
+      <div class="tail">
+        <section aria-labelledby="c-price"><h2 id="c-price">One plan</h2><div class="pricing" style="margin-top:var(--space-4)"><p><span class="price num" data-draft="pricing">£6.99</span> <span class="muted note-size">a month</span></p><ul><li>Up to 20 hours of listening a month</li><li>Works on any tab with sound</li><li>Cancel any time</li></ul></div></section>
+        <section class="panel" aria-label="Side panel">
+          <div class="panel__head"><span class="wordmark" style="font-size:var(--text-base)">Bluff</span><a href="#">Settings</a></div>
+          <p class="status"><span class="dot"></span>Listening <span class="num muted" style="font-weight:var(--weight-normal)">12:04</span></p>
+          <aside class="note"><p class="note__kind">Possible false dilemma</p><p class="words" style="font-size:var(--text-base)">“We patch the old bridge, or we watch this town fall apart.”</p><p class="meta">At 12:02 in the video · Fairly sure · 86%</p></aside>
+          <div class="panel__foot"><span class="muted">Signed in as you@example.com</span><span><a href="#">Account</a>&ensp;<a href="#">Sign out</a></span></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById(q.get('d') ?? 'a').hidden = false;
+  document.documentElement.classList.add(q.get('theme') === 'dark' ? 'dark' : 'light');
+</script>
+</body>
+</html>
