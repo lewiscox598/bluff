@@ -27,6 +27,14 @@ test('the test pass is never logged, and the options page never shows a saved pa
   assert.match(read('options.html'), /type="password"/);
 });
 
+test('the one keyboard shortcut is spot it first\'s, and it adds no permission (task P4-20d)', () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(manifest.commands, { 'mark-moment': { suggested_key: { default: 'Alt+Shift+B' }, description: 'Spot it first: mark a moment you think a step may be weak' } });
+  const background = fs.readFileSync(new URL('../extension/background.js', import.meta.url), 'utf8');
+  assert.match(background, /chrome\.commands\.onCommand\.addListener\(async \(command, tab\) => \{\n  if \(command !== 'mark-moment'\) return;/);
+  assert.match(background, /chrome\.runtime\.sendMessage\(\{ target: 'panel', type: 'spot-mark', tabId \}\)/, 'only to the panel, nothing else');
+});
+
 test('the manifest asks for exactly the planned permissions and no host access', () => {
   const manifest = JSON.parse(read('manifest.json'));
   assert.deepEqual(manifest.permissions, ['tabCapture', 'offscreen', 'activeTab', 'scripting', 'identity', 'storage', 'sidePanel']);

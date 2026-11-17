@@ -371,6 +371,20 @@ function draw() {
 
 // --- Spot it first and your patterns (task P4-20) ---
 
+// A mark at this moment, from the button or the keyboard shortcut (task P4-20d). The shortcut leaves the focus
+// where it is (the person may be in the video); the button keeps it on itself.
+function markMoment(fromButton) {
+  if (!spot.on || current?.view !== 'listening') return;
+  const id = spot.nextMark;
+  spot.nextMark += 1;
+  spot.marks.push({ id, at: elapsed, kind: null });
+  spot.picking = id;
+  spot.note = `Marked at ${clock(elapsed)}. Which kind, if you know?`;
+  setTimeout(() => { if (spot.picking === id) { spot.picking = null; draw(); } }, KIND_WINDOW_S * 1000);
+  if (fromButton) focusAfterDraw = '#spot .spot__mark';
+  draw();
+}
+
 function drawSpot() {
   const listening = current?.view === 'listening';
   $('spot').hidden = !(spot.on && listening);
@@ -378,16 +392,8 @@ function drawSpot() {
   if (spot.on && listening) {
     const mark = element('button', 'button button--outline spot__mark', 'I heard one');
     mark.type = 'button';
-    mark.addEventListener('click', () => {
-      const id = spot.nextMark;
-      spot.nextMark += 1;
-      spot.marks.push({ id, at: elapsed, kind: null });
-      spot.picking = id;
-      spot.note = `Marked at ${clock(elapsed)}. Which kind, if you know?`;
-      setTimeout(() => { if (spot.picking === id) { spot.picking = null; draw(); } }, KIND_WINDOW_S * 1000);
-      focusAfterDraw = '#spot .spot__mark';
-      draw();
-    });
+    mark.setAttribute('aria-keyshortcuts', 'Alt+Shift+B');
+    mark.addEventListener('click', () => markMoment(true));
     const note = element('p', 'spot__note', spot.note);
     note.setAttribute('role', 'status');
     const parts = [mark, note];
@@ -650,6 +656,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'flag-times') { flags = flags.map((f) => (f.id === message.id ? { ...f, sinceStart: message.sinceStart } : f)); draw(); }
   if (message.type === 'flag-video') { flags = setVideo(flags, message.id, message.video); draw(); }
   if (message.type === 'retract') { flags = retract(flags, message.id); draw(); }
+  if (message.type === 'spot-mark') markMoment(false);
   // The page's B wants a flag explained after listening has stopped: this panel holds the flags.
   if (message.type === 'explain-request') {
     const flag = flags.find((f) => f.id === message.id);

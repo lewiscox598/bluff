@@ -57,6 +57,8 @@ export const PANEL_STUB = `(() => {
   let state = states[scenario] ?? (scenario === 'explain' ? states.flags : ['signed-out', 'ready-no-email'].includes(scenario) ? states.ready : states.stopped);
   window.__bluffEnd = (next) => { state = next; listeners.forEach((l) => l({ target: 'panel', type: 'changed', tabId: 1 })); };
   window.__bluffStates = states;
+  // A message from the service worker to this tab's panel (for example spot it first's shortcut).
+  window.__bluffMessage = (message) => listeners.forEach((l) => l({ target: 'panel', tabId: 1, ...message }, {}, () => {}));
   Object.defineProperty(window, 'chrome', { value: {
     runtime: {
       sendMessage: async (m) => (m.type === 'state' ? { ...state, tab: ${JSON.stringify(TAB)} } : m.type === 'explain' ? { text: explain[m.id], fair: fair[m.id][0], question: fair[m.id][1] } : {}),

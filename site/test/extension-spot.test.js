@@ -139,3 +139,19 @@ test('mark moments by keyboard, compare after listening, keep only counts, and c
   assert.ok(await until("document.querySelector('.patterns__line')?.textContent.startsWith('Nothing yet')"));
   assert.deepEqual(browser.errors, []);
 });
+
+test('the keyboard shortcut marks the moment, leaves the focus where it is, and does nothing while off (task P4-20d)', { skip: browserMissing }, async () => {
+  await open(true);
+  await at('{ ...__bluffStates.listening, elapsed: 125 }');
+  await value("document.getElementById('stop').focus()");
+  await value("__bluffMessage({ type: 'spot-mark' })");
+  assert.ok(await until("document.querySelector('.spot__note')?.textContent === 'Marked at 2:05. Which kind, if you know?'"));
+  assert.equal(await value('document.activeElement.id'), 'stop', 'the focus stays put');
+  assert.equal(await value("document.querySelector('.spot__mark').getAttribute('aria-keyshortcuts')"), 'Alt+Shift+B');
+
+  await open(false);
+  await at('{ ...__bluffStates.listening, elapsed: 125 }');
+  await value("__bluffMessage({ type: 'spot-mark' })");
+  await wait(300);
+  assert.equal(await value("document.querySelectorAll('.spot__note').length"), 0, 'off: nothing happens');
+});

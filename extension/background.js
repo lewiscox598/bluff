@@ -255,6 +255,14 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
+// Spot it first's keyboard shortcut (task P4-20d; manifest "commands"): passed to that tab's side panel, which
+// marks the moment only if spot it first is on and it is listening. Nothing else is done with it.
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== 'mark-moment') return;
+  const tabId = tab?.id ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+  if (typeof tabId === 'number') chrome.runtime.sendMessage({ target: 'panel', type: 'spot-mark', tabId }).catch(() => {});
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.target !== 'background') return false;
 
