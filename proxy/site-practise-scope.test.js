@@ -75,3 +75,13 @@ test('without its companion, entra-setup.sh, it stops first, says to upload it, 
   rmSync(dir, { recursive: true, force: true });
   rmSync(bin, { recursive: true, force: true });
 });
+
+test('when signed in to another tenant, it offers the device-code sign-in to the right one, then checks again', () => {
+  assert.match(source, /az login --tenant "\$TENANT_ARG" --allow-no-subscriptions --use-device-code --output none \|\| stop 'az login did not complete\. Nothing was changed\.'/);
+  const order = ['az account show --query tenantId', 'az login --tenant', "TENANT_ID=$(graph GET", 'case "$TENANT_ARG" in "$TENANT_ID"|"$DOMAIN")', 'Type yes to continue'];
+  const at = order.map((s) => source.indexOf(s));
+  assert.ok(at.every((i) => i > 0) && at.every((i, n) => n === 0 || i > at[n - 1]), 'sign in, then read the tenant, then check it, then ask');
+  const run = dryRun(['bluffauth.onmicrosoft.com', ORIGIN]);
+  assert.match(run.stderr, /DRY RUN: az login --tenant 'bluffauth\.onmicrosoft\.com' --allow-no-subscriptions --use-device-code --output none \(if not already in it\)/);
+  assert.equal(run.called, '');
+});

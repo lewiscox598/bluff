@@ -47,14 +47,28 @@ fi
 ENTRA_SETUP_FUNCTIONS_ONLY=1 source "$COMPANION" "$TENANT_ARG"
 STEP='starting'
 
-# 1. Signed in to the Bluff tenant, and the person says it is the right one.
-STEP='1. check the tenant'
+# 1. Signed in to the Bluff tenant (signing in with a device code if not, as entra-setup.sh does), and the
+# person says it is the right one.
+STEP='1. sign in to the Bluff tenant'
 if [ -n "$DRY_RUN" ]; then
   echo "DRY RUN: az account show --query tenantId --output tsv" >&2
+  echo "DRY RUN: az login --tenant '$TENANT_ARG' --allow-no-subscriptions --use-device-code --output none (if not already in it)" >&2
 else
   current=$(az account show --query tenantId --output tsv 2>/dev/null || true)
-  [ -n "$current" ] || stop "Not signed in. Run: az login --tenant '$TENANT_ARG' --allow-no-subscriptions --use-device-code"
+  inside=''
+  if [ "$current" = "$TENANT_ARG" ]; then
+    inside=yes
+  elif [ -n "$current" ]; then
+    # The argument may be a domain: ask Graph for this tenant's domains.
+    domains=$(az rest --method GET --uri "$GRAPH/organization?\$select=verifiedDomains" --query 'value[0].verifiedDomains[].name' --output tsv 2>/dev/null || true)
+    for d in $domains; do [ "$d" = "$TENANT_ARG" ] && inside=yes; done
+  fi
+  if [ -z "$inside" ]; then
+    echo "Signing in to $TENANT_ARG. Follow the device-code instructions below, as the account that created the tenant."
+    az login --tenant "$TENANT_ARG" --allow-no-subscriptions --use-device-code --output none || stop 'az login did not complete. Nothing was changed.'
+  fi
 fi
+STEP='1. check the tenant'
 TENANT_ID=$(graph GET "/organization?\$select=id" '' 'value[0].id')
 DOMAIN=$(graph GET "/organization?\$select=verifiedDomains" '' 'value[0].verifiedDomains[?isInitial].name | [0]')
 if [ -z "$DRY_RUN" ]; then
