@@ -34,11 +34,11 @@ test('deploy.sh sets the fair version (task P4-18) from a variable at its top, o
   assert.doesNotMatch(source, /BLUFF_FAIR=\$\(ref /, 'not a Key Vault reference');
 });
 
-test('deploy.sh and deploy-site.sh keep practise mode (task P4-21) off together, and the origin is one the API accepts', async () => {
+test('deploy.sh and deploy-site.sh switch practise mode (task P4-21) on together, and the origin is one the API accepts', async () => {
   const { siteOrigin } = await import('./api.js');
   const site = readFileSync(new URL('../infra/deploy-site.sh', import.meta.url), 'utf8');
-  assert.equal(source.match(/^PRACTISE=(\w+)$/m)?.[1], 'off', 'deploy.sh: off until the notice is signed off');
-  assert.equal(site.match(/^PRACTISE=(\w+)$/m)?.[1], 'off', 'deploy-site.sh: off too');
+  assert.equal(source.match(/^PRACTISE=(\w+)$/m)?.[1], 'on', 'deploy.sh: on since Lewis ran the tenant script (2026-11-17)');
+  assert.equal(site.match(/^PRACTISE=(\w+)$/m)?.[1], 'on', 'deploy-site.sh: on too');
   assert.match(source, /SITE_ORIGIN=""\n\{ \[ "\$PRACTISE" = on \] \|\| \[ "\$WEBAPP" = on \]; \} && SITE_ORIGIN="https:\/\/bluff-site-\$SUFFIX\.azurewebsites\.net"/, 'the origin only when on');
   assert.match(source, /"BLUFF_SITE_ORIGIN=\$SITE_ORIGIN" \\/);
   assert.match(source, /--query "\[\?name=='BLUFF_SITE_ORIGIN'\]\.\[name, value\]"/);
@@ -64,10 +64,10 @@ test('deploy.sh sets the other kinds of note (task P4-22), none for now, and rea
   assert.match(source, /STOP: the app's \$name is/);
 });
 
-test('the web app (task P4-09) is off in both scripts, and the website origin follows practise or the web app', () => {
+test('the web app (task P4-09) is on in both scripts, and the website origin follows practise or the web app', () => {
   const site = readFileSync(new URL('../infra/deploy-site.sh', import.meta.url), 'utf8');
-  assert.equal(source.match(/^WEBAPP=(\w+)$/m)?.[1], 'off');
-  assert.equal(site.match(/^WEBAPP=(\w+)$/m)?.[1], 'off');
+  assert.equal(source.match(/^WEBAPP=(\w+)$/m)?.[1], 'on');
+  assert.equal(site.match(/^WEBAPP=(\w+)$/m)?.[1], 'on');
   assert.match(source, /\{ \[ "\$PRACTISE" = on \] \|\| \[ "\$WEBAPP" = on \]; \} && SITE_ORIGIN=/);
   assert.match(source, /"BLUFF_WEBAPP=\$WEBAPP" \\/);
   assert.match(source, /"BLUFF_MAP:\$MAP" "BLUFF_WEBAPP:\$WEBAPP"; do/, 'read back');

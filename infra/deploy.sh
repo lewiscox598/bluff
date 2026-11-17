@@ -44,11 +44,11 @@ FAIR=on
 # Practise mode (task P4-21): on or off. On, the API also accepts the website's origin, for practise
 # connections only (BLUFF_SITE_ORIGIN); off, only the extension may connect. Off until Lewis and the solicitor
 # sign off its notice; then PRACTISE=on here and in infra/deploy-site.sh, and run both.
-PRACTISE=off
+PRACTISE=on
 
 # The web app (task P4-09): on or off. On, the website may also listen and review (by token); off, as before.
 # Set the same in infra/deploy-site.sh.
-WEBAPP=off
+WEBAPP=on
 
 # Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), by family: dodging, tactics, unsupported, loaded,
 # comma-separated. Empty: none, as before. Each family is switched on only after it is measured and Lewis approves

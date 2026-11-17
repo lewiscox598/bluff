@@ -43,10 +43,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RESOURCE_GROUP=rg-bluff
 # Practise mode (task P4-21): on or off. Off until Lewis and the solicitor sign off its notice; then
 # PRACTISE=on here and in infra/deploy.sh, and run both. Off, /practise and its routes answer 404.
-PRACTISE=off
+PRACTISE=on
 
 # The web app (task P4-09): on or off, as in infra/deploy.sh. Off, /listen answers 404.
-WEBAPP=off
+WEBAPP=on
 
 DRY_RUN=${DRY_RUN:-}
 PACKAGE_ONLY=${PACKAGE_ONLY:-}
