@@ -89,7 +89,8 @@ export function ListenApp({ apiUrl, csrf }) {
     track.addEventListener?.('ended', () => stop());
     const ws = new WebSocket(apiUrl);
     run.current.ws = ws;
-    ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'auth', token: t })));
+    // The microphone has its own notice and consent version (MIC_CONSENT_VERSION): the API asks for it.
+    ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'auth', token: t, ...(kind === 'mic' ? { source: 'mic' } : {}) })));
     ws.addEventListener('message', ({ data }) => {
       if (typeof data !== 'string') return;
       let m;
@@ -251,9 +252,19 @@ export function ListenApp({ apiUrl, csrf }) {
       {step === 'notice' && (
         <section className="card listen__notice" aria-labelledby="notice-heading">
           <h2 id="notice-heading">Before you start</h2>
-          {/* DRAFT WORDING for Lewis: the extension's consent notice, word for word (one CONSENT_VERSION). */}
-          <p data-draft="legal">While Bluff is listening, the audio of the tab is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
-          <p data-draft="legal">The audio can include other people’s voices, such as the speakers in a video. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+          {source === 'mic' ? (
+            <>
+              {/* DRAFT WORDING for Lewis and the solicitor: the microphone's own notice (MIC_CONSENT_VERSION; decision 4). */}
+              <p data-draft="legal" className="listen__mic-notice">While Bluff is listening, the sound your microphone picks up is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
+              <p data-draft="legal">The microphone picks up everyone nearby, not only the sound you want Bluff to hear. Use it only for sound playing near you, such as a TV or radio, and only where the people near you know Bluff is listening. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+            </>
+          ) : (
+            <>
+              {/* DRAFT WORDING for Lewis: the extension's consent notice, word for word (one CONSENT_VERSION). */}
+              <p data-draft="legal">While Bluff is listening, the audio of the tab is sent to ElevenLabs to be transcribed, and the transcript to Anthropic to look for possible fallacies. Both are US companies.</p>
+              <p data-draft="legal">The audio can include other people’s voices, such as the speakers in a video. On Bluff’s current plan, ElevenLabs keeps the audio and transcripts. Bluff itself does not store them.</p>
+            </>
+          )}
           <div className="listen__actions">
             <button type="button" className="button listen__accept" onClick={accept}>I understand</button>
             <button type="button" className="button button--quiet" onClick={decline}>Not now</button>

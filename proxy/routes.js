@@ -11,7 +11,7 @@ export const HTTP_ROUTES = [
 ];
 // Websocket messages, on the one upgrade path. The first must be auth; the rest act for that connection's user.
 export const WS_MESSAGES = [
-  { type: 'auth', user: 'the verified token (entra:<oid>) or the test pass', reads: ['token', 'pass', 'mode'] },
+  { type: 'auth', user: 'the verified token (entra:<oid>) or the test pass', reads: ['token', 'pass', 'mode', 'source'] },
   { type: 'consent', user: 'the connection', reads: ['version'] },
   { type: 'frame', user: 'the connection', reads: ['n', 'at'] },
   { type: 'rendered', user: 'the connection', reads: ['id', 'receivedAt', 'renderedAt'] },

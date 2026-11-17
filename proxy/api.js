@@ -28,6 +28,9 @@
 // this mode, unless the web app is on (task P4-09, BLUFF_WEBAPP=on, createApi's webapp): then it may also open
 // listening and review connections, still by token only. The extension's origin is unchanged in every way.
 //
+// The microphone (task P4-10): {type:'auth', token, source:'mic'} from the website, on a listening connection
+// only, is the web app's microphone fallback; it needs its own notice (MIC_CONSENT_VERSION), never the tab one.
+//
 // Review (task P3-12b): {type:'auth', pass, mode:'review'} opens a review connection instead, for the side
 // panel's explanations and questions (review.js). It passes the same pass, entitlement and consent checks
 // but opens no Scribe session, counts no listening time and does not hold the account's one listening
@@ -35,7 +38,7 @@
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
+import { CONSENT_VERSION, MIC_CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
 import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
 import { REVIEW_ERRORS, createCallBudget, createReview } from './review.js';
 import { CLOCK_SKEW_SECONDS, TokenError } from './token.js';
@@ -402,6 +405,11 @@ export function createApi({
       if (message.mode === 'practise' && !fromSite) { state = 'closed'; return refuse(REFUSALS.badMessage); }
       if (fromSite && message.mode !== 'practise' && !webapp) { state = 'closed'; return refuse(REFUSALS.badMessage); }
       if (message.mode === 'practise') { practise = true; consentVersion = PRACTISE_CONSENT_VERSION; }
+      // The microphone: only from the website, only listening, and with its own notice.
+      if (message.source !== undefined) {
+        if (message.source !== 'mic' || !fromSite || message.mode !== undefined) { state = 'closed'; return refuse(REFUSALS.badMessage); }
+        consentVersion = MIC_CONSENT_VERSION;
+      }
       if (message.mode === 'review') return startReview(who, whoLabel);
       // One session per account: the first connection keeps it, and is held from here, so two sockets
       // that authenticate at the same moment cannot both get through the checks below.

@@ -8,3 +8,7 @@ export const CONSENT_VERSION = 'draft-2026-11-16';
 // Practise mode's own notice (task P4-21): the person's microphone, on the website. A separate version, so
 // accepting one notice never stands in for the other. "draft" until Lewis and the solicitor sign it off.
 export const PRACTISE_CONSENT_VERSION = 'practise-draft-2026-11-17';
+
+// The web app's microphone fallback (task P4-10; decision 4): sound playing near the person, through the
+// microphone, which picks up everyone nearby. Its own notice and version. "draft" until the solicitor signs it off.
+export const MIC_CONSENT_VERSION = 'mic-draft-2026-11-17';

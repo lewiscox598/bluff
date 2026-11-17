@@ -7,7 +7,7 @@ import test, { after, before } from 'node:test';
 import WebSocket from 'ws';
 import { PRACTISE_PROMPT, SYSTEM_PROMPT, analyse } from './analyser.js';
 import { EXTENSION_ORIGIN, createApi, createRateLimiter, siteOrigin } from './api.js';
-import { CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
+import { CONSENT_VERSION, MIC_CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
 import { explain, explainPrompt, fairWording } from './review.js';
 import { startSession } from './session.js';
 
@@ -185,5 +185,29 @@ test('with the web app on (task P4-09), the website may also listen and review b
     assert.equal(review.received[0].mode, 'review');
     assert.equal((await run(webUrl, SITE, [{ type: 'auth', pass: PASS }])).code, 4401, 'never the test pass from the website');
     assert.equal((await run(webUrl, EXTENSION_ORIGIN, [token('practise')])).code, 4400, 'practise still only from the website');
+  } finally { web.close(); }
+});
+
+test('the web app\'s microphone needs its own notice, never the tab one, and only the website may ask for it', async () => {
+  const web = makeServer({ webapp: true });
+  const webUrl = await listen(web);
+  const mic = { type: 'auth', token: 'x.y.z', source: 'mic' };
+  try {
+    consents.asked.length = 0; consents.recorded.length = 0; sessions.length = 0;
+    const result = await run(webUrl, SITE, [mic, { type: 'consent', version: MIC_CONSENT_VERSION }]);
+    assert.deepEqual(result.received.map((m) => m.consent), [{ version: MIC_CONSENT_VERSION, recorded: false }, { version: MIC_CONSENT_VERSION, recorded: true }]);
+    assert.deepEqual(consents.asked, [MIC_CONSENT_VERSION], 'the tab notice is not asked for');
+    assert.equal(sessions.length, 1);
+    consents.recorded.length = 0;
+    consents.recorded.push(CONSENT_VERSION); // the tab notice accepted does not stand in for the microphone's
+    assert.equal((await run(webUrl, SITE, [mic, { type: 'consent', version: CONSENT_VERSION }])).code, 4412);
+    for (const [what, origin, message] of [
+      ['from the extension', EXTENSION_ORIGIN, mic],
+      ['on a practise connection', SITE, { ...mic, mode: 'practise' }],
+      ['on a review connection', SITE, { ...mic, mode: 'review' }],
+      ['an unknown source', SITE, { ...mic, source: 'radio' }],
+    ]) assert.equal((await run(webUrl, origin, [message])).code, 4400, what);
+    assert.notEqual(MIC_CONSENT_VERSION, CONSENT_VERSION);
+    assert.notEqual(MIC_CONSENT_VERSION, PRACTISE_CONSENT_VERSION);
   } finally { web.close(); }
 });

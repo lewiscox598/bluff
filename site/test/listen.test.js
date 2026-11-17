@@ -170,6 +170,13 @@ test('the microphone fallback hears the sound as it plays', { skip: browserMissi
   assert.ok(await until('window.__asked.user.length === 1'));
   assert.deepEqual(await value('window.__asked.user[0]'), { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   assert.equal(await value('window.__asked.display'), 0);
+  // Its own notice, with the microphone's version from the API (never the tab's).
+  assert.ok(await until("document.querySelector('.listen__mic-notice')"), 'the microphone notice');
+  const notice = await value("document.querySelector('.listen__notice').textContent");
+  assert.match(notice, /the sound your microphone picks up is sent to ElevenLabs to be transcribed, and the transcript to Anthropic/);
+  assert.match(notice, /The microphone picks up everyone nearby[\s\S]*only where the people near you know Bluff is listening/);
+  assert.match(notice, /\(version mic-draft-2026-11-17\)/);
+  assert.doesNotMatch(notice, /the audio of the tab/);
 });
 
 test('the labels match the extension\'s, and the notice is the extension\'s, word for word', () => {
@@ -183,5 +190,6 @@ test('the labels match the extension\'s, and the notice is the extension\'s, wor
   const notice = [...consent.matchAll(/<p class="copy" data-draft="legal">([^<]+)<\/p>/g)].map((m) => m[1]);
   assert.equal(notice.length, 2);
   for (const p of notice) assert.ok(page.includes(`<p data-draft="legal">${p}</p>`), p.slice(0, 40));
+  assert.match(page, /DRAFT WORDING for Lewis and the solicitor: the microphone's own notice \(MIC_CONSENT_VERSION; decision 4\)/);
   assert.equal(typeof CONSENT_VERSION, 'string');
 });
