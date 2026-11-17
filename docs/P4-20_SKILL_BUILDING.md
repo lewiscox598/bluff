@@ -106,3 +106,8 @@ run and changes no processor.
 ## Cost
 
 Nothing per use: no model call, no server storage, no new processor. Build time about three to four days.
+
+## Status (2026-11-17)
+
+P4-20a, b, c and e are built behind `spotItFirst` (off), with the recommended defaults: marking moments, no
+points or badges, 12 weeks. P4-20d (the keyboard shortcut) waits for Lewis's decision; the manifest is unchanged.

@@ -60,6 +60,8 @@
       <p class="tab__host"></p>
     </div>
     <button class="button button--primary" id="stop" type="button"><span class="button__stop"></span>Stop listening</button>
+    <!-- Spot it first (task P4-20): shown only with spotItFirst on. -->
+    <div class="spot" id="spot" hidden></div>
   </div>
 
   <div class="panel__body" id="stopped" hidden>
@@ -67,6 +69,7 @@
     <button class="button button--primary" id="breakdown" type="button">Let’s break it down</button>
     <button class="button button--outline" id="restart" type="button">Start listening again</button>
     <p class="note">These flags stay here until you close the panel. Bluff does not save them.</p>
+    <p class="spot-link" id="patterns-link-stopped" hidden><button class="text-button" type="button" data-open-patterns>Your patterns</button></p>
   </div>
 
   <div class="panel__body" id="refusal" hidden>
@@ -87,6 +90,15 @@
     <p class="note">This shows when the page in this tab has changed since you last clicked the icon.</p>
   </div>
 
+  <!-- Your patterns (task P4-20): counts kept on this computer only. -->
+  <div class="panel__body" id="patterns-view" hidden>
+    <p class="back"><button class="text-button" id="patterns-back" type="button">‹ Back</button></p>
+    <h1 class="heading">Your patterns</h1>
+    <p class="note">Which kinds of weak step you marked before Bluff’s note came, over the last 12 weeks. Kept on this computer only; Bluff never sends them anywhere.</p>
+    <ul class="patterns" id="patterns-list"></ul>
+    <div class="patterns__actions" id="patterns-actions"></div>
+  </div>
+
   <!-- Let's break it down (task P3-12b; design 09 states i, j, j1, j2). -->
   <div class="panel__body" id="breakdown-view" hidden>
     <p class="back"><button class="text-button" id="back" type="button">‹ Back to the flags</button></p>
@@ -94,6 +106,7 @@
     <p class="note" id="breakdown-line"></p>
     <div class="overall"><p class="copy" id="overall" aria-live="polite"></p></div>
     <div id="summary-share"></div>
+    <div id="spot-compare"></div>
     <div id="groups"></div>
     <div class="chat">
       <div class="flags__header">

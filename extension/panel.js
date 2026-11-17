@@ -13,6 +13,7 @@ import {
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
+import { FALLACY_NAMES, KIND_WINDOW_S, compareLines, matchMarks, patternLines, recordSession, roll } from './spot.js';
 import { SHARE_DEFAULTS, cardParts, cardText, drawCard, drawSummary, summaryParts, summaryText } from './share.js';
 import { signIn, signOut } from './sign-in.js';
 import { RETRY_MS, authMessage, credentialFrom, needsRenewal } from './credentials.js';
@@ -56,6 +57,17 @@ let shareOn = false;
 chrome.storage.local.get('shareCards').then(({ shareCards }) => { shareOn = shareCards === true; draw(); });
 let share = { open: null, status: null, fallback: null };
 let focusAfterDraw = null; // a selector to focus once draw() has rebuilt the list
+// Spot it first (task P4-20): off unless chrome.storage.local spotItFirst is true. Marks live in memory for the
+// session; only the pattern counts are kept (spotPatterns), unless spotPatternsOff.
+let spot = { on: false, patternsOff: false, marks: [], nextMark: 1, picking: null, note: '', recorded: false, view: 'listening', confirmClear: false };
+let patternsOpen = false;
+chrome.storage.local.get(['spotItFirst', 'spotPatternsOff']).then(({ spotItFirst, spotPatternsOff }) => {
+  spot.on = spotItFirst === true;
+  spot.patternsOff = spotPatternsOff === true;
+  draw();
+});
+// Each flag notes when the panel first saw it: the end of the window a mark can match.
+const withArrival = (list) => list.map((f) => (f.arrivedAt === undefined ? { ...f, arrivedAt: f.sinceStart ?? elapsed } : f));
 let overall = { status: 'idle', text: '' };
 let chat = { log: [], questionsLeft: MAX_QUESTIONS, asking: false, problem: '' };
 
@@ -229,7 +241,7 @@ function flagItem(flag, newest) {
 
 function drawFlags() {
   const listening = current?.view === 'listening';
-  const show = ['listening', 'stopped', 'refusal'].includes(current?.view) && !breakdownOpen;
+  const show = ['listening', 'stopped', 'refusal'].includes(current?.view) && !breakdownOpen && !patternsOpen;
   $('flags-section').hidden = !show;
   $('flags-count').textContent = countLine(flags, listening);
   $('flags-empty').hidden = flags.length > 0 || !listening;
@@ -351,9 +363,113 @@ function drawBreakdown() {
 function draw() {
   drawFlags();
   drawBreakdown();
-  if (current?.view === 'stopped') $('stopped').hidden = breakdownOpen;
+  drawSpot();
+  if (current?.view === 'stopped') $('stopped').hidden = breakdownOpen || patternsOpen;
+  // The patterns view draws after reading storage, and moves the focus itself.
+  if (focusAfterDraw && !patternsOpen) { document.querySelector(focusAfterDraw)?.focus(); focusAfterDraw = null; }
+}
+
+// --- Spot it first and your patterns (task P4-20) ---
+
+function drawSpot() {
+  const listening = current?.view === 'listening';
+  $('spot').hidden = !(spot.on && listening);
+  $('patterns-link-stopped').hidden = !spot.on;
+  if (spot.on && listening) {
+    const mark = element('button', 'button button--outline spot__mark', 'I heard one');
+    mark.type = 'button';
+    mark.addEventListener('click', () => {
+      const id = spot.nextMark;
+      spot.nextMark += 1;
+      spot.marks.push({ id, at: elapsed, kind: null });
+      spot.picking = id;
+      spot.note = `Marked at ${clock(elapsed)}. Which kind, if you know?`;
+      setTimeout(() => { if (spot.picking === id) { spot.picking = null; draw(); } }, KIND_WINDOW_S * 1000);
+      focusAfterDraw = '#spot .spot__mark';
+      draw();
+    });
+    const note = element('p', 'spot__note', spot.note);
+    note.setAttribute('role', 'status');
+    const parts = [mark, note];
+    if (spot.picking !== null) {
+      const picker = element('div', 'spot__kinds');
+      picker.setAttribute('role', 'group');
+      picker.setAttribute('aria-label', 'Which kind of weak step, if you know');
+      const choose = (kind) => {
+        const m = spot.marks.find((x) => x.id === spot.picking);
+        if (m) m.kind = kind;
+        spot.note = kind ? `Marked at ${clock(m.at)}: possible ${kind}.` : `Marked at ${clock(m.at)}.`;
+        spot.picking = null;
+        focusAfterDraw = '#spot .spot__mark';
+        draw();
+      };
+      for (const name of [...FALLACY_NAMES, null]) {
+        const b = element('button', 'button button--outline button--small', name ?? 'Not sure');
+        b.type = 'button';
+        b.addEventListener('click', () => choose(name));
+        picker.append(b);
+      }
+      picker.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); choose(null); } });
+      parts.push(picker);
+    }
+    $('spot').replaceChildren(...parts);
+  }
+  // You and Bluff, after listening.
+  const compare = spot.on && breakdownOpen && spot.marks.length > 0;
+  $('spot-compare').replaceChildren();
+  if (compare) {
+    const lines = compareLines(matchMarks(spot.marks, flags), flags, spot.marks, clock);
+    const list = element('ul', 'spot__compare');
+    list.append(...lines.map((l) => element('li', `spot__line spot__line--${l.kind}`, l.text)));
+    $('spot-compare').append(element('h2', 'subheading', 'You and Bluff'), list);
+  }
+  // Your patterns.
+  $('patterns-view').hidden = !patternsOpen;
+  if (patternsOpen) drawPatterns();
+}
+
+// Records the session's counts once, when listening stops (unless patterns are off).
+async function recordPatterns() {
+  if (!spot.on || spot.patternsOff || spot.recorded) return;
+  spot.recorded = true;
+  const { spotPatterns } = await chrome.storage.local.get('spotPatterns');
+  const next = recordSession(spotPatterns, matchMarks(spot.marks, flags), flags, Date.now());
+  await chrome.storage.local.set({ spotPatterns: next });
+}
+
+async function drawPatterns() {
+  const { spotPatterns } = await chrome.storage.local.get('spotPatterns');
+  const lines = spot.patternsOff ? [] : patternLines(roll(spotPatterns, Date.now()));
+  $('patterns-list').replaceChildren(...(spot.patternsOff
+    ? [element('li', 'patterns__line', 'Patterns are off: nothing is being kept.')]
+    : lines.length ? lines.map((l) => element('li', 'patterns__line', l.text))
+      : [element('li', 'patterns__line', 'Nothing yet. Press “I heard one” while you listen, and your patterns build up here.')]));
+  const button = (text, run, primary = false) => {
+    const b = element('button', `button ${primary ? 'button--primary' : 'button--outline'} button--small`, text);
+    b.type = 'button';
+    b.addEventListener('click', run);
+    return b;
+  };
+  const actions = spot.confirmClear
+    ? [element('p', 'patterns__confirm', 'Clear every count? This cannot be undone.'),
+      button('Yes, clear them', async () => { await chrome.storage.local.remove('spotPatterns'); spot.confirmClear = false; focusAfterDraw = '#patterns-back'; draw(); }, true),
+      button('Keep them', () => { spot.confirmClear = false; focusAfterDraw = '#patterns-actions button'; draw(); })]
+    : [button('Clear my patterns', () => { spot.confirmClear = true; focusAfterDraw = '#patterns-actions button:last-of-type'; draw(); }),
+      button(spot.patternsOff ? 'Keep my patterns' : 'Stop keeping patterns', async () => {
+        spot.patternsOff = !spot.patternsOff;
+        await chrome.storage.local.set({ spotPatternsOff: spot.patternsOff });
+        if (spot.patternsOff) await chrome.storage.local.remove('spotPatterns');
+        focusAfterDraw = '#patterns-actions button:last-of-type';
+        draw();
+      })];
+  $('patterns-actions').replaceChildren(...actions);
   if (focusAfterDraw) { document.querySelector(focusAfterDraw)?.focus(); focusAfterDraw = null; }
 }
+
+for (const opener of document.querySelectorAll('[data-open-patterns]')) {
+  opener.addEventListener('click', () => { patternsOpen = true; breakdownOpen = false; spot.confirmClear = false; focusAfterDraw = '#patterns-back'; draw(); });
+}
+$('patterns-back').addEventListener('click', () => { patternsOpen = false; focusAfterDraw = '#patterns-link-stopped button'; draw(); });
 
 // --- Sharing (task P4-19) ---
 
@@ -447,13 +563,15 @@ async function render() {
   $('account-text').textContent = line.text;
   const capturedTabId = state?.capturedTabId ?? null;
   if (capturedTabId === tabId && Array.isArray(state.flags)) {
-    flags = addFlags(flags, state.flags.slice().sort((a, b) => a.id - b.id));
+    flags = withArrival(addFlags(flags, state.flags.slice().sort((a, b) => a.id - b.id)));
     if (typeof state.elapsed === 'number') elapsed = state.elapsed;
   }
   const view = panelView({
     acceptedVersion: acceptedConsentVersion, capturedTabId, tabId, granted: Boolean(state?.granted), problem: state?.problem ?? null, hasFlags: flags.length > 0, signedIn,
   });
   if (view !== 'stopped') breakdownOpen = false;
+  if (current?.view === 'listening' && view !== 'listening') recordPatterns();
+  if (view !== 'stopped') patternsOpen = false;
   current = { ...state, view };
   for (const id of VIEWS) $(id).hidden = id !== view;
   $('start').disabled = view !== 'ready';
@@ -478,6 +596,7 @@ async function start(acceptedNow) {
   if (result?.started) {
     flags = [];
     elapsed = 0;
+    spot = { ...spot, marks: [], nextMark: 1, picking: null, note: '', recorded: false, confirmClear: false };
     explanations.clear();
     expandedId = null;
     overall = { status: 'idle', text: '' };
@@ -527,7 +646,7 @@ chrome.storage.onChanged.addListener((changes) => { if ('acceptedConsentVersion'
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.target !== 'panel' || message.tabId !== tabId) return false;
   if (message.type === 'changed') render();
-  if (message.type === 'flags' && Array.isArray(message.flags)) { flags = addFlags(flags, message.flags); draw(); }
+  if (message.type === 'flags' && Array.isArray(message.flags)) { flags = withArrival(addFlags(flags, message.flags)); draw(); }
   if (message.type === 'flag-times') { flags = flags.map((f) => (f.id === message.id ? { ...f, sinceStart: message.sinceStart } : f)); draw(); }
   if (message.type === 'flag-video') { flags = setVideo(flags, message.id, message.video); draw(); }
   if (message.type === 'retract') { flags = retract(flags, message.id); draw(); }
