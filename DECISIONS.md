@@ -9,6 +9,46 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-17: Beyond fallacies, with no fact-checking (truth judgements carry legal and reputational risk). Lewis chose to explore all four, each kept within "how something is said, possible not a verdict":
+  1. **Question dodging:** answered, partly, or changed the subject; for interviews, PMQs and debates.
+  2. **Persuasion and pressure tactics:** urgency, scarcity, social proof, borrowed authority; for short-form ads and influencers.
+  3. **Unsupported claims and numbers without context:** "no evidence or source was given", without judging truth.
+  4. **Loaded language plus an argument map:** spin and weasel words; claims, reasons, and where the sides agree.
+  To avoid: truth scores, speaker "honesty ratings" and intent-reading. Planned as P4-22 after the legal fixes L-01 to L-06. P4-21 practise mode is merged (6f4cbf7) and off.
+
+- 2026-11-17: Lewis switched off ElevenLabs' "Improve the models for everyone" (Data use) for the Bluff account. It applies to audio sent from now on, not earlier use. ElevenLabs still retains audio on non-Enterprise plans, so a DPA or our own ASR remains open.
+
+- 2026-11-17: Own-ASR and short-form research (bluff-eval/own-asr-and-shortform.md):
+  - **Pricing:** ElevenLabs now lists Scribe v2 Realtime at $0.22 an hour (batch $0.20), so the "list price" margin column applies.
+  - **Open models:** close to Scribe on the Open ASR leaderboard (Nemotron-3.5 6.13, Qwen3-ASR 6.15, Parakeet-0.6b-v2 6.93, against Scribe 5.93 WER).
+  - **Live listening on our own ASR:** a T4 GPU (about $0.56 an hour) breaks even only at about 1,830 listening hours a month, and Azure for Students has no GPU quota.
+  - **Recommended path:** own ASR first for short-form and batch work, on CPU or a scale-to-zero GPU; live listening later, or sooner if ElevenLabs' retention blocks launch.
+  - **Short-form:** share sheets give links only, and every platform's terms forbid downloading. The compliant first version is a share target for video files the user saved with the platform's own download button, audio extracted on the phone, our own ASR, then a push notification, at under 1p a clip.
+  Not yet scheduled; Lewis to decide where it sits in Phase 4.
+
+- 2026-11-17: Legal and regulatory research (bluff-eval/legal-risk-research.md; decision support, not legal advice). The top risks:
+  1. Listening to live calls: US "third-party eavesdropper" cases against AI transcription firms (e.g. Otter.ai); Germany §201 StGB; Anthropic's policy against monitoring communications without consent. Fix L-01: block call and meeting sites by default.
+  2. ElevenLabs retention and possible model training on non-Enterprise plans. Fix: Lewis opts out in Data use settings, then a DPA, or our own transcription.
+  3. GDPR for non-users' voices: legitimate interests, plus a DPIA required.
+  4. Moment card defamation: label automatic transcripts and avoid character words.
+  5. EU AI Act Article 50 AI labelling.
+  6. The DMCC subscription rules from 1 January 2027: a no-card trial.
+  7. Accuracy claims: CAP and the FTC Workado order.
+  8. Admin: the ICO fee, a complaints process and an EU representative.
+  Fixes L-01 to L-06 are queued for the builder after P4-21.
+
+- 2026-11-17: Two new ideas from Lewis to explore (researched now, nothing built):
+  1. **Our own transcription:** open-source speech-to-text such as Whisper or Parakeet on our own GPU, to cut ElevenLabs' cost and its audio retention.
+  2. **Short-form checks:** share a Reel, TikTok or Short to the Bluff phone app and get a notification of any possible fallacies. Platform terms forbid server-side downloading, so compliant routes are a file the user saves themselves, Android playback capture, or a screen recording.
+  Also running: deep legal and regulatory research (bluff-eval/legal-risk-research.md). Lewis's view: YouTube debates at least should be fine. Initial assessment: the lowest-risk use, with ElevenLabs retention and shared moment cards as the caveats, and video calls (recording-consent laws) the biggest risk.
+
+- 2026-11-17: Lewis approved, as built with the recommended defaults:
+  - **P4-19 moment cards:** site name only; the fair version and question on the card; text and image. Sharing stays off until the legal review.
+  - **P4-20 skill-building:** the "I heard one" button compared afterwards; no points or badges; patterns kept 12 weeks; plus a keyboard shortcut through the manifest's commands.
+  - **P4-21 practise mode:** website first, then phones; feedback after each answer; the shared 20-hour cap; built-in prompts; about £0.43 per practice hour.
+  - The placeholder dashed boxes stay until launch.
+  A UK solicitor shortlist (fixed-fee start-up reviews) is being researched. Pending for Lewis: a live flag test on the first 2020 debate, about 15 minutes in.
+
 - 2026-11-17: P4-06 website redesign deployed (1cc8a59; site 35 of 35; 48 page renders checked with 0 problems). P4-18 "the fair version and a question to ask" built (c746d5e, ebd3d7c, f42066b): each opened flag shows "At its strongest" (attributed to the speaker, never endorsing; an endorsement-phrase check drops any that slip) and "A question to ask". It costs about $0.00007 per opened flag. Lewis approved the v2 examples (bluff-eval/fair-sample-2026-11-17-v2.txt) and it is being switched on (BLUFF_FAIR=on). The v1 sample had 3 of 10 taking the speaker's side, fixed before Lewis saw it. Placeholder dashed boxes on pricing and legal: Lewis's call is still open.
 
 - 2026-11-17: Product direction ("then what?" after a flag). Lewis chose to explore all four:
