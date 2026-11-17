@@ -9,6 +9,18 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-17: Beyond fallacies (P4-22): question dodging, number without context and claim with no reason go on (BLUFF_KINDS=dodging,unsupported). On the 9 transcripts (4.97 h) they add 3.2 notes an hour at the 0.7 floor, for about +$0.026 an hour. The tactics kinds and loaded word stay off. None of their candidates reached 0.7 (top 0.6), so they get tested next with the Sonnet verifier at a 0.6 floor, capped at £0.50, before Lewis decides again.
+- 2026-11-17: Web app (P4-09) and practise mode (P4-21) switched on for testing (b7bf9e4). The microphone and practise notices are still drafts pending the solicitor, which is acceptable while the site is not publicly launched.
+
+- 2026-11-17: Legal fixes L-01 to L-06 done and deployed (API and site at 668d27d):
+  - L-01: 33 call and meeting sites refused by the extension, with no override.
+  - L-02: "Made by AI (Bluff)" labels, and AI markers in saved images.
+  - L-03: banned character words; "Automatic transcript, may contain errors" on cards.
+  - L-04: "doesn't check facts or detect lies" on the site, and no accuracy claims.
+  - L-05: free-trial design of one free hour with no card, parked with pricing.
+  - L-06: docs/legal drafts (LIA, DPIA outline, children assessment, complaints, AI literacy note).
+  P4-20d (the Alt+Shift+B shortcut) done. P4-22 "Beyond fallacies" planned (853a5d4) and being built with the recommended defaults, each kind off until measured: one analyser call; unsupported claims in the breakdown first; loaded language in practise mode first; the argument map as an in-memory outline. The cost moves to about $0.54 per listening hour. For CAP Copy Advice before launch: the "every argument" slogan, and whether to show percentages.
+
 - 2026-11-17: Beyond fallacies, with no fact-checking (truth judgements carry legal and reputational risk). Lewis chose to explore all four, each kept within "how something is said, possible not a verdict":
   1. **Question dodging:** answered, partly, or changed the subject; for interviews, PMQs and debates.
   2. **Persuasion and pressure tactics:** urgency, scarcity, social proof, borrowed authority; for short-form ads and influencers.
