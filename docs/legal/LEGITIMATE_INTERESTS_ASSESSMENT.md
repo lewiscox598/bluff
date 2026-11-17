@@ -32,9 +32,10 @@ does them on 2026-11-17; the privacy page (`site/app/privacy/page.jsx`) has the 
 - **Minimised already:** audio is streamed, not stored; only about 600 characters around a flagged quote go to
   the explanation step; nothing is kept on Bluff's servers; no speaker identification; tab audio only after the
   user presses start, on one tab; never on live calls or meetings (task L-01, `extension/call-sites.js`).
-- **Not yet minimised:** ElevenLabs may keep audio and, on Bluff's current plan, may use it to improve its
-  models unless that is switched off (research item 2). Until it is switched off and a processing agreement is
-  in place, the necessity test is weaker. **Lewis:** the action in `README.md`, item 1.
+- **Partly minimised:** ElevenLabs' "Improve the models for everyone" was switched off on 2026-11-17, so
+  Bluff's audio is no longer offered for training. ElevenLabs may still keep audio for a period on Bluff's
+  plan, and there is no processing agreement yet (research item 2); until there is, the necessity test is
+  weaker. **Lewis:** the open action in `README.md`, item 1.
 
 ## 4. Balancing test: do the people heard's interests override Bluff's?
 

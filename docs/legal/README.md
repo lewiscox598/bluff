@@ -16,9 +16,11 @@ open point is marked **Lewis** or **Solicitor**.
 
 These are actions, not drafts, and are listed so they are not lost:
 
-1. **ElevenLabs model training** (research item 2, the most urgent): switch off "Improve the models for
-   everyone" in the ElevenLabs account, record the date in DECISIONS.md, and ask ElevenLabs for a data
-   processing agreement and its retention period on Bluff's plan. **Lewis.**
+1. **ElevenLabs model training** (research item 2, the most urgent):
+   - **Done 2026-11-17:** Lewis switched off "Improve the models for everyone" in the ElevenLabs account
+     (recorded in DECISIONS.md).
+   - **Still open:** ask ElevenLabs for a data processing agreement and its retention period on Bluff's plan,
+     or move to a plan or provider that has them. **Lewis.**
 2. **The ICO data protection fee** (item 8): tier 1, £52 a year, before launch. **Lewis.**
 3. **An EU representative** (item 8, EU GDPR Art. 27), or no EU marketing at first. **Lewis, Solicitor.**
 4. **Transfers** (item 8): check ElevenLabs on the official Data Privacy Framework list, Anthropic's

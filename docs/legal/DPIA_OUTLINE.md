@@ -31,7 +31,7 @@ heard" notice, AI labels from task L-02), processors under Art. 28 contracts, in
 | # | Risk to people | Source |
 |---|---|---|
 | 1 | Private speech captured (calls, meetings, nearby people) | research item 1; L-01 block; practise notice |
-| 2 | A vendor keeps or trains on voices | research item 2 |
+| 2 | A vendor keeps or trains on voices | research item 2; training switched off at ElevenLabs on 2026-11-17; a processing agreement and retention period still open |
 | 3 | A flag is wrong and harms a speaker's reputation, especially if shared | research item 4; L-03; moment cards behind a setting |
 | 4 | Political opinions processed without an Art. 9 condition | LIA section 5 |
 | 5 | Children's voices or children as users | `CHILDREN_ASSESSMENT.md` |
