@@ -27,8 +27,8 @@ API, nothing is stored on a server, and no model is called, so they cost nothing
 
 The wording rules are the product's own, made stricter, because a card travels without Bluff around it.
 
-1. **The speaker's exact words**, in quotation marks, as transcribed. A card never paraphrases. The panel
-   already shows "words may be misheard"; the card's footer says so too.
+1. **The speaker's exact words**, in quotation marks, as transcribed. A card never paraphrases. A transcript
+   cannot show the speaker's own correction, so the card's footer says the words may be misheard.
 2. **"Possible"** before every fallacy name, and the confidence label beside it. A test checks that every card
    and summary says "possible".
 3. **No speaker name from Bluff.** Bluff does not know who spoke and never guesses. The card can show the
