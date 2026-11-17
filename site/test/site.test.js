@@ -149,7 +149,7 @@ test('the privacy and terms pages say that Bluff\'s generated text is made by AI
 // Task L-04 (bluff-eval/legal-risk-research.md, item 7; CAP 3.7, FTC v. Workado): no accuracy claim, and the
 // plain line that Bluff is not a fact-checker or lie detector.
 test('no page claims accuracy or lie detection, and the home page and FAQ say plainly what Bluff is not', () => {
-  const CLAIMS = /\b\d{1,3}(\.\d+)?\s?% (accurate|accuracy|of (fallacies|lies))|\baccuracy of \d|\b(catches|finds|spots|flags) (every|all) (fallac|lie)|\blie[- ]detect(or|ion|s)?\b(?! )|\bdetects? lies\b|\b(always|100%) (right|accurate|correct)\b|\bnever (misses|wrong)\b|\bevery (possible )?fallac(y|ies) (is )?(marked|flagged|caught|found)/i;
+  const CLAIMS = /\b\d{1,3}(\.\d+)?\s?% (accurate|accuracy|of (fallacies|lies))|\baccuracy of \d|\b(catches|finds|spots|flags) (every|all) (fallac|lie)|\blie[- ]detect(or|ion|s)?\b(?! )|\bdetects? lies\b|\b(always|100%) (right|accurate|correct)\b|\bnever (misses|wrong)\b|\bevery (possible )?fallac(y|ies) (is )?(marked|flagged|caught|found)|\b(detects?|catch(es)?|exposes?|spots?) (manipulation|spin|propaganda|dodg\w*|evasion)\b/i;
   // Saying what Bluff does not do is not a claim: those sentences are taken out first.
   const NOT = /\b(doesn't|does not|don't|do not|won't|will not|is not|not|never|no)\b[^.?]*\b(detect lies|lie detect\w*|accura\w*)[^.?]*[.?]|\bDoes Bluff [^?]*\?/gi;
   const text = (html) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;|&rsquo;|’/g, "'");
@@ -157,6 +157,7 @@ test('no page claims accuracy or lie detection, and the home page and FAQ say pl
   assert.match('Every possible fallacy marked, with a plain reason', CLAIMS, 'the old plan line would have failed');
   assert.match('Bluff detects lies in real time.', CLAIMS);
   assert.match('Bluff is 95% accurate.', CLAIMS);
+  assert.match('Bluff detects spin and manipulation.', CLAIMS, 'task P4-22e');
   assert.match(text(pages.get('/').html), /It doesn't check facts or detect lies\./);
   assert.match(text(pages.get('/pricing').html), /Does Bluff check facts or detect lies\?\s+No\. Bluff doesn't check facts or detect lies\./);
   assert.match(text(pages.get('/pricing').html), /It is not a measure of how accurate Bluff is, and Bluff publishes no accuracy figure\./);

@@ -163,6 +163,14 @@ export default function Privacy() {
         </Draft>
       </section>
 
+      <section className="legal-section" aria-labelledby="kinds-heading">
+        <h2 id="kinds-heading">Other notes and the argument map</h2>
+        {/* docs/BEYOND_FALLACIES.md, proxy/outline.js; off until signed off (BLUFF_KINDS, BLUFF_MAP; task P4-22) */}
+        <Draft id="other-kinds" title="other kinds of note and the argument map (not switched on yet)">
+          <p>Bluff may later point out other kinds of possible weak step, such as an answer that may not address the question, or a claim given with no reason in what Bluff heard, and draw a map of the claims and reasons in what you listened to. These work on the same words, in the same way, and are not kept: the map stays in the side panel until you close it. They are not switched on, and their wording is still to be reviewed.</p>
+        </Draft>
+      </section>
+
       <section className="legal-section" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Deleting your account</h2>
         {/* src: plan:27 (decision 7), plan:136 (security item 7); 001_schema.sql:38, 48, 55 (ON DELETE CASCADE); lib/deletion.js; 006_account_deletion.sql */}
