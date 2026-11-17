@@ -89,6 +89,11 @@
   --duration-slow: 320ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-linear: linear;
+  /* "Slow ink" (P4-03, adopted in P4-06): the brand's one curve for marks, notes and state changes. It starts
+     briskly and settles slowly, like ink spreading. Motion with it moves only transform, opacity or clip-path. */
+  --ease-ink: cubic-bezier(0.22, 0.61, 0.24, 1);
+  --duration-ink-ui: 260ms;   /* interface state changes */
+  --duration-ink-draw: 900ms; /* a mark drawing itself, once */
   --motion-offset: 8px;
 
   /* Extra, product: annotation is the one accent, used for marks and never for verdicts */
@@ -195,6 +200,8 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;
+    --duration-ink-ui: 0ms;
+    --duration-ink-draw: 0ms;
     --motion-offset: 0px;
   }
 }
