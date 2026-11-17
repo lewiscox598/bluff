@@ -11,9 +11,15 @@
 //   --cost-cap-gbp <n>    stop once this much is spent (default 2.5)
 //   --usd-per-gbp <n>     the rate for that cap (default 1.25, see money.js)
 //   --review-out <path>   write each item with its verdict and reason as JSON lines, outside the repo only
+//   --effort <level>      low, medium or high: how much the judge may think (default medium)
 //
 // Output (stdout) holds no transcript text: per band and per fallacy, genuine / borderline / not counts and
-// the share genuine, and the cost. The key comes from ANTHROPIC_API_KEY through --env-file.
+// the share genuine, and the cost. A failed call prints the API's own error message to stderr (never the
+// passage). The key comes from ANTHROPIC_API_KEY through --env-file.
+//
+// Thinking: Opus 5.5 refuses thinking {type:'disabled'} ("not supported for this model"; 400, found on the
+// first real run, 2026-11-17). It takes thinking {type:'adaptive'}, with output_config.effort setting how much
+// it thinks. max_tokens covers the thinking and the short JSON answer; an answer cut short is unusable.
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
@@ -23,6 +29,8 @@ import { assertOutsideRepo, costUsd, createBudget, parseArgs } from './money.js'
 export const JUDGE_MODEL = 'claude-opus-5-5';
 export const JUDGE_BANDS = [[0, 0.5, '<0.5'], [0.5, 0.6, '0.5-0.6'], [0.6, 0.65, '0.6-0.65'], [0.65, 0.7, '0.65-0.7'], [0.7, 0.8, '0.7-0.8'], [0.8, 1.0001, '0.8+']];
 export const VERDICTS = ['genuine', 'borderline', 'not'];
+export const EFFORTS = ['low', 'medium', 'high'];
+export const JUDGE_MAX_TOKENS = 4096;
 
 export function judgeBandOf(confidence) {
   return JUDGE_BANDS.findIndex(([a, b]) => confidence >= a && confidence < b);
@@ -85,12 +93,12 @@ const SCHEMA = {
 };
 
 // One judgement. Returns { verdict, reason, usage }; a verdict of null if the answer was unusable.
-export async function judge(item, { client }) {
+export async function judge(item, { client, effort = 'medium' }) {
   const response = await client.messages.stream({
     model: JUDGE_MODEL,
-    max_tokens: 300,
-    thinking: { type: 'disabled' },
-    output_config: { format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
+    max_tokens: JUDGE_MAX_TOKENS,
+    thinking: { type: 'adaptive' },
+    output_config: { effort, format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
     system: [{ type: 'text', text: judgePrompt(item.fallacy) }],
     messages: [{ role: 'user', content: judgeMessage(item) }],
   }).finalMessage();
@@ -123,12 +131,23 @@ export function formatResults(results) {
   ].join('\n');
 }
 
-const VALUE_FLAGS = ['--per-band', '--seed', '--cost-cap-gbp', '--usd-per-gbp', '--review-out'];
+const VALUE_FLAGS = ['--per-band', '--seed', '--cost-cap-gbp', '--usd-per-gbp', '--review-out', '--effort'];
 
-export async function main(argv, { client, write = (line) => console.log(line) } = {}) {
+// The API's own words for a failed call (for a 400, which parameter it refused), cut short. Never the request.
+export function apiErrorMessage(error) {
+  const message = error?.error?.error?.message ?? error?.message ?? '';
+  return String(message).replace(/\s+/g, ' ').slice(0, 200);
+}
+
+export async function main(argv, { client, write = (line) => console.log(line), writeError = (line) => console.error(line) } = {}) {
   const { options, files } = parseArgs(argv, VALUE_FLAGS);
   if (files.length !== 1) {
-    write('Usage: node --env-file=../.env eval/judge-sample.js [--per-band 20] [--seed 1] [--cost-cap-gbp 2.5] [--review-out <path>] <candidates.jsonl>');
+    write('Usage: node --env-file=../.env eval/judge-sample.js [--per-band 20] [--seed 1] [--cost-cap-gbp 2.5] [--effort medium] [--review-out <path>] <candidates.jsonl>');
+    return 1;
+  }
+  const effort = options['--effort'] ?? 'medium';
+  if (!EFFORTS.includes(effort)) {
+    write(`--effort must be one of ${EFFORTS.join(', ')}.`);
     return 1;
   }
   const items = readFileSync(files[0], 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
@@ -137,18 +156,19 @@ export async function main(argv, { client, write = (line) => console.log(line) }
   const out = options['--review-out'] ? assertOutsideRepo(options['--review-out']) : null;
   if (out) writeFileSync(out, '');
   if (!client) client = new (await import('@anthropic-ai/sdk')).default();
-  write(`${items.length} candidates; judging ${sample.length} (${JUDGE_BANDS.map(([, , label]) => label).join(', ')}) with ${JUDGE_MODEL}`);
+  write(`${items.length} candidates; judging ${sample.length} (${JUDGE_BANDS.map(([, , label]) => label).join(', ')}) with ${JUDGE_MODEL}, effort ${effort}`);
   const results = [];
   for (const item of sample) {
     if (!budget.allows()) break;
     let verdict = null;
     let reason = '';
     try {
-      const answer = await judge(item, { client });
+      const answer = await judge(item, { client, effort });
       ({ verdict, reason } = answer);
       budget.add(costUsd(answer.usage, JUDGE_MODEL));
     } catch (error) {
       write(`judge: one call failed (${error.constructor?.name ?? 'Error'} ${error.status ?? ''})`.trim());
+      writeError(`judge: the API said: ${apiErrorMessage(error)}`);
     }
     results.push({ fallacy: item.fallacy, confidence: item.confidence, verdict });
     if (out) appendFileSync(out, `${JSON.stringify({ ...item, verdict, reason })}\n`);
