@@ -362,3 +362,17 @@ The site deletes everything Bluff holds at once. The sign-in account (the email 
 ## Later steps
 
 Stripe test mode, the site and the consent screen come in later tasks. Each will be added here with its own instructions.
+
+## The site's token for practise mode and the web app (tasks P4-21, P4-09)
+
+`infra/site-practise-scope.sh` lets the website ask for the API's token. It needs `infra/entra-setup.sh` beside it, so upload **both** files in Cloud Shell (**Manage files > Upload**, once for each file), then run, with the tenant's domain and the site's address:
+
+```
+bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
+```
+
+If `entra-setup.sh` is missing it stops first with "Upload entra-setup.sh as well", and nothing is changed. To see what it would do without changing anything:
+
+```
+DRY_RUN=1 bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
+```

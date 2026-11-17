@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Lets the website ask for the API's token, for practise mode and the web app (tasks P4-21, P4-09), with
-# no portal clicks. Run it in Azure Cloud Shell (Bash), from a copy of the repository's infra/ folder:
+# no portal clicks. Run it in Azure Cloud Shell (Bash). It needs its companion, entra-setup.sh, in the same
+# folder: upload both files (Cloud Shell's Upload button), then run it from that folder:
 #
 #   bash site-practise-scope.sh <tenant ID or domain> <site origin>
 #       for example: bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
@@ -36,8 +37,14 @@ case "$ORIGIN" in
 esac
 CALLBACK="$ORIGIN/practise/token/callback"
 
-# The Graph call, stop and one_or_none from entra-setup.sh (tested there), without running its setup.
-ENTRA_SETUP_FUNCTIONS_ONLY=1 source "$(dirname "$0")/entra-setup.sh" "$TENANT_ARG"
+# The Graph call, stop and one_or_none from entra-setup.sh (tested there), without running its setup. It must
+# be beside this script; without it, stop before anything is called.
+COMPANION="$(dirname "$0")/entra-setup.sh"
+if [ ! -f "$COMPANION" ]; then
+  echo 'STOP: entra-setup.sh is missing. Upload entra-setup.sh as well, into the same folder as this script, then run this again. Nothing was changed.'
+  exit 1
+fi
+ENTRA_SETUP_FUNCTIONS_ONLY=1 source "$COMPANION" "$TENANT_ARG"
 STEP='starting'
 
 # 1. Signed in to the Bluff tenant, and the person says it is the right one.

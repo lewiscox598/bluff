@@ -29,7 +29,8 @@ function dryRun(args) {
 test('the script parses, is strict, and reuses entra-setup.sh\'s tested Graph call', () => {
   assert.equal(spawnSync('bash', ['-n', SCRIPT]).status, 0);
   assert.match(source, /^set -euo pipefail$/m);
-  assert.match(source, /ENTRA_SETUP_FUNCTIONS_ONLY=1 source "\$\(dirname "\$0"\)\/entra-setup\.sh"/);
+  assert.match(source, /COMPANION="\$\(dirname "\$0"\)\/entra-setup\.sh"/);
+  assert.match(source, /ENTRA_SETUP_FUNCTIONS_ONLY=1 source "\$COMPANION"/);
 });
 
 test('a dry run makes no call; its only writes are the merged PATCH of Bluff site and the admin consent', () => {
@@ -56,4 +57,21 @@ test('no secret, no beta endpoint, no subscription; a site origin with a path, o
     assert.equal(run.called, '');
     assert.doesNotMatch(run.stderr, /DRY RUN: az rest/, 'nothing attempted');
   }
+});
+
+test('without its companion, entra-setup.sh, it stops first, says to upload it, and calls nothing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'practise-scope-alone-'));
+  const copy = join(dir, 'site-practise-scope.sh');
+  writeFileSync(copy, source);
+  const bin = mkdtempSync(join(tmpdir(), 'practise-scope-bin-'));
+  const marker = join(bin, 'called');
+  writeFileSync(join(bin, 'az'), `#!/bin/sh\necho "az $*" >> '${marker}'\nexit 1\n`);
+  chmodSync(join(bin, 'az'), 0o755);
+  const run = spawnSync('bash', [copy, 'bluffauth.onmicrosoft.com', ORIGIN], { env: { PATH: `${bin}:/usr/bin:/bin`, HOME: bin }, encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /^STOP: entra-setup\.sh is missing\. Upload entra-setup\.sh as well, into the same folder as this script/);
+  assert.equal(existsSync(marker), false, 'nothing was called');
+  assert.match(source, /upload both files/);
+  rmSync(dir, { recursive: true, force: true });
+  rmSync(bin, { recursive: true, force: true });
 });
