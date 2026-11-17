@@ -388,7 +388,8 @@
   function add(list) {
     if (!host) create();
     const receivedAt = Date.now();
-    for (const flag of list.filter(isFlag)) {
+    // Unsupported claims (task P4-22) wait for the panel's breakdown; the B never shows them live.
+    for (const flag of list.filter((f) => isFlag(f) && f.family !== 'unsupported')) {
       if (flags.has(flag.id)) continue;
       // While the side panel is open the flag is seen there, so the B stays quiet.
       flags.set(flag.id, { ...flag, seen: panelOpen });

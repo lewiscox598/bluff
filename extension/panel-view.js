@@ -102,3 +102,14 @@ export function accountLine({ signedInWithToken, account }) {
   if (!signedInWithToken) return { hidden: true, text: '' };
   return { hidden: false, text: account ? `Signed in as ${account}` : 'Signed in' };
 }
+
+// Other kinds of note (task P4-22). Unsupported claims show only in "Let's break it down" at first, where they
+// read less like an accusation; everything else shows live. The filter: all notes, the twelve fallacies, or the
+// other kinds.
+export const liveFlags = (list) => list.filter((f) => f.family !== 'unsupported');
+export const FILTERS = [['all', 'All'], ['fallacies', 'Fallacies'], ['other', 'Other notes']];
+export function filterFlags(list, filter) {
+  if (filter === 'fallacies') return list.filter((f) => !f.family);
+  if (filter === 'other') return list.filter((f) => Boolean(f.family));
+  return list;
+}

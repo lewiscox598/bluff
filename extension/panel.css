@@ -743,3 +743,20 @@ textarea:focus-visible {
   color: var(--muted-foreground);
   font-size: var(--text-xs);
 }
+
+/* Other kinds of note (task P4-22): the filter, and the quieter style for unsupported claims. */
+.flag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.flag-filter[hidden] {
+  display: none;
+}
+
+.flag--quiet .flag__quote {
+  border-left-style: dotted;
+  border-left-color: var(--input);
+}

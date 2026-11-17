@@ -175,7 +175,7 @@ export function PractiseApp({ apiUrl, csrf, prompts }) {
   const summaryText = () => answers.map((a, n) => [
     `Answer ${n + 1}: ${a.prompt}`,
     ...(a.notes.length ? a.notes.map(({ flag, explanation }) => [
-      `“${flag.quote}”`, `This step may be weak: possible ${flag.fallacy}.`, explanation?.text ?? flag.explanation,
+      `“${flag.quote}”`, noteTitle(flag), explanation?.text ?? flag.explanation,
       explanation?.fair ? `A stronger way to make your point: ${explanation.fair}` : null,
       explanation?.question ? `A question you might be asked: ${explanation.question}` : null,
     ].filter(Boolean).join('\n')) : ['Bluff noticed no weak steps in this answer. It can miss things, so it is worth a second listen.']),
@@ -275,6 +275,9 @@ export function PractiseApp({ apiUrl, csrf, prompts }) {
   );
 }
 
+// A note's title: a fallacy is a step that may be weak; another kind (task P4-22) is named as it is.
+const noteTitle = (flag) => (flag.family ? `Possible ${flag.fallacy}.` : `This step may be weak: possible ${flag.fallacy}.`);
+
 // AI disclosure (task L-02): every set of notes says it is made by AI.
 function Notes({ notes }) {
   if (!notes.length) return <p className="practise__none">Bluff noticed no weak steps in this answer. It can miss things, so it is worth a second listen.</p>;
@@ -285,7 +288,7 @@ function Notes({ notes }) {
       {notes.map(({ flag, explanation }, i) => (
         <li key={`${flag.id}-${i}`} className="card practise__note">
           <blockquote className="speech practise__quote"><span className="practise__mark">“{flag.quote}”</span></blockquote>
-          <p className="practise__kind">This step may be weak: possible {flag.fallacy}.</p>
+          <p className="practise__kind">{noteTitle(flag)}</p>
           <p>{explanation?.text ?? flag.explanation}</p>
           {explanation?.fair && <><p className="practise__label">A stronger way to make your point</p><p>{explanation.fair}</p></>}
           {explanation?.question && <><p className="practise__label">A question you might be asked</p><p className="speech">{explanation.question}</p></>}

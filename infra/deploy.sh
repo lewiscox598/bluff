@@ -46,6 +46,12 @@ FAIR=on
 # sign off its notice; then PRACTISE=on here and in infra/deploy-site.sh, and run both.
 PRACTISE=off
 
+# Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), by family: dodging, tactics, unsupported, loaded,
+# comma-separated. Empty: none, as before. Each family is switched on only after it is measured and Lewis approves
+# its wording; the suggested order is loaded in practise first, then dodging, tactics, then unsupported.
+KINDS=""
+PRACTISE_KINDS=""
+
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -111,6 +117,8 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "BLUFF_PROPOSER_FLOOR=$PROPOSER_FLOOR" \
   "BLUFF_FAIR=$FAIR" \
   "BLUFF_SITE_ORIGIN=$SITE_ORIGIN" \
+  "BLUFF_KINDS=$KINDS" \
+  "BLUFF_PRACTISE_KINDS=$PRACTISE_KINDS" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
 echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR, fair version $FAIR, practise mode $PRACTISE"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
@@ -288,6 +296,23 @@ if [ "$(cut -f2 <<<"$site_now")" != "$SITE_ORIGIN" ]; then
   exit 1
 fi
 echo "   practise mode: $PRACTISE (website origin ${SITE_ORIGIN:-not accepted}, read back from the app settings)"
+
+# The other kinds of note, read back the same way: empty means none.
+for pair in "BLUFF_KINDS:$KINDS" "BLUFF_PRACTISE_KINDS:$PRACTISE_KINDS"; do
+  name=${pair%%:*}
+  want=${pair#*:}
+  if ! got=$(az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" \
+    --query "[?name=='$name'].value | [0]" -o tsv); then
+    echo "STOP: could not read $name back (see above). Paste this back to Claude Code."
+    exit 1
+  fi
+  [ "$got" = None ] && got=''
+  if [ "$got" != "$want" ]; then
+    echo "STOP: the app's $name is \"$got\", not \"$want\". Paste this back to Claude Code."
+    exit 1
+  fi
+done
+echo "   other kinds of note: listening ${KINDS:-none}, practise ${PRACTISE_KINDS:-none} (read back from the app settings)"
 
 echo "Done: the API is live at wss://$APP_HOST"
 echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"

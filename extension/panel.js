@@ -9,7 +9,7 @@ import { API_URL, apiUrl } from './api-url.js';
 import { CONSENT_VERSION } from './consent-version.js';
 import { SITE_URL } from './site-url.js';
 import {
-  accountLine, addFlags, breakdownLine, chatHistory, chatState, countLine, groupByType, hide, panelView, questionsLeftText, retract, reviewPayload,
+  accountLine, addFlags, breakdownLine, FILTERS, filterFlags, liveFlags, chatHistory, chatState, countLine, groupByType, hide, panelView, questionsLeftText, retract, reviewPayload,
   setVideo, suggestions, undo,
 } from './panel-view.js';
 import { createReviewClient } from './review-client.js';
@@ -240,14 +240,29 @@ function flagItem(flag, newest) {
   return li;
 }
 
+let flagFilter = 'all'; // task P4-22: all notes, the fallacies, or the other kinds
+
 function drawFlags() {
   const listening = current?.view === 'listening';
   const show = ['listening', 'stopped', 'refusal'].includes(current?.view) && !breakdownOpen && !patternsOpen;
   $('flags-section').hidden = !show;
-  $('flags-count').textContent = countLine(flags, listening);
-  $('flags-empty').hidden = flags.length > 0 || !listening;
-  $('flags').replaceChildren(...flags.map((f, i) => flagItem(f, listening && i === 0)));
-  $('listening-tab').hidden = flags.length > 0;
+  const live = liveFlags(flags); // unsupported claims wait for the breakdown (P4-22)
+  $('flags-count').textContent = countLine(live, listening);
+  $('flags-empty').hidden = live.length > 0 || !listening;
+  // The filter shows only once a note of another kind has come.
+  const kinds = live.some((f) => f.family);
+  $('flag-filter').hidden = !kinds;
+  if (!kinds) flagFilter = 'all';
+  $('flag-filter').replaceChildren(...FILTERS.map(([key, label]) => {
+    const b = element('button', 'button button--outline button--small', label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(flagFilter === key));
+    b.addEventListener('click', () => { flagFilter = key; focusAfterDraw = `#flag-filter button[aria-pressed="true"]`; draw(); });
+    return b;
+  }));
+  const shown = filterFlags(live, flagFilter);
+  $('flags').replaceChildren(...shown.map((f, i) => flagItem(f, listening && i === 0)));
+  $('listening-tab').hidden = live.length > 0;
 }
 
 // --- Let's break it down (states i, j, j1, j2) ---
@@ -274,7 +289,7 @@ async function openBreakdown() {
 function groupItem(flag) {
   const c = confidenceLabel(flag.confidence, flag.label);
   const where = timeLabel(flag);
-  const item = element('div', `group__item${c.lower ? ' flag--lower' : ''}`);
+  const item = element('div', `group__item${c.lower ? ' flag--lower' : ''}${flag.family === 'unsupported' ? ' flag--quiet' : ''}`);
   const e = explanationText(flag);
   const footer = element('div', 'flag__footer');
   footer.append(confidenceLine(flag));
