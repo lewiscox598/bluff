@@ -10,7 +10,7 @@ import { startSite } from './server.js';
 
 // Path, status and the page's h1.
 const PAGES = [
-  ['/', 200, 'Notice the weak step in an argument, as it is made.'],
+  ['/', 200, 'Notes in the margin of every argument you hear.'],
   ['/pricing', 200, 'One plan, with a monthly usage cap'],
   ['/install', 200, 'Install Bluff for Chrome'],
   ['/sign-up', 200, 'Create your account'],

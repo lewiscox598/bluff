@@ -1,0 +1,303 @@
+/*
+  The home page (task P4-06), from design/prototype/prototype.css (P4-03 to P4-05). Colours, type and spacing
+  come from tokens.css and the shared layer in site.css. Every transition and animation uses --ease-ink and
+  moves only transform, opacity or clip-path. The scroll-driven demo runs only inside
+  @supports (animation-timeline: view()) and with no reduced-motion request; otherwise it is a still,
+  captioned final state. No rule here is needed to read the page.
+*/
+.opening, .demo, .ink__inner, .types, .layered-section, .limits-section { box-sizing: border-box; }
+
+:root {
+  --chapters-height: 56px;
+  /* Every section shares the site's container (.wrap), so the page has one left edge with the masthead. */
+  --home-max: calc(var(--site-max-width) + var(--site-gutter) + var(--site-gutter));
+}
+
+/* ---------------- 1. The opening: the marked quote is the hero ---------------- */
+.opening {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  column-gap: var(--space-12);
+  max-width: var(--home-max);
+  margin: 0 auto;
+  padding: var(--space-10) var(--site-gutter) var(--space-24);
+}
+
+.hero-quote { grid-column: 1 / -1; margin: 0; }
+.hero-quote [hidden] { display: none; }
+.hero-quote__words { margin: 0; font-family: var(--font-serif); font-style: italic; font-weight: var(--weight-normal); }
+.hero-quote__lead { display: block; max-width: 34ch; margin-bottom: var(--space-4); color: var(--muted-foreground); font-size: clamp(var(--text-xl), 2.4vw, var(--text-3xl)); line-height: 1.3; }
+.hero-quote__mark { display: block; max-width: 14ch; font-size: var(--display-giant); line-height: 1; letter-spacing: -0.02em; text-wrap: balance; }
+.hero-quote__source { margin-top: var(--space-6); color: var(--muted-foreground); font-size: var(--text-sm); }
+.inked { position: relative; white-space: nowrap; }
+.underline { position: absolute; bottom: -0.12em; left: -2%; width: 104%; height: 0.22em; overflow: visible; fill: none; stroke: var(--annotation); stroke-width: 3.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+.hero-note { position: relative; grid-column: 2; grid-row: 2 / span 2; display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-16); }
+/* The leader rises from the note towards the marked words. */
+.hero-note__leader { position: absolute; bottom: 100%; left: var(--space-5); width: 2px; height: var(--space-16); overflow: visible; stroke: var(--annotation); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hero-note__card { min-height: 152px; padding: var(--space-4) var(--space-5); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background-color: var(--card); }
+.hero-note__kind { font-weight: var(--weight-semibold); }
+.hero-note__reason { margin-top: var(--space-2); font-size: var(--text-sm); }
+.hero-note__meta { display: flex; gap: var(--space-4); margin-top: var(--space-3); color: var(--muted-foreground); font-size: var(--text-xs); }
+/* "Less sure" reads differently by more than colour: a dashed rule and a hollow marker, as in the panel. */
+.hero-note__kind::before { display: inline-block; width: 8px; height: 8px; margin-right: var(--space-2); border: 2px solid var(--annotation); border-radius: var(--radius-full); background-color: var(--annotation); content: ''; vertical-align: 1px; }
+.hero-note__card[data-sure="less"] { border-style: dashed; border-color: var(--input); }
+.hero-note__card[data-sure="less"] .hero-note__kind::before { background-color: transparent; }
+.hold { align-self: flex-start; min-height: var(--site-target); padding: 0 var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform var(--duration-ink-ui) var(--ease-ink); }
+.hold[aria-pressed="true"], .hold.is-holding { transform: scale(0.97); }
+.hold__hint { color: var(--muted-foreground); font-size: var(--text-xs); }
+
+.opening__claim { grid-column: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-5); max-width: 760px; margin-top: var(--space-8); }
+.opening__claim h1 { max-width: none; }
+.opening__lede { max-width: var(--site-measure); color: var(--muted-foreground); font-size: var(--text-lg); text-wrap: pretty; }
+.opening__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-6); }
+.opening__actions .link { display: inline-flex; align-items: center; }
+.opening__aside { grid-column: 2; align-self: end; display: flex; align-items: center; gap: var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); }
+.caret { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+@media (max-width: 900px) {
+  .opening { grid-template-columns: minmax(0, 1fr); padding-top: var(--space-8); }
+  .hero-note, .opening__aside, .opening__claim { grid-column: 1; }
+  .hero-note { grid-row: auto; max-width: 420px; margin-top: var(--space-8); }
+  .hero-note__leader { height: var(--space-8); }
+  .opening__aside { margin-top: var(--space-8); }
+}
+
+/* The animated hero (app/home/hero.jsx). */
+.hero-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-6); }
+.hero-b { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-full); background-color: var(--card); box-shadow: var(--callout-shadow); font-weight: var(--weight-semibold); }
+.hero-b__letter::after, .dev-b__letter::after { display: block; height: 2px; margin-top: 1px; background-color: var(--annotation); content: ''; }
+.hero-b.is-pulsing { animation: b-pulse 520ms var(--ease-ink); }
+.hero-pause { min-width: 88px; min-height: var(--site-target); padding: 0 var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.hero-pause[aria-pressed="true"] { border-color: var(--annotation); }
+/* The animated quotes are longer than the still one: a little smaller, and still the largest thing on the page. */
+.hero-anim .hero-quote__mark { position: relative; max-width: 18ch; font-size: clamp(2.6rem, 6vw, 6rem); line-height: 1.06; }
+.hero-anim .hero-quote__lead { margin-bottom: var(--space-3); color: var(--muted-foreground); font-family: var(--font-sans); font-size: var(--text-sm); font-style: normal; }
+.hero-anim__probe { position: absolute; visibility: hidden; min-height: 0; }
+.w { position: relative; display: inline-block; opacity: 0; transform: translateY(0.16em); transition: opacity var(--duration-ink-ui) var(--ease-ink), transform var(--duration-ink-ui) var(--ease-ink); }
+.w.is-on { opacity: 1; transform: none; }
+/* The mark runs under each word of the weak step, and across the spaces between them. */
+.w--mark::after { position: absolute; right: -0.27em; bottom: -0.04em; left: 0; height: max(3px, 0.05em); border-radius: var(--radius-full); background-color: var(--annotation); content: ''; transform: scaleX(0); transform-origin: left; transition: transform 420ms var(--ease-ink); }
+.w--mark-end::after { right: 0; }
+.w--mark.is-marked::after { transform: scaleX(1); }
+.hero-anim__quote.is-wiping { clip-path: inset(0 100% -0.3em 0); }
+.hero-anim__quote.is-wiping.is-in { clip-path: inset(0 0 -0.3em 0); transition: clip-path 900ms var(--ease-ink); }
+.hero-anim__quote.is-wiping.is-in.is-out { clip-path: inset(0 0 -0.3em 100%); transition: clip-path 700ms var(--ease-ink); }
+/* The waveform sits over the first line of the quote, and gives way to the words as they arrive. */
+.wave { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: max(2px, 0.04em); height: 1.06em; pointer-events: none; }
+.wave i { flex: 1; height: 100%; border-radius: var(--radius-full); background-color: var(--muted-foreground); transform: scaleY(var(--h)); animation: wave 900ms var(--ease-ink) var(--d) infinite alternate; transition: transform 300ms var(--ease-ink), opacity 300ms var(--ease-ink); }
+.wave i.is-weak { background-color: var(--annotation); }
+.wave i.is-done { opacity: 0; transform: scaleY(0.04); animation: none; }
+.is-paused .wave i { animation-play-state: paused; }
+.hero-note--live .hero-note__card { animation: none; transition: opacity 360ms var(--ease-ink), transform 360ms var(--ease-ink); }
+.hero-note--live .hero-note__card.is-waiting { opacity: 0; transform: translateY(6px); }
+.hero-note--live .hero-note__card.is-inking { animation: ink-in var(--duration-ink-draw) var(--ease-ink) both; }
+@keyframes wave { from { transform: scaleY(calc(var(--h) * 0.3)); } to { transform: scaleY(var(--h)); } }
+@keyframes b-pulse { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes ink-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------------- 2. The demo ---------------- */
+.demo { position: relative; padding: 0 var(--site-gutter); background-color: var(--background); color: var(--foreground); color-scheme: dark; }
+.chapters { position: sticky; top: 0; z-index: 10; height: var(--chapters-height); margin: 0 calc(-1 * var(--site-gutter)); padding: 0 var(--site-gutter); border-top: var(--border-width) solid var(--border); border-bottom: var(--border-width) solid var(--border); background-color: var(--background); }
+.chapters ol { display: flex; height: 100%; margin: 0; padding: 0; overflow-x: auto; list-style: none; scrollbar-width: none; }
+.chapters a { position: relative; display: inline-flex; align-items: center; height: 100%; min-height: var(--site-target); padding: 0 var(--space-4); color: var(--muted-foreground); font-size: var(--text-sm); text-decoration: none; white-space: nowrap; }
+.chapters a::after { position: absolute; right: var(--space-4); bottom: -1px; left: var(--space-4); height: 2px; background-color: var(--annotation); content: ''; transform: scaleX(0); transform-origin: left; transition: transform var(--duration-ink-ui) var(--ease-ink); }
+.chapters a[aria-current="step"] { color: var(--foreground); font-weight: var(--weight-semibold); }
+.chapters a[aria-current="step"]::after { transform: scaleX(1); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); grid-template-rows: auto auto; gap: var(--space-12); align-items: center; max-width: var(--site-max-width); margin: 0 auto; padding: var(--space-12) 0; }
+.captions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: var(--space-6); margin: 0; padding: 0; list-style: none; }
+.caption { font-size: var(--text-lg); line-height: var(--leading-normal); text-wrap: pretty; scroll-margin-top: calc(var(--chapters-height) + var(--space-8)); }
+.caption__n { display: block; margin-bottom: var(--space-3); font-family: var(--font-serif); font-size: clamp(var(--text-4xl), 5.5vw, 5.5rem); font-weight: var(--weight-normal); line-height: 1; letter-spacing: -0.02em; }
+.look-closer { grid-column: 1; grid-row: 2; justify-self: center; color: var(--muted-foreground); font-size: var(--text-sm); }
+
+/* The device: a laptop drawn in CSS, a bezel, a screen and a base. */
+.device { position: relative; justify-self: center; width: min(100%, 1040px); }
+.device__screen { position: relative; aspect-ratio: 16 / 10; padding: 12px; border: var(--border-width) solid var(--input); border-radius: var(--radius-xl) var(--radius-xl) var(--radius-sm) var(--radius-sm); background-color: var(--mock-controls-bg); }
+.device__base { height: 16px; margin: 0 -3%; border-radius: 0 0 var(--radius-xl) var(--radius-xl); background-color: var(--input); }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32%); height: 100%; overflow: hidden; border-radius: var(--radius-sm); background-color: var(--background); line-height: var(--leading-normal); }
+.app__main { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); }
+.player { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--radius-sm); background-color: var(--mock-video-from); }
+.player__picture span { position: absolute; bottom: 40px; width: 14%; height: 48%; border-radius: 40% 40% 0 0; background-color: var(--mock-video-shape); }
+.player__picture span:first-child { left: 24%; }
+.player__picture span:last-child { left: 58%; height: 42%; }
+.player__bar { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: var(--space-3); height: 40px; padding: 0 var(--space-3); background-color: var(--mock-controls-bg); color: var(--mock-controls-fg); font-size: var(--text-xs); }
+.track { position: relative; flex: 1; height: 4px; border-radius: var(--radius-full); background-color: var(--mock-scrub-track); }
+.played { position: absolute; inset: 0; border-radius: inherit; background-color: var(--mock-controls-fg); transform: scaleX(0.4); transform-origin: left; }
+.head { position: absolute; inset: 0; transform: translateX(40%); }
+.head i { position: absolute; top: -4px; left: -6px; width: 12px; height: 12px; border-radius: var(--radius-full); background-color: var(--mock-controls-fg); }
+.dev-b { position: absolute; top: var(--space-3); right: var(--space-3); display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-full); background-color: var(--card); color: var(--foreground); box-shadow: var(--callout-shadow); font-weight: var(--weight-semibold); }
+.dev-b__count { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 var(--space-1); border-radius: var(--radius-full); background-color: var(--foreground); color: var(--background); font-size: var(--text-xs); line-height: 18px; text-align: center; }
+.live { flex: none; font-size: clamp(var(--text-xs), 1.4vw, var(--text-lg)); }
+.live__words { display: block; } /* one block, so the words' reveal covers every line */
+.live__mark { position: relative; white-space: nowrap; } /* one line, so its mark is one rule */
+.live__rule { position: absolute; right: 0; bottom: -3px; left: 0; height: 2px; background-color: var(--annotation); }
+.app__panel { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-3); border-left: var(--border-width) solid var(--border); font-size: var(--text-xs); }
+.p-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.p-wordmark { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.p-status { display: flex; align-items: center; gap: var(--space-1-5); font-weight: var(--weight-semibold); }
+.p-dot { width: 8px; height: 8px; border-radius: var(--radius-full); background-color: var(--annotation); }
+.p-note { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-2); border-top: var(--border-width) solid var(--border); }
+.p-kind { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.p-meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); color: var(--muted-foreground); }
+.p-jump { align-self: flex-start; padding: var(--space-1) var(--space-2); border: var(--border-width) solid var(--input); border-radius: var(--radius-sm); }
+.p-explain { padding-top: var(--space-2); border-top: var(--border-width) solid var(--border); }
+.p-explain__title { margin-bottom: var(--space-1); font-weight: var(--weight-semibold); }
+
+/* Hotspots: one-line notes on parts of the device, on hover or keyboard focus. Positions are classes, not
+   style attributes (the CSP blocks those). */
+.hotspots { position: absolute; inset: 0 0 16px; pointer-events: none; }
+.hotspot { position: absolute; left: var(--x); top: var(--y); width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; cursor: help; pointer-events: auto; }
+.hotspot::before { position: absolute; inset: 10px; border: 2px solid var(--annotation); border-radius: var(--radius-full); background-color: var(--card); content: ''; }
+.hotspot > span[aria-hidden] { position: relative; color: var(--foreground); font-size: var(--text-xs); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.hotspot__note { position: absolute; left: var(--x); top: var(--y); z-index: 3; width: max-content; max-width: 240px; margin: 26px 0 0 -20px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background-color: var(--foreground); color: var(--background); font-size: var(--text-sm); line-height: var(--leading-normal); opacity: 0; pointer-events: none; transform: translateY(-4px); transition: opacity var(--duration-ink-ui) var(--ease-ink), transform var(--duration-ink-ui) var(--ease-ink); }
+.hotspot--1, .hotspot__note--1 { --x: 57%; --y: 10%; }
+.hotspot--2, .hotspot__note--2 { --x: 2.5%; --y: 91%; }
+.hotspot--3, .hotspot__note--3 { --x: 36%; --y: 81%; }
+.hotspot--4, .hotspot__note--4 { --x: 97%; --y: 22%; }
+.hotspot__note--1, .hotspot__note--4 { margin-left: -220px; }
+@media (hover: hover) and (pointer: fine) { .hotspot:hover + .hotspot__note { opacity: 1; transform: none; } }
+.hotspot:focus-visible + .hotspot__note { opacity: 1; transform: none; }
+
+@media (max-width: 1000px) { .stage { grid-template-columns: minmax(0, 1fr); } .captions, .look-closer { grid-column: 1; grid-row: auto; } }
+/* Below 600 px the device is a phone: the video on top, the panel under it. */
+@media (max-width: 600px) {
+  .device { width: min(100%, 320px); }
+  .device__screen { aspect-ratio: 9 / 17; padding: 10px; border-radius: 28px; }
+  .device__base { display: none; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; border-radius: 20px; }
+  .app__main { padding: var(--space-3); }
+  .player { flex: none; aspect-ratio: 16 / 10; }
+  .player__picture span { bottom: 34px; }
+  .player__bar { height: 34px; }
+  .live { font-size: var(--text-sm); }
+  .app__panel { border-top: var(--border-width) solid var(--border); border-left: 0; }
+  .hotspot--1, .hotspot__note--1 { --x: 70%; --y: 9%; }
+  .hotspot--2, .hotspot__note--2 { --x: 5%; --y: 36%; }
+  .hotspot--3, .hotspot__note--3 { --x: 28%; --y: 30%; }
+  .hotspot--4, .hotspot__note--4 { --x: 92%; --y: 62%; }
+  .hotspot__note { max-width: 200px; }
+  .hotspot__note--1, .hotspot__note--4 { margin-left: -180px; }
+}
+
+/* ---------------- Section heads ---------------- */
+.ink__inner { max-width: var(--home-max); margin: 0 auto; padding: var(--space-24) var(--site-gutter); }
+.section-title { max-width: 18ch; font-size: var(--display); font-weight: var(--weight-semibold); line-height: var(--leading-tight); letter-spacing: -0.015em; }
+.section-title--serif { max-width: 9ch; font-family: var(--font-serif); font-size: clamp(var(--text-5xl), 7vw, 7rem); font-weight: var(--weight-normal); line-height: 1; }
+.section-title--wide { max-width: none; font-size: clamp(var(--text-5xl), 8vw, 8.5rem); line-height: 0.98; letter-spacing: -0.03em; }
+.section-lede { max-width: var(--site-measure); margin-top: var(--space-4); color: var(--muted-foreground); font-size: var(--text-lg); text-wrap: pretty; }
+
+/* ---------------- 3. Try it: select words, and the margin note inks in ---------------- */
+.try { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); gap: var(--space-12); align-items: start; margin-top: var(--space-12); }
+.try__quote { margin: 0; font-size: clamp(var(--text-2xl), 3.2vw, var(--text-5xl)); line-height: 1.25; }
+.try__quote .is-marked { text-decoration: underline; text-decoration-color: var(--annotation); text-decoration-thickness: 3px; text-underline-offset: 0.18em; }
+.try__note { position: relative; min-height: 140px; padding: var(--space-4) var(--space-5); border: var(--border-width) dashed var(--input); border-radius: var(--radius-md); }
+.try__note .leader { position: absolute; top: var(--space-6); right: 100%; width: var(--space-12); height: 2px; overflow: visible; stroke: var(--annotation); stroke-width: 1; vector-effect: non-scaling-stroke; clip-path: inset(0 0 0 100%); transition: clip-path var(--duration-ink-draw) var(--ease-ink); }
+.try__note.is-inked { border-style: solid; border-color: var(--border); background-color: var(--card); }
+.try__note.is-inked .leader { clip-path: inset(0); }
+.try__note.is-inked .try__kind, .try__note.is-inked .try__reason { animation: ink-in var(--duration-ink-draw) var(--ease-ink) both; }
+.try__kind { font-weight: var(--weight-semibold); }
+.try__reason { margin-top: var(--space-2); color: var(--muted-foreground); font-size: var(--text-sm); }
+.try__chips { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-8); }
+.try__chips button { min-height: var(--site-target); padding: var(--space-2) var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; transition: transform var(--duration-ink-ui) var(--ease-ink); }
+.try__chips button:active { transform: scale(0.97); }
+.try__chips button[aria-pressed="true"] { border-color: var(--annotation); }
+@media (max-width: 760px) { .try { grid-template-columns: minmax(0, 1fr); } .try__note .leader { display: none; } }
+
+/* ---------------- 4. The twelve, as a deck ---------------- */
+.types { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-12); align-items: center; max-width: var(--home-max); margin: 0 auto; padding: var(--space-24) var(--site-gutter); }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2) var(--space-4); margin: var(--space-6) 0 0; padding: 0; color: var(--muted-foreground); font-size: var(--text-sm); list-style: none; }
+.name::before { display: inline-block; width: 6px; height: 6px; margin-right: var(--space-2); border-radius: var(--radius-full); background-color: var(--annotation); content: ''; vertical-align: 2px; }
+.deck { position: relative; padding: 0 28px 28px 0; border-radius: var(--radius-lg); } /* room for the stacked cards' offsets */
+.deck__cards { position: relative; height: 340px; }
+.type-card { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--space-6); padding: var(--space-8); border: var(--border-width) solid var(--border); border-radius: var(--radius-lg); background-color: var(--card); box-shadow: 0 2px 8px rgb(31 28 23 / 8%); transition: transform var(--duration-ink-ui) var(--ease-ink), opacity var(--duration-ink-ui) var(--ease-ink); }
+.type-card--z0 { z-index: 0; }
+.type-card--z1 { z-index: 1; }
+.type-card--z2 { z-index: 2; }
+.type-card--z3 { z-index: 3; }
+.type-card[data-pos="1"] { transform: translate(14px, 14px) rotate(1.2deg); }
+.type-card[data-pos="2"] { transform: translate(28px, 28px) rotate(2.4deg); }
+.type-card[data-pos="gone"] { opacity: 0; pointer-events: none; transform: translate(-40px, 0) rotate(-3deg); }
+.type-card[data-pos="hidden"] { opacity: 0; pointer-events: none; transform: translate(28px, 28px) rotate(2.4deg); }
+.type-card__name { font-size: var(--text-2xl); font-weight: var(--weight-semibold); }
+.type-card__plain { margin-top: var(--space-2); }
+.type-card__example { font-size: var(--text-lg); }
+.deck__controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-12); }
+.deck__controls button { min-width: 104px; min-height: var(--site-target); padding: 0 var(--space-4); border: var(--border-width) solid var(--input); border-radius: var(--radius-md); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); cursor: pointer; transition: transform var(--duration-ink-ui) var(--ease-ink); }
+.deck__controls button:active { transform: scale(0.97); }
+.deck__count { color: var(--muted-foreground); font-size: var(--text-sm); }
+@media (max-width: 900px) { .types { grid-template-columns: minmax(0, 1fr); } .deck__cards { height: 380px; } .type-card { padding: var(--space-6); } }
+
+/* ---------------- 5. The hidden layer ---------------- */
+.layered-section { max-width: var(--home-max); margin: 0 auto; padding: 0 var(--site-gutter) var(--space-24); }
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: calc(var(--space-24) + var(--space-6)) var(--space-6); margin-top: calc(var(--space-24) + var(--space-8)); }
+/* The note lies under the card, fully covered at rest. Hover or focus lifts the card to show it. */
+.layer { position: relative; display: grid; border-radius: var(--radius-md); }
+.layer__words { position: relative; z-index: 1; grid-area: 1 / 1; min-height: 168px; padding: var(--space-6); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); background-color: var(--card); font-size: var(--text-xl); line-height: 1.4; transition: transform var(--duration-ink-ui) var(--ease-ink), box-shadow var(--duration-ink-ui) var(--ease-ink); }
+.layer__note { z-index: 0; grid-area: 1 / 1; align-self: end; margin: 0 var(--space-3); padding: var(--space-3) var(--space-4); border-top: 2px solid var(--annotation); color: var(--foreground); font-size: var(--text-sm); }
+.pencil { text-decoration: underline wavy var(--muted-foreground); text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+@media (hover: hover) and (pointer: fine) { .layer:hover .layer__words { box-shadow: var(--callout-shadow); transform: translateY(calc(-1 * var(--space-24))) rotate(-0.8deg); } }
+.layer:focus-visible .layer__words { box-shadow: var(--callout-shadow); transform: translateY(calc(-1 * var(--space-24))) rotate(-0.8deg); }
+.layer:focus-visible { outline-offset: var(--space-1); }
+
+/* ---------------- 6. Limits ---------------- */
+.limits-section { max-width: var(--home-max); margin: 0 auto; padding: 0 var(--site-gutter) var(--space-24); }
+.limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-6); margin: var(--space-8) 0 0; padding: 0; list-style: none; }
+.limits li { padding-top: var(--space-3); border-top: 2px solid var(--annotation); font-size: var(--text-lg); text-wrap: pretty; }
+.limits__audio { margin-top: var(--space-12); color: var(--muted-foreground); }
+
+/* ---------------- 7. The plan ---------------- */
+.home-price { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-8) var(--space-12); align-items: start; }
+.home-price__figure { width: fit-content; padding: var(--space-2) var(--space-4); border: var(--focus-width) dashed var(--annotation); border-radius: var(--radius-md); font-family: var(--font-serif); font-size: var(--text-3xl); line-height: var(--leading-tight); }
+.home-price__list { margin: var(--space-6) 0 var(--space-8); padding-left: var(--space-5); font-size: var(--text-lg); }
+.home-price__list li + li { margin-top: var(--space-2); }
+@media (max-width: 760px) { .home-price { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------------- Motion: only with support, and never with reduced motion ---------------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* The still hero's mark draws itself once, then the leader inks in and the note arrives. */
+  .opening .underline { animation: draw var(--duration-ink-draw) var(--ease-ink) 250ms both; }
+  .hero-note__leader { animation: draw-up var(--duration-ink-draw) var(--ease-ink) 900ms both; }
+  .hero-note__card.is-still { animation: ink-in var(--duration-ink-draw) var(--ease-ink) 1300ms both; }
+  @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes draw-up { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+
+  @supports (animation-timeline: view()) {
+    /* The demo: 400vh of scroll, the stage pinned, four steps played by the scroll position. */
+    .demo { height: 400vh; view-timeline: --demo block; }
+    .stage { position: sticky; top: var(--chapters-height); height: calc(100vh - var(--chapters-height)); padding: var(--space-6) 0; }
+    .captions { position: relative; align-self: center; height: 16em; }
+    .caption { position: absolute; inset: 0 0 auto; opacity: 0; }
+    .caption, .live__words, .live__rule, .dev-b, .dev-b__count, .p-note, .played, .head, .p-jump, .p-explain {
+      animation-fill-mode: both; animation-timeline: --demo; animation-timing-function: var(--ease-ink);
+    }
+    .caption:nth-child(1) { animation-name: caption-first; animation-range: contain 0% contain 25%; }
+    .caption:nth-child(2) { animation-name: caption; animation-range: contain 25% contain 50%; }
+    .caption:nth-child(3) { animation-name: caption; animation-range: contain 50% contain 75%; }
+    .caption:nth-child(4) { animation-name: caption-last; animation-range: contain 75% contain 100%; }
+    /* Listen: the words arrive as spoken. */
+    .live__words { animation-name: speak; animation-range: contain 2% contain 22%; }
+    /* Flag: the mark draws, the B pulses and its count appears, the note slides into the panel. */
+    .live__rule { animation-name: draw; animation-range: contain 27% contain 36%; }
+    .dev-b { animation-name: b-pulse; animation-range: contain 33% contain 42%; }
+    .dev-b__count { animation-name: appear; animation-range: contain 34% contain 38%; }
+    .p-note { animation-name: slide-in; animation-range: contain 36% contain 46%; }
+    /* Jump back: the button presses and the playhead returns to 12:02. */
+    .p-jump { animation-name: press; animation-range: contain 52% contain 58%; }
+    .played { animation-name: rewind-bar; animation-range: contain 56% contain 66%; }
+    .head { animation-name: rewind-head; animation-range: contain 56% contain 66%; }
+    /* Explain: the reason opens. */
+    .p-explain { animation-name: open; animation-range: contain 78% contain 90%; }
+
+    @keyframes caption-first { 0%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+    @keyframes caption { 0% { opacity: 0; transform: translateY(8px); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+    @keyframes caption-last { 0% { opacity: 0; transform: translateY(8px); } 20%, 100% { opacity: 1; transform: none; } }
+    /* The reveal reaches 8px below the line, so the mark under it is not clipped away. */
+    @keyframes speak { from { clip-path: inset(0 100% -8px 0); } to { clip-path: inset(0 0 -8px 0); } }
+    @keyframes appear { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+    @keyframes slide-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+    @keyframes press { 0%, 100% { transform: none; } 50% { transform: scale(0.94); } }
+    @keyframes rewind-bar { from { transform: scaleX(0.66); } to { transform: scaleX(0.4); } }
+    @keyframes rewind-head { from { transform: translateX(66%); } to { transform: translateX(40%); } }
+    @keyframes open { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0); } }
+  }
+}
