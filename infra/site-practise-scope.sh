@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lets the website ask for the API's token, for practise mode (task P4-21; docs/P4-21_PRACTISE_MODE.md), with
+# Lets the website ask for the API's token, for practise mode and the web app (tasks P4-21, P4-09), with
 # no portal clicks. Run it in Azure Cloud Shell (Bash), from a copy of the repository's infra/ folder:
 #
 #   bash site-practise-scope.sh <tenant ID or domain> <site origin>

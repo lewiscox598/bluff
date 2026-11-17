@@ -23,6 +23,11 @@ export const TOKEN_MAX_SECONDS = 3600;
 export const TOKEN_SCOPES = ['openid', AUTH.apiScope];
 
 export const practiseOn = (env = process.env) => env.BLUFF_PRACTISE === 'on';
+// The web app (task P4-09): /listen, hidden unless BLUFF_WEBAPP is "on". It uses the same token flow.
+export const webappOn = (env = process.env) => env.BLUFF_WEBAPP === 'on';
+// The pages that use the token, and where the flow returns to.
+export const TOKEN_PAGES = { p: '/practise', l: '/listen' };
+export const tokenFlowOn = (env = process.env) => practiseOn(env) || webappOn(env);
 
 // The API's websocket address: wss, or ws only for this Mac. Null when unset or not a websocket address.
 export function apiUrl(value = process.env.BLUFF_API_URL) {

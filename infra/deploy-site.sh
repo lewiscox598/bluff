@@ -45,6 +45,9 @@ RESOURCE_GROUP=rg-bluff
 # PRACTISE=on here and in infra/deploy.sh, and run both. Off, /practise and its routes answer 404.
 PRACTISE=off
 
+# The web app (task P4-09): on or off, as in infra/deploy.sh. Off, /listen answers 404.
+WEBAPP=off
+
 DRY_RUN=${DRY_RUN:-}
 PACKAGE_ONLY=${PACKAGE_ONLY:-}
 STEP='starting'
@@ -206,6 +209,7 @@ az_do 'set the run settings' az webapp config appsettings set --name "$APP" --re
   "BLUFF_TRUST_PROXY=1" \
   "BLUFF_PRACTISE=$PRACTISE" \
   "BLUFF_API_URL=wss://bluff-api-$SUFFIX.azurewebsites.net" \
+  "BLUFF_WEBAPP=$WEBAPP" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false" > /dev/null
 echo "   NODE_ENV=production, telemetry off, no build on App Service, rate limits by the forwarded address; practise mode $PRACTISE"
 # Next.js's standalone server listens on PORT (App Service sets it) and HOSTNAME, which in the container is
@@ -263,7 +267,7 @@ headers=$(mktemp)
 code=$(curl -sS --max-time 15 -D "$headers" -o /dev/null -w '%{http_code}' "https://$HOST/" || true)
 [[ "$code" == 200 ]] || stop "The home page answered $code, not 200."
 for header in 'strict-transport-security: max-age=63072000; includeSubDomains' 'x-content-type-options: nosniff' \
-  'referrer-policy: strict-origin-when-cross-origin' 'permissions-policy: camera=(), microphone=(), geolocation=()'; do
+  'referrer-policy: strict-origin-when-cross-origin' 'permissions-policy: camera=(), microphone=(), geolocation=(), display-capture=()'; do
   grep -qiF "$header" "$headers" || stop "The home page has no \"$header\" header."
 done
 grep -qiE "^content-security-policy: default-src 'self'; script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic';" "$headers" \
@@ -285,6 +289,12 @@ raw_redirect() { # url -> "status location"
 read -r code location < <(raw_redirect "https://$HOST/account")
 [[ "$code" =~ ^30[378]$ && "$location" == "https://$HOST/log-in" ]] || stop "/account answered $code to ${location:-nothing}, not a redirect to https://$HOST/log-in."
 echo "   /account: a signed-out visitor is sent to https://$HOST/log-in"
+# The web app (task P4-09): while off, the listening page is not there.
+if [ "$WEBAPP" != on ]; then
+  listen_code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/listen" || true)
+  [ "$listen_code" = 404 ] || stop "The web app is off, but https://$HOST/listen answered $listen_code, not 404. Check BLUFF_WEBAPP in the app settings."
+  echo '   /listen answers 404 (web app off)'
+fi
 # Practise mode (task P4-21): while off, the page is not there.
 if [ "$PRACTISE" != on ]; then
   practise_code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/practise" || true)

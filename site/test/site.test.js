@@ -61,7 +61,7 @@ test('every response carries the security headers, including the 404 page and st
     assert.equal(h('strict-transport-security'), 'max-age=63072000; includeSubDomains', path);
     assert.equal(h('x-content-type-options'), 'nosniff', path);
     assert.equal(h('referrer-policy'), 'strict-origin-when-cross-origin', path);
-    assert.equal(h('permissions-policy'), 'camera=(), microphone=(), geolocation=()', path);
+    assert.equal(h('permissions-policy'), 'camera=(), microphone=(), geolocation=(), display-capture=()', path);
     assert.equal(response.headers.get('x-powered-by'), null, path);
     const csp = Object.fromEntries(h('content-security-policy').split(';').map((d) => {
       const [name, ...values] = d.trim().split(/\s+/);

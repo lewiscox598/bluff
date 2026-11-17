@@ -46,6 +46,10 @@ FAIR=on
 # sign off its notice; then PRACTISE=on here and in infra/deploy-site.sh, and run both.
 PRACTISE=off
 
+# The web app (task P4-09): on or off. On, the website may also listen and review (by token); off, as before.
+# Set the same in infra/deploy-site.sh.
+WEBAPP=off
+
 # Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), by family: dodging, tactics, unsupported, loaded,
 # comma-separated. Empty: none, as before. Each family is switched on only after it is measured and Lewis approves
 # its wording; the suggested order is loaded in practise first, then dodging, tactics, then unsupported.
@@ -63,7 +67,7 @@ source "$ROOT/infra/common.sh"
 APP="bluff-api-$SUFFIX"
 APP_HOST="$APP.azurewebsites.net"
 SITE_ORIGIN=""
-[ "$PRACTISE" = on ] && SITE_ORIGIN="https://bluff-site-$SUFFIX.azurewebsites.net"
+{ [ "$PRACTISE" = on ] || [ "$WEBAPP" = on ]; } && SITE_ORIGIN="https://bluff-site-$SUFFIX.azurewebsites.net"
 ORIGIN="chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf"
 SECRETS="elevenlabs-api-key anthropic-api-key bluff-app-db-password bluff-billing-db-password bluff-test-pass stripe-restricted-key stripe-webhook-secret"
 REFERENCES=7
@@ -123,6 +127,7 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "BLUFF_KINDS=$KINDS" \
   "BLUFF_PRACTISE_KINDS=$PRACTISE_KINDS" \
   "BLUFF_MAP=$MAP" \
+  "BLUFF_WEBAPP=$WEBAPP" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
 echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR, fair version $FAIR, practise mode $PRACTISE"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
@@ -302,7 +307,7 @@ fi
 echo "   practise mode: $PRACTISE (website origin ${SITE_ORIGIN:-not accepted}, read back from the app settings)"
 
 # The other kinds of note, read back the same way: empty means none.
-for pair in "BLUFF_KINDS:$KINDS" "BLUFF_PRACTISE_KINDS:$PRACTISE_KINDS" "BLUFF_MAP:$MAP"; do
+for pair in "BLUFF_KINDS:$KINDS" "BLUFF_PRACTISE_KINDS:$PRACTISE_KINDS" "BLUFF_MAP:$MAP" "BLUFF_WEBAPP:$WEBAPP"; do
   name=${pair%%:*}
   want=${pair#*:}
   if ! got=$(az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" \

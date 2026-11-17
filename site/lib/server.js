@@ -15,7 +15,7 @@ import { keyVaultAssertion } from './credential.js';
 import { billingSession } from './billing.js';
 import { deleteAccountSteps } from './deletion.js';
 import { createLimiter, limited } from './rate-limit.js';
-import { NEEDS_INTERACTION, PRACTISE_AUTH_COOKIE, PRACTISE_COOKIE, beginToken, completeToken, openToken, practiseOn } from './practise.js';
+import { NEEDS_INTERACTION, PRACTISE_AUTH_COOKIE, PRACTISE_COOKIE, TOKEN_PAGES, beginToken, completeToken, openToken, practiseOn, tokenFlowOn, webappOn } from './practise.js';
 import { AUTH_COOKIE, AUTH_SECONDS, SESSION_COOKIE, SESSION_SECONDS, cookie, newSession, postAllowed, seal, sessionUser } from './session.js';
 
 const need = (name) => {
@@ -206,28 +206,33 @@ export async function deleteAccountRoute(request, deps = {}) {
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
 export const practiseRedirectUri = () => `${siteOrigin()}/practise/token/callback`;
 
-// GET /practise/token/start: the signed-in user, off to the tenant for the API's scope. The in-progress cookie
-// says whether this attempt is the interactive one, so a silent attempt falls back to it once, never more.
+// GET /practise/token/start[?next=listen]: the signed-in user, off to the tenant for the API's scope. The
+// in-progress cookie says whether this attempt is the interactive one (s or i), so a silent attempt falls back
+// to it once, never more, and which page to return to (p for /practise, l for /listen, task P4-09).
+const pageKey = (next, env) => (next === 'listen' && webappOn(env) ? 'l' : practiseOn(env) ? 'p' : 'l');
 export async function beginPractiseToken(request, deps = {}) {
-  if (!practiseOn(deps.env)) return { notFound: true };
+  if (!tokenFlowOn(deps.env)) return { notFound: true };
   if (!currentUser(request.cookies.get(SESSION_COOKIE)?.value)) return { location: '/log-in', setCookies: [] };
   const interactive = request.nextUrl.searchParams.get('interactive') === '1';
+  const page = pageKey(request.nextUrl.searchParams.get('next'), deps.env);
   const client = await (deps.client ?? authClient());
   const { url, cookieValue } = await beginToken(client, { redirectUri: deps.redirectUri ?? practiseRedirectUri(), keyBase64: deps.key ?? sessionKey(), interactive });
-  return { location: url, setCookies: [cookie(PRACTISE_AUTH_COOKIE, `${interactive ? 'i' : 's'}.${cookieValue}`, AUTH_SECONDS)] };
+  return { location: url, setCookies: [cookie(PRACTISE_AUTH_COOKIE, `${interactive ? 'i' : 's'}${page}.${cookieValue}`, AUTH_SECONDS)] };
 }
 
 // GET /practise/token/callback: the token kept for the page, or back to /practise with a problem.
 export async function completePractiseToken(request, deps = {}) {
-  if (!practiseOn(deps.env)) return { notFound: true };
+  if (!tokenFlowOn(deps.env)) return { notFound: true };
   const log = deps.log ?? console.log;
   const clear = cookie(PRACTISE_AUTH_COOKIE, '', 0);
   const query = Object.fromEntries(request.nextUrl.searchParams);
   const saved = request.cookies.get(PRACTISE_AUTH_COOKIE)?.value ?? '';
-  const [mode, ...rest] = saved.split('.');
+  const [modeAndPage, ...rest] = saved.split('.');
+  const mode = modeAndPage.charAt(0);
+  const back = TOKEN_PAGES[modeAndPage.charAt(1)] ?? '/practise';
   if (mode === 's' && NEEDS_INTERACTION.has(query.error)) {
     log('practise: token needs an interactive sign-in');
-    return { location: '/practise/token/start?interactive=1', setCookies: [clear] };
+    return { location: `/practise/token/start?interactive=1${back === '/listen' ? '&next=listen' : ''}`, setCookies: [clear] };
   }
   try {
     const client = await (deps.client ?? authClient());
@@ -236,16 +241,16 @@ export async function completePractiseToken(request, deps = {}) {
       sessionUid: currentUser(request.cookies.get(SESSION_COOKIE)?.value), userFor: deps.userFor ?? userFor, log,
     });
     log('practise: token kept');
-    return { location: '/practise', setCookies: [clear, cookie(PRACTISE_COOKIE, sealed, maxAge)] };
+    return { location: back, setCookies: [clear, cookie(PRACTISE_COOKIE, sealed, maxAge)] };
   } catch (error) {
     log(error instanceof SignInError ? `practise: token refused: ${error.message}` : `practise: token failed: ${error.constructor?.name ?? 'Error'}`);
-    return { location: '/practise?problem=token', setCookies: [clear] };
+    return { location: `${back}?problem=token`, setCookies: [clear] };
   }
 }
 
 // POST /practise/token: { token, expiresAt } for the page, or { needsToken: true } when it must fetch one.
 export function practiseTokenRoute(request, deps = {}) {
-  if (!practiseOn(deps.env)) return notFound();
+  if (!tokenFlowOn(deps.env)) return notFound();
   const uid = postingUser(request);
   const tooMany = rateLimited('practise-token', request, uid);
   if (tooMany) return tooMany;

@@ -25,8 +25,11 @@ export function contentSecurityPolicy(nonce, { dev = false, connect = [] } = {})
 }
 
 // The Permissions-Policy on every page; practise mode's page alone may use the microphone, from this site.
-export const PERMISSIONS = 'camera=(), microphone=(), geolocation=()';
-export const PRACTISE_PERMISSIONS = 'camera=(), microphone=(self), geolocation=()';
+// display-capture is denied by name: its default allows the site's own pages to ask to share a tab or screen.
+export const PERMISSIONS = 'camera=(), microphone=(), geolocation=(), display-capture=()';
+export const PRACTISE_PERMISSIONS = 'camera=(), microphone=(self), geolocation=(), display-capture=()';
+// The web app's listening page (task P4-09): sharing a tab, and the microphone fallback, from this site only.
+export const LISTEN_PERMISSIONS = 'camera=(), microphone=(self), geolocation=(), display-capture=(self)';
 
 // Name and value pairs, apart from the policy and Permissions-Policy.
 export const STATIC_HEADERS = [

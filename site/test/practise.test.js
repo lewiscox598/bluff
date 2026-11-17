@@ -40,7 +40,7 @@ test('while BLUFF_PRACTISE is not on, the page and every route are not there, an
   for (const path of ['/practise', '/practise/token/start', '/practise/token/callback']) assert.equal((await get(path, signedIn())).status, 404, path);
   assert.equal((await post('/practise/token', { ...signedIn(), origin: site.url, 'x-csrf-token': csrfToken(session(), KEY) })).status, 404);
   const page = await get('/practise', signedIn());
-  assert.equal(page.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  assert.equal(page.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(), display-capture=()');
   assert.doesNotMatch(page.headers.get('content-security-policy'), /api\.example/);
 });
 
@@ -52,14 +52,14 @@ test('switched on, only /practise may use the microphone and reach the API, for 
     assert.match(anonymous.headers.get('location'), /\/log-in$/);
     const page = await get('/practise', signedIn());
     assert.equal(page.status, 200);
-    assert.equal(page.headers.get('permissions-policy'), 'camera=(), microphone=(self), geolocation=()');
+    assert.equal(page.headers.get('permissions-policy'), 'camera=(), microphone=(self), geolocation=(), display-capture=()');
     assert.match(page.headers.get('content-security-policy'), /connect-src 'self' wss:\/\/api\.example(;|$)/);
     const html = await page.text();
     assert.ok(html.includes('<h1>Practise out loud</h1>'));
     assert.doesNotMatch(html, /\sstyle="/, 'no inline style attributes');
     for (const path of ['/', '/pricing', '/account', '/practise/token/start']) {
       const other = await get(path, signedIn());
-      assert.equal(other.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()', path);
+      assert.equal(other.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(), display-capture=()', path);
       assert.doesNotMatch(other.headers.get('content-security-policy'), /api\.example/, path);
     }
   } finally { delete process.env.BLUFF_PRACTISE; }
@@ -85,10 +85,10 @@ test('the token flow asks for the API scope silently, falls back once to an inte
   assert.ok(TOKEN_SCOPES.includes(AUTH.apiScope));
   assert.equal(asked[0].redirectUri, `${site.url}/practise/token/callback`);
   const authCookie = silent.setCookies[0].match(new RegExp(`^${PRACTISE_AUTH_COOKIE}=([^;]+)`))[1];
-  assert.match(authCookie, /^s\./);
+  assert.match(authCookie, /^sp\./);
   const interactive = await beginPractiseToken(request({ cookies: { [SESSION_COOKIE]: session() }, query: '?interactive=1' }), deps);
   assert.equal(asked[1].prompt, undefined);
-  assert.match(interactive.setCookies[0], new RegExp(`^${PRACTISE_AUTH_COOKIE}=i\\.`));
+  assert.match(interactive.setCookies[0], new RegExp(`^${PRACTISE_AUTH_COOKIE}=ip\\.`));
 
   // The tenant cannot do it silently: once to the interactive sign-in, and never round again.
   const needs = '?error=login_required&state=x';
@@ -97,7 +97,7 @@ test('the token flow asks for the API scope silently, falls back once to an inte
   assert.equal((await completePractiseToken(request({ cookies: { [SESSION_COOKIE]: session(), [PRACTISE_AUTH_COOKIE]: iCookie }, query: needs }), deps)).location, '/practise?problem=token');
 
   // A code for the signed-in user: the token kept, encrypted; for another account: refused.
-  const state = JSON.parse(Buffer.from(iCookie.slice(2).split('.')[0], 'base64url')).state;
+  const state = JSON.parse(Buffer.from(iCookie.slice(3).split('.')[0], 'base64url')).state;
   const ok = await completePractiseToken(request({ cookies: { [SESSION_COOKIE]: session(), [PRACTISE_AUTH_COOKIE]: iCookie }, query: `?code=abc&state=${state}` }), { ...deps, userFor: async () => UID });
   assert.equal(ok.location, '/practise');
   const kept = ok.setCookies[1].match(new RegExp(`^${PRACTISE_COOKIE}=([^;]+); Path=/; Max-Age=(\\d+); HttpOnly; Secure; SameSite=Lax$`));
@@ -132,4 +132,24 @@ test('the page gets the kept token only from this site, with the CSRF token, for
 test('the practice worklet is an exact copy of the extension\'s', () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
   assert.equal(read('../public/practise/pcm-worklet.js'), read('../../extension/pcm-worklet.js'));
+});
+
+test('the web app (task P4-09): /listen alone may share a tab, and the token flow returns to it', async () => {
+  delete process.env.BLUFF_PRACTISE;
+  process.env.BLUFF_WEBAPP = 'on';
+  try {
+    const listen = await get('/listen', signedIn());
+    assert.equal(listen.headers.get('permissions-policy'), 'camera=(), microphone=(self), geolocation=(), display-capture=(self)');
+    assert.match(listen.headers.get('content-security-policy'), /connect-src 'self' wss:\/\/api\.example(;|$)/);
+    for (const path of ['/', '/practise', '/account']) {
+      assert.equal((await get(path, signedIn())).headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(), display-capture=()', path);
+    }
+    const env = { BLUFF_WEBAPP: 'on' };
+    const client = { getAuthCodeUrl: async () => 'https://bluffauth.ciamlogin.com/authorize', acquireTokenByCode: async () => { throw new Error('unused'); } };
+    const started = await beginPractiseToken(request({ cookies: { [SESSION_COOKIE]: session() }, query: '?next=listen' }), { env, client, key: KEY, redirectUri: 'x' });
+    assert.match(started.setCookies[0], new RegExp(`^${PRACTISE_AUTH_COOKIE}=sl\\.`), 'silent, back to /listen');
+    const back = await completePractiseToken(request({ cookies: { [SESSION_COOKIE]: session(), [PRACTISE_AUTH_COOKIE]: started.setCookies[0].match(/=([^;]+)/)[1] }, query: '?error=login_required' }), { env, client, key: KEY, redirectUri: 'x', log: () => {} });
+    assert.equal(back.location, '/practise/token/start?interactive=1&next=listen');
+    assert.equal((await beginPractiseToken(request({ cookies: { [SESSION_COOKIE]: session() } }), { env: {}, client })).notFound, true, 'both off: no token flow');
+  } finally { delete process.env.BLUFF_WEBAPP; }
 });

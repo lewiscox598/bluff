@@ -25,7 +25,8 @@
 // BLUFF_SITE_ORIGIN) is a listening connection on the person's own microphone. It needs a token (never the
 // test pass), has its own consent version (PRACTISE_CONSENT_VERSION), uses the analyser's practice prompt and
 // practice-worded explanations, and counts towards the same monthly cap. The website's origin may open only
-// this mode; the extension's origin is unchanged in every way.
+// this mode, unless the web app is on (task P4-09, BLUFF_WEBAPP=on, createApi's webapp): then it may also open
+// listening and review connections, still by token only. The extension's origin is unchanged in every way.
 //
 // Review (task P3-12b): {type:'auth', pass, mode:'review'} opens a review connection instead, for the side
 // panel's explanations and questions (review.js). It passes the same pass, entitlement and consent checks
@@ -152,7 +153,7 @@ export function clientAddress(request, trustProxy) {
 // default). now: the clock, for the usage period.
 export function createApi({
   testPass, isEntitled, usage, consent, startSession, log = console.log,
-  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN, siteOrigin: site = null,
+  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN, siteOrigin: site = null, webapp = false,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
   billingPeriod = async () => null, http = async () => false, review = {}, callBudget = createCallBudget(),
   verifyToken = null, users = null,
@@ -397,8 +398,9 @@ export function createApi({
         who = TEST_USER_ID;
       }
       const whoLabel = byToken ? 'signed-in user' : 'test user';
-      // The website may open only a practise connection, and a practise connection only from the website.
-      if (fromSite !== (message.mode === 'practise')) { state = 'closed'; return refuse(REFUSALS.badMessage); }
+      // A practise connection only from the website; from the website, only practise, unless the web app is on.
+      if (message.mode === 'practise' && !fromSite) { state = 'closed'; return refuse(REFUSALS.badMessage); }
+      if (fromSite && message.mode !== 'practise' && !webapp) { state = 'closed'; return refuse(REFUSALS.badMessage); }
       if (message.mode === 'practise') { practise = true; consentVersion = PRACTISE_CONSENT_VERSION; }
       if (message.mode === 'review') return startReview(who, whoLabel);
       // One session per account: the first connection keeps it, and is held from here, so two sockets

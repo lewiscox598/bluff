@@ -169,3 +169,21 @@ test('practice explanations are written to the person, and harsh words never rea
   const out = await explain({ flags: [flag], overall: false, fair: true, practise: true }, { client, log: () => {} });
   assert.deepEqual(out.items[0], { id: 1, text: 'You said everyone agreed. That may be a small group to judge from.', fair: 'A stronger way to put this would be to say how many people you asked.', question: 'How many people did you ask, and how were they chosen?' });
 });
+
+test('with the web app on (task P4-09), the website may also listen and review by token; never with the pass', async () => {
+  const web = makeServer({ webapp: true });
+  const webUrl = await listen(web);
+  try {
+    sessions.length = 0;
+    consents.recorded.length = 0;
+    const listening = await run(webUrl, SITE, [token(), { type: 'consent', version: CONSENT_VERSION }]);
+    assert.equal(listening.received[0].consent.version, CONSENT_VERSION, 'the tab notice, as in the extension');
+    assert.equal(sessions.length, 1);
+    assert.equal(sessions[0].practise, false);
+    consents.recorded.push(CONSENT_VERSION);
+    const review = await run(webUrl, SITE, [token('review')]);
+    assert.equal(review.received[0].mode, 'review');
+    assert.equal((await run(webUrl, SITE, [{ type: 'auth', pass: PASS }])).code, 4401, 'never the test pass from the website');
+    assert.equal((await run(webUrl, EXTENSION_ORIGIN, [token('practise')])).code, 4400, 'practise still only from the website');
+  } finally { web.close(); }
+});
