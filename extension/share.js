@@ -21,7 +21,7 @@ export const FOOTER = 'Bluff suggests; it does not judge. A possible fallacy, no
 
 // The same wording check as proxy/wording.js (a test keeps the two equal). A reason that uses one is
 // replaced on a card by a plain line that only names the possible fallacy.
-export const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|misled|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake|corrupt\w*|crook\w*|fraud\w*|cheat\w*|con (artist|man|men)|manipulat\w*|untrustworthy|bad faith|scam\w*|shameless\w*|disgrace\w*)\b/i;
+export const VERDICT = /\b(wrong|incorrect|false(hood)?|untrue|lies?|lied|lying|liars?|dishonest\w*|misleading|misled|deceiv\w*|deceptive|verdict|ruling|stupid|idiot\w*|fool\w*|ignorant|hypocri\w*|propaganda|disinformation|misinformation|fake|corrupt\w*|crook\w*|fraud\w*|cheat\w*|con (artist|man|men)|manipulat\w*|untrustworthy|bad faith|scam\w*|shameless\w*|disgrace\w*|evad(e|ed|es|ing)|evasion|evasive|refused to answer|unproven|made up|baseless|dubious|bogus)\b/i;
 export const FALLACY_NAMES_IN_TEXT = /\bfalse (dilemma|dichotomy|choice)s?\b/gi;
 export const rulesOnSomeone = (text) => typeof text === 'string' && VERDICT.test(text.replace(FALLACY_NAMES_IN_TEXT, ''));
 const safe = (text) => typeof text === 'string' && text.trim() !== '' && !rulesOnSomeone(text);

@@ -55,7 +55,7 @@ function summaryLine(id, summary, label) {
 // verify(flag, context): the second stage (verifier.js, task P3-13d), bound to this account, or null (off).
 // floor: the first stage's confidence floor (verifier.js verifierSettings).
 export function startSession(client, id, {
-  write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {}, verify = null, floor, prompt,
+  write = console.log, settings = {}, relay = createScribeRelay, run = analyse, onForwarded = () => {}, verify = null, floor, prompt, names,
 } = {}) {
   const { intervalMs = MIN_INTERVAL_MS, retryAfterMs = DEFAULT_RETRY_MS, holdMs = 0, showText = false, apiKey } = settings;
   const log = (text) => write(`${new Date().toISOString()} [${id}] ${text}`);
@@ -83,7 +83,7 @@ export function startSession(client, id, {
     log,
     intervalMs,
     showText,
-    run: (input, options) => run(input, { ...options, retryAfterMs, logNearMisses: showText, ...(prompt ? { prompt } : {}) }),
+    run: (input, options) => run(input, { ...options, retryAfterMs, logNearMisses: showText, ...(prompt ? { prompt } : {}), ...(names ? { names } : {}) }),
     ...(floor === undefined ? {} : { floor }),
     check: verify ? async (flag, context) => decide(flag, await verify(flag, context)) : null,
   });

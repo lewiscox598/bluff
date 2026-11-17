@@ -13,7 +13,7 @@
 // a passage or a reason.
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { FALLACY_DEFINITIONS, definitionsForPrompt } from './fallacies.js';
+import { FALLACY_DEFINITIONS, KIND_DEFINITIONS, definitionsForPrompt, familyOf } from './fallacies.js';
 import { CONFIDENCE_FLOOR } from './analyser.js';
 import { createCallBudget } from './review.js';
 
@@ -61,13 +61,22 @@ export function verifierSettings(env = process.env) {
 }
 
 // One verification call, aborted if it has not finished in timeoutMs.
+// The other kinds of note (task P4-22) get their own prompt, so the fallacies' cached prompt is unchanged.
+export const VERIFIER_KINDS_PROMPT = `${VERIFIER_PROMPT.replace('a possible logical fallacy', 'a possible weak step of the named kind').replace('the named fallacy', 'the named kind').replace('makes it this fallacy', 'makes it this kind').split('\n\nDefinitions:')[0]}
+
+These notes are about the shape of what was said, never whether anything is true, and never about the speaker as a person.
+
+Definitions:
+
+${definitionsForPrompt(KIND_DEFINITIONS)}`;
+
 async function callOnce(client, model, flag, context, timeoutMs) {
   const stream = client.messages.stream({
     model,
     max_tokens: VERIFY_MAX_TOKENS,
     thinking: { type: 'adaptive' },
     output_config: { effort: 'low', format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
-    system: [{ type: 'text', text: VERIFIER_PROMPT, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: familyOf(flag.fallacy) === 'fallacy' ? VERIFIER_PROMPT : VERIFIER_KINDS_PROMPT, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: verifierMessage(flag, context) }],
   });
   let timedOut = false;

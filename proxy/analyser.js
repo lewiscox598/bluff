@@ -13,10 +13,10 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
-import { FALLACIES, definitionsForPrompt } from './fallacies.js';
+import { ALL_NAMES, FALLACIES, FAMILIES, definitionsForPrompt, familyOf, kindsIn } from './fallacies.js';
 import { rulesOnSomeone } from './wording.js';
 
-export { FALLACIES };
+export { FALLACIES, ALL_NAMES };
 export const MODEL = 'claude-haiku-5-5';
 export const CONFIDENCE_FLOOR = 0.7;
 export const MIN_INTERVAL_MS = 2000; // The main brake on cost. Do not remove it.
@@ -52,11 +52,39 @@ export const PRACTISE_PROMPT = `${SYSTEM_PROMPT}
 
 This transcript is one person practising their own answer aloud, for an interview, a debate or a meeting. They asked for these notes to improve. Write each "explanation" to them, as "you", in the same careful voice: a step "may be" weak, never that they are wrong, bad or failed.`;
 
+// Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), switched on by family. With none, the prompt
+// is exactly SYSTEM_PROMPT (or PRACTISE_PROMPT), so nothing changes until a kind is on.
+export function kindsSettings(env = process.env) {
+  const parse = (name) => {
+    const list = String(env[name] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const unknown = list.filter((f) => !FAMILIES.includes(f));
+    if (unknown.length) throw new Error(`${name} may list only ${FAMILIES.join(', ')}, not "${unknown.join(', ')}".`);
+    return [...new Set(list)];
+  };
+  return { listening: parse('BLUFF_KINDS'), practise: parse('BLUFF_PRACTISE_KINDS') };
+}
+
+export function analyserPrompt(families = [], { practise = false } = {}) {
+  const base = practise ? PRACTISE_PROMPT : SYSTEM_PROMPT;
+  const kinds = kindsIn(families);
+  if (!kinds.length) return base;
+  return `${base}
+
+Besides the twelve fallacies, also note these other kinds of possible weak step, by the same rules: every condition must hold, be conservative, and an empty list is the normal answer. Write the kind's name, exactly as given, in the "fallacy" field. These are about the shape of what was said, never about whether anything is true, and never about the speaker as a person: never use a word such as evasive, misleading, manipulative, unproven or made up. For a claim or a number, say it is in what was said here ("no reason was given in what was said").
+
+Other kinds:
+
+${definitionsForPrompt(kinds)}`;
+}
+
+// The names a call may return, for its schema and its checks.
+export const namesFor = (families = []) => [...FALLACIES, ...kindsIn(families).map((k) => k.name)];
+
 // About 120 output tokens per flag. A call normally adds one or two new flags, so this leaves
 // room for several; a response cut short stops with max_tokens and gives no flags.
 export const MAX_TOKENS = 1024;
 
-const SCHEMA = {
+const schemaFor = (names) => ({
   type: 'object',
   properties: {
     flags: {
@@ -65,7 +93,7 @@ const SCHEMA = {
         type: 'object',
         properties: {
           quote: { type: 'string' },
-          fallacy: { type: 'string', enum: FALLACIES },
+          fallacy: { type: 'string', enum: names },
           explanation: { type: 'string' },
           confidence: { type: 'number' },
         },
@@ -76,7 +104,8 @@ const SCHEMA = {
   },
   required: ['flags'],
   additionalProperties: false,
-};
+});
+const SCHEMA = schemaFor(FALLACIES);
 
 // Scribe spells the same word in British or American English from one partial to the next
 // ("centre", "center"), so both are mapped to one form. Rules for the regular patterns, applied only
@@ -132,7 +161,7 @@ const sameQuote = (a, b) => a.includes(b) || b.includes(a)
 // "analyser: near miss: {...}" (task P2-08d). A confidence outside 0 to 1 is logged, never dropped silently.
 // Proxy log only; nothing extra is shown.
 // floor: the confidence floor; only the offline scoring harness (eval/score-transcript.js) passes another.
-export function validateFlags(candidates, text, seen, log = () => {}, { logNearMisses = false, floor = CONFIDENCE_FLOOR } = {}) {
+export function validateFlags(candidates, text, seen, log = () => {}, { logNearMisses = false, floor = CONFIDENCE_FLOOR, names = FALLACIES } = {}) {
   if (!Array.isArray(candidates)) {
     log('analyser: response had no list of flags');
     return [];
@@ -146,7 +175,7 @@ export function validateFlags(candidates, text, seen, log = () => {}, { logNearM
       continue;
     }
     // Structured outputs may change the case of an enum value, so compare case-insensitively.
-    const name = FALLACIES.find((f) => f.toLowerCase() === fallacy.toLowerCase());
+    const name = names.find((f) => f.toLowerCase() === fallacy.toLowerCase());
     if (!name) {
       log(`analyser: dropped a flag with a fallacy not on the list: ${fallacy}`);
       continue;
@@ -179,7 +208,9 @@ export function validateFlags(candidates, text, seen, log = () => {}, { logNearM
     const adjacent = (s, fallacyOf) => fallacyOf === name && (window.includes(`${s} ${key}`) || window.includes(`${key} ${s}`));
     if ([...seen].some(([s, prior]) => sameQuote(s, key) || adjacent(s, prior.fallacy))) continue;
     seen.set(key, { quote, fallacy: name });
-    flags.push({ quote, fallacy: name, explanation, confidence });
+    // A note of another kind (task P4-22) says its family; the twelve keep exactly their shape.
+    const family = familyOf(name);
+    flags.push({ quote, fallacy: name, explanation, confidence, ...(family && family !== 'fallacy' ? { family } : {}) });
   }
   return flags;
 }
@@ -203,7 +234,7 @@ let defaultClient = null;
 // always retried once (task P2-08a), after the SDK's own retries. Never more than one retry a call.
 // floor: the confidence floor for this call (CONFIDENCE_FLOOR, or a lower one when a verifier checks each
 // flag before it is shown: verifier.js, BLUFF_PROPOSER_FLOOR).
-export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0, logNearMisses = false, floor = CONFIDENCE_FLOOR, prompt = SYSTEM_PROMPT } = {}) {
+export async function analyse({ text }, { seen = new Map(), client, log = console.log, retryAfterMs = 0, logNearMisses = false, floor = CONFIDENCE_FLOOR, prompt = SYSTEM_PROMPT, names = FALLACIES } = {}) {
   const started = performance.now();
   try {
     client ??= defaultClient ??= new Anthropic();
@@ -217,7 +248,7 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
       model: MODEL,
       max_tokens: MAX_TOKENS,
       thinking: { type: 'disabled' },
-      output_config: { effort: 'low', format: jsonSchemaOutputFormat(SCHEMA, { transform: false }) },
+      output_config: { effort: 'low', format: jsonSchemaOutputFormat(names === FALLACIES ? SCHEMA : schemaFor(names), { transform: false }) },
       system: [{ type: 'text', text: prompt, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userMessage(text, seen) }],
     };
@@ -270,7 +301,7 @@ export async function analyse({ text }, { seen = new Map(), client, log = consol
       return [];
     }
     const raw = response.parsed_output?.flags;
-    const flags = validateFlags(raw, text, seen, log, { logNearMisses, floor });
+    const flags = validateFlags(raw, text, seen, log, { logNearMisses, floor, names });
     log(`analyser: window ${text.length} chars, ${Array.isArray(raw) ? raw.length : 0} raw flags, ${flags.length} kept, ${timing}`);
     return flags;
   } catch (error) {

@@ -17,7 +17,7 @@
 //                                           key is not a restricted test key (rk_test_), billing is off
 //   USAGE_CAP_SECONDS (72000), MAX_SESSIONS (15), MAX_SESSION_SECONDS (10800)  the limits (plan task 6)
 import { readFileSync } from 'node:fs';
-import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS, PRACTISE_PROMPT } from './analyser.js';
+import { DEFAULT_RETRY_MS, MIN_INTERVAL_MS, analyserPrompt, kindsSettings, namesFor } from './analyser.js';
 import Stripe from 'stripe';
 import { createApi, createRateLimiter, siteOrigin } from './api.js';
 import { createBilling } from './billing.js';
@@ -105,10 +105,13 @@ const billing = createBilling({
 let verification;
 let fair;
 let site;
+let kinds;
 try {
   verification = verifierSettings(process.env);
   fair = fairSettings(process.env);
   site = siteOrigin(process.env.BLUFF_SITE_ORIGIN);
+  // Other kinds of note (task P4-22), by family; none by default.
+  kinds = kindsSettings(process.env);
 } catch (error) {
   console.log(error.message);
   process.exit(1);
@@ -132,7 +135,8 @@ const server = createApi({
     record: (userId, version) => recordConsent(pool, userId, version),
   },
   startSession: (client, id, { onForwarded, userId, practise = false }) => startSession(client, id, {
-    settings, onForwarded, floor: verification.floor, ...(practise ? { prompt: PRACTISE_PROMPT } : {}), verify: verifier ? (flag, context) => verifier(flag, context, userId) : null,
+    settings, onForwarded, floor: verification.floor,
+    ...((families) => ({ prompt: analyserPrompt(families, { practise }), names: namesFor(families) }))(practise ? kinds.practise : kinds.listening), verify: verifier ? (flag, context) => verifier(flag, context, userId) : null,
   }),
   // Sign-in (task P3-14): tokens from Bluff's External ID tenant (auth-config.js), users by object ID.
   verifyToken: createTokenVerifier(),
@@ -150,6 +154,7 @@ server.listen(PORT, HOST, () => {
   console.log(`Access: sign-in tokens on; test pass ${process.env.BLUFF_TEST_PASS ? 'configured (development)' : 'not configured (pass refused)'}; `
     + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
   console.log(`Practise mode: ${site ? 'website origin accepted' : 'off (no BLUFF_SITE_ORIGIN)'}`);
+  console.log(`Other kinds: listening ${kinds.listening.join(', ') || 'none'}; practise ${kinds.practise.join(', ') || 'none'}`);
   console.log(`Limits: ${LIMITS.capSeconds} s a month, ${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
   console.log(`Logging: transcript text ${mode.showText ? 'ON (local debug)' : 'off'}`);
   console.log(`Verifier: ${verification.model ? `${verification.model}, first-stage floor ${verification.floor}` : `off (floor ${verification.floor})`}`);

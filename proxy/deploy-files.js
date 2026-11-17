@@ -13,7 +13,7 @@ const ROOT = path.dirname(PROXY);
 
 // Files read with new URL('…', import.meta.url) at run time. deploy-files.test.js checks this list against
 // the code, so a new one cannot be forgotten.
-export const RUNTIME_ASSETS = ['docs/FALLACIES.md'];
+export const RUNTIME_ASSETS = ['docs/FALLACIES.md', 'docs/BEYOND_FALLACIES.md']; // fallacies.js reads both (P4-22)
 const PACKAGE_FILES = ['proxy/package.json', 'proxy/package-lock.json'];
 
 // Relative module paths imported by one file's source.

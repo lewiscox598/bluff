@@ -18,7 +18,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { MODEL } from './analyser.js';
-import { FALLACIES, FALLACY_DEFINITIONS, definitionsForPrompt } from './fallacies.js';
+import { ALL_NAMES, FALLACY_DEFINITIONS, KIND_DEFINITIONS, definitionsForPrompt } from './fallacies.js';
 import { rulesOnSomeone } from './wording.js';
 
 export const REVIEW_MODEL = MODEL; // claude-haiku-5-5, as the analyser
@@ -40,7 +40,8 @@ const shared = `The flags come from automatic speech recognition of a video or t
 
 Write in British English for a reading age of about 9 to 11. Use no technical words except the fallacy's name. Say a passage "may be" a fallacy, never that it "is" one: a flag is a possible fallacy, not a ruling. Never say who is right, whether any claim is true or false, or anything about the speaker as a person.`;
 
-const definitionsOf = (flags) => definitionsForPrompt(FALLACY_DEFINITIONS.filter((d) => flags.some((f) => f.fallacy === d.name)));
+// The twelve, and the other kinds of note (task P4-22), whichever the flags name.
+const definitionsOf = (flags) => definitionsForPrompt([...FALLACY_DEFINITIONS, ...KIND_DEFINITIONS].filter((d) => flags.some((f) => f.fallacy === d.name)));
 
 // BLUFF_FAIR: on asks each explanation for the fair version and a question; off (the default) does not, so
 // cost can be measured on a sample before it is switched on. A bad value stops the start.
@@ -116,7 +117,7 @@ const optStr = (v, max) => v === undefined || (typeof v === 'string' && v.length
 // The flags a request carries, checked: the shape, the fallacy name, the lengths. Null if anything is off.
 export function checkFlags(flags) {
   if (!Array.isArray(flags) || flags.length === 0 || flags.length > MAX_FLAGS) return null;
-  const ok = flags.every((f) => f && Number.isInteger(f.id) && FALLACIES.includes(f.fallacy) && str(f.quote, LIMITS.quote)
+  const ok = flags.every((f) => f && Number.isInteger(f.id) && ALL_NAMES.includes(f.fallacy) && str(f.quote, LIMITS.quote)
     && optStr(f.reason, LIMITS.reason) && optStr(f.context, LIMITS.context) && optStr(f.at, 40)
     && typeof f.confidence === 'number' && f.confidence >= 0 && f.confidence <= 1);
   if (!ok || new Set(flags.map((f) => f.id)).size !== flags.length) return null;
