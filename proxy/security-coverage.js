@@ -88,8 +88,8 @@ export const ITEMS = [
         'proxy/token.test.js: a signed-in user listens as themselves; refusals use 4401 and 4403; nothing about the token is logged',
         'site/test/auth.test.js: the token exchange is logged as ok or failed with its error code, and never with a token (task P3-15)',
       ] },
-      { check: 'rotation rehearsed once with the Stripe test key, from a runbook in docs/', status: 'gap', tests: [],
-        note: 'There is no rotation runbook in docs/ yet, and no rehearsal. Proposal: docs/ROTATION.md (per key: where to revoke, put-*-secret.sh to set, restart and the check that proves it), then the orchestrator rehearses with the Stripe test key (manual).' },
+      { check: 'rotation rehearsed once with the Stripe test key, from a runbook in docs/', status: 'manual', tests: [],
+        note: 'docs/ROTATION.md covers every secret, with the existing scripts. The orchestrator rehearses section 1 (Stripe test key). No script makes a new version of a generated secret (DB role passwords, session key), so the runbook gives one piped az command for each; the site signing certificate cannot be rotated with the current scripts (a rotation script is proposed there).' },
     ],
   },
   {
