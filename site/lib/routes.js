@@ -19,7 +19,9 @@ export const SITE_ROUTES = [
   { path: '/auth/callback', kind: 'route', user: "the tenant's verified ID token (entra:<oid>)" },
   { path: '/auth/sign-out', kind: 'route', user: 'session (CSRF and origin)' },
   { path: '/healthz', kind: 'route', user: 'none' },
-  // Practise mode (task P4-21): all four answer 404 unless BLUFF_PRACTISE is on.
+  // The web app (task P4-10): 404 unless BLUFF_WEBAPP is on.
+  { path: '/listen', kind: 'page', user: 'session' },
+  // Practise mode (task P4-21): all four answer 404 unless BLUFF_PRACTISE is on (the token routes also serve /listen).
   { path: '/practise', kind: 'page', user: 'session' },
   { path: '/practise/token/start', kind: 'route', user: 'session (starts the token flow)' },
   { path: '/practise/token/callback', kind: 'route', user: "the tenant's verified ID token, which must match the session" },
