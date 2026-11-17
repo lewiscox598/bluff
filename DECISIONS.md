@@ -9,6 +9,8 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-17: Website direction A (Manuscript: the marked words and margin notes) chosen, with all four "wow" elements: a scroll-driven device demo (the real panel rebuilt in the page, native CSS scroll-driven animations, a captioned still fallback for reduced motion), a sticky chapter bar, try-it widgets (mark a quote, a fallacy card deck), and paper texture with a hidden note layer. Lewis judged the P4-02 mockup "the most vanilla web design I have ever seen", so the next step is a bold scrollable prototype (P4-03) instead of static PNGs, keeping the palette and fonts but with editorial scale, ink-and-paper motion and dark sections. Inspiration research picked Shopify Editions Winter '26 "Renaissance", Apple's MacBook Pro page and Dropbox Brand (Awwwards). Design tooling: nothing installed; useful repos' guidance distilled into docs/DESIGN.md and docs/DESIGN_RULES.md with attribution. Builder reports are now about 5 lines.
+
 - 2026-11-17: Lewis approved Phase 4, in this order:
   1. Website: brand directions as mockups first, selling content, product pages, then the real domain once bought.
   2. Web app v1: Chrome and Edge tab sharing with audio, with flags beside the tab or in a Document Picture-in-Picture window; a microphone fallback; session history kept on the device only. No YouTube link or embed capture (YouTube API policy III.I.7; the terms forbid downloading).
