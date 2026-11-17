@@ -21,15 +21,15 @@ test('deploy.sh sets the verifier from variables at its top, reads them back, an
   assert.doesNotMatch(source, /BLUFF_VERIFIER=\$\(ref /, 'not a Key Vault reference');
 });
 
-test('deploy.sh sets the fair version (task P4-18) from a variable at its top, off for now, and reads it back', () => {
+test('deploy.sh sets the fair version (task P4-18) from a variable at its top, on since Lewis approved it, and reads it back', () => {
   const fair = source.match(/^FAIR=(\w+)$/m)?.[1];
-  assert.equal(fair, 'off', 'off until Lewis approves the wording');
-  assert.ok(source.indexOf('FAIR=off') < source.indexOf('source "$ROOT/infra/common.sh"'), 'near the top, before any work');
+  assert.equal(fair, 'on', 'on since Lewis approved the wording (2026-11-17)');
+  assert.ok(source.indexOf('FAIR=on') < source.indexOf('source "$ROOT/infra/common.sh"'), 'near the top, before any work');
   assert.match(source, /"BLUFF_PROPOSER_FLOOR=\$PROPOSER_FLOOR" \\\n {2}"BLUFF_FAIR=\$FAIR" \\/);
   assert.match(source, /--query "\[\?name=='BLUFF_FAIR'\]\.\[name, value\]"/);
   assert.match(source, /grep -qx "BLUFF_FAIR\t\$FAIR"/);
   assert.match(source, /STOP: the app's fair-version setting is not \$FAIR/);
-  assert.equal(fairSettings({ BLUFF_FAIR: fair }), false);
-  assert.equal(fairSettings({ BLUFF_FAIR: 'on' }), true, 'switching it on gives a value the API accepts');
+  assert.equal(fairSettings({ BLUFF_FAIR: fair }), true);
+  assert.equal(fairSettings({ BLUFF_FAIR: 'off' }), false, 'switching it off gives a value the API accepts');
   assert.doesNotMatch(source, /BLUFF_FAIR=\$\(ref /, 'not a Key Vault reference');
 });

@@ -38,8 +38,8 @@ VERIFIER=sonnet
 PROPOSER_FLOOR=0.6
 
 # The fair version and a question to ask on each opened flag (task P4-18, proxy/review.js): on or off. A plain
-# app setting. Off until Lewis approves the sample's wording; then FAIR=on and run this script.
-FAIR=off
+# app setting. On since Lewis approved the second sample's wording (2026-11-17); FAIR=off turns it off.
+FAIR=on
 
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
