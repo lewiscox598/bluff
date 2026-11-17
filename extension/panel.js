@@ -45,7 +45,7 @@ let elapsed = 0; // seconds listened in this session
 let ticker = null;
 
 // Explanations, the breakdown and questions (task P3-12b), all in memory.
-const explanations = new Map(); // flag id -> { status: 'loading' | 'done' | 'failed', text }
+const explanations = new Map(); // flag id -> { status: 'loading' | 'done' | 'failed', text, fair, question }
 let expandedId = null; // the flag whose explanation is open (state h)
 let breakdownOpen = false;
 let overall = { status: 'idle', text: '' };
@@ -106,17 +106,33 @@ const payload = (list) => reviewPayload(list, (f) => timeLabel(f).text);
 // (through the service worker, shared with the page's B); afterwards, this panel's review connection.
 async function explainOne(flag) {
   const known = explanations.get(flag.id);
-  if (known && known.status !== 'failed') return known.status === 'done' ? known.text : null;
+  if (known && known.status !== 'failed') return known.status === 'done' ? known : null;
   explanations.set(flag.id, { status: 'loading' });
   draw();
-  let text = null;
+  let found = null;
   try {
-    if (current?.view === 'listening') text = (await toWorker({ type: 'explain', id: flag.id }))?.text ?? null;
-    else text = (await review.explain(payload([flag]), false)).items?.find((i) => i.id === flag.id)?.text ?? null;
+    if (current?.view === 'listening') found = await toWorker({ type: 'explain', id: flag.id });
+    else found = (await review.explain(payload([flag]), false)).items?.find((i) => i.id === flag.id);
   } catch { /* the one-line reason shows instead */ }
-  explanations.set(flag.id, text ? { status: 'done', text } : { status: 'failed' });
+  const done = found?.text ? doneExplanation(found) : null;
+  explanations.set(flag.id, done ?? { status: 'failed' });
   draw();
-  return text;
+  return done;
+}
+
+// A finished explanation, with the fair version and the question when they came (task P4-18).
+function doneExplanation({ text, fair, question }) {
+  return { status: 'done', text, fair: typeof fair === 'string' ? fair : null, question: typeof question === 'string' ? question : null };
+}
+
+// The fair version and the question to ask, under an explanation, when there are any (task P4-18).
+function fairParts(flag) {
+  const e = explanations.get(flag.id);
+  if (e?.status !== 'done') return [];
+  const parts = [];
+  if (e.fair) parts.push(element('h4', 'explain__heading', 'At its strongest'), element('p', 'explain__fair', e.fair));
+  if (e.question) parts.push(element('h4', 'explain__heading', 'A question to ask'), element('p', 'explain__question', e.question));
+  return parts;
 }
 
 // The explanation, or "Explaining…" while it comes, or the one-line reason if it could not be had.
@@ -197,7 +213,7 @@ function flagItem(flag, newest) {
   hideButton.setAttribute('aria-expanded', 'true');
   hideButton.addEventListener('click', () => { expandedId = null; draw(); });
   note.append(hideButton);
-  box.append(element('h4', 'explain__heading', 'What this means'), text, note);
+  box.append(element('h4', 'explain__heading', 'What this means'), text, ...fairParts(flag), note);
   li.append(header, quote, box, footer);
   return li;
 }
@@ -224,7 +240,7 @@ async function openBreakdown() {
   draw();
   try {
     const result = await review.explain(payload(list), true);
-    for (const item of result.items ?? []) explanations.set(item.id, { status: 'done', text: item.text });
+    for (const item of result.items ?? []) if (item.text) explanations.set(item.id, doneExplanation(item));
     overall = result.overall ? { status: 'done', text: result.overall } : { status: 'failed', text: '' };
   } catch {
     overall = { status: 'failed', text: '' };
@@ -242,7 +258,7 @@ function groupItem(flag) {
   footer.append(confidenceLine(flag));
   if (where.jump) footer.append(jumpButton(flag));
   item.append(element('p', 'flag__time', where.text), element('blockquote', 'flag__quote', `“${flag.quote}”`),
-    element('p', `explain__text${e.loading ? ' is-loading' : ''}`, e.text), footer);
+    element('p', `explain__text${e.loading ? ' is-loading' : ''}`, e.text), ...fairParts(flag), footer);
   return item;
 }
 
@@ -430,7 +446,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'explain-request') {
     const flag = flags.find((f) => f.id === message.id);
     if (!flag) { sendResponse({ text: null }); return false; }
-    explainOne(flag).then((text) => sendResponse({ text: text ?? null }), () => sendResponse({ text: null }));
+    explainOne(flag).then((done) => sendResponse(done ? { text: done.text, fair: done.fair, question: done.question } : { text: null }), () => sendResponse({ text: null }));
     return true;
   }
   return false;

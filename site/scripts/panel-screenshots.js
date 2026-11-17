@@ -15,27 +15,33 @@ import { extname, join, normalize } from 'node:path';
 import { SITE_DIR } from '../test/server.js';
 import { CONTRAST, openBrowser } from './browser.js';
 
-const EXTENSION = join(SITE_DIR, '../extension');
+export const EXTENSION = join(SITE_DIR, '../extension');
 const OUT = join(SITE_DIR, 'screenshots');
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+export const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
 
-const FLAGS = [
+export const FLAGS = [
   { id: 3, quote: 'A famous chef told me the bypass is a bad idea, so that settles it.', fallacy: 'appeal to authority', explanation: 'Fame in cooking may not be good evidence about road planning.', confidence: 0.74, sinceStart: 372, video: { replayable: true, start: 372, end: 376 } },
   { id: 5, quote: 'Either we build the new bridge or this town has no future.', fallacy: 'false dilemma', explanation: 'It offers only two options when others may exist.', confidence: 0.91, sinceStart: 587, video: { replayable: true, start: 587, end: 591 } },
   { id: 8, quote: 'So they want every car off the road by next summer.', fallacy: 'straw man', explanation: 'This seems to answer a stronger position than the one under discussion.', confidence: 0.86, sinceStart: 724, video: { replayable: true, start: 724, end: 728.4 } },
 ];
 // The plain explanations from design P3-D2, as the stand-in API gives them.
-const EXPLAIN = {
+export const EXPLAIN = {
   8: 'The speaker said the other side wants every car off the road by next summer. That may be a bigger claim than the other side really made, and a bigger claim is easier to knock down. Listen for what the other side actually said, and whether the speaker answers that.',
   5: 'The speaker said there are only two choices: build the new bridge, or the town has no future. There may be other choices, such as mending the old bridge or running more buses. Listen for whether other choices are talked about or left out.',
   3: 'The speaker said a famous chef thinks the bypass is a bad idea, and that this settles it. Being good at cooking does not make someone an expert on roads. Listen for real reasons about the roads, not just a famous name.',
+};
+// Task P4-18: the point at its strongest and a question to ask, as the stand-in API gives them.
+export const FAIR = {
+  8: ['Cutting traffic matters to the other side, and some of their plans would mean fewer cars on the road.', 'Which of the other side’s plans would change how many cars are on the road, and by when?'],
+  5: ['A new bridge could do a lot for the town’s future, so it deserves serious thought.', 'What other ways of keeping the town connected have been looked at, and what would they cost?'],
+  3: ['People respected in public life can raise points worth looking into, even outside their own field.', 'What reasons about the roads themselves were given for or against the bypass?'],
 };
 const OVERALL = 'Bluff noticed three possible fallacies, each of a different type. All three came between 6 and 13 minutes in, while the bypass was being argued about. They are worth a second listen, but they do not show who is right about the bypass.';
 const ANSWER = 'A strong opinion on its own is fine. It may be a false dilemma because the speaker gave only two choices, when there could be more, like mending the old bridge. If the speaker had explained why the other choices would not work, it would be less likely to be one.';
 const TAB = { title: 'Harbour Street bypass: public meeting', url: 'https://stream.example/meeting' };
 
 // The stand-in for the panel: the scenario comes from the page address.
-const PANEL_STUB = `(() => {
+export const PANEL_STUB = `(() => {
   const scenario = new URLSearchParams(location.search).get('scenario');
   const flags = ${JSON.stringify(FLAGS)};
   const listeners = [];
@@ -53,7 +59,7 @@ const PANEL_STUB = `(() => {
   window.__bluffStates = states;
   Object.defineProperty(window, 'chrome', { value: {
     runtime: {
-      sendMessage: async (m) => (m.type === 'state' ? { ...state, tab: ${JSON.stringify(TAB)} } : m.type === 'explain' ? { text: explain[m.id] } : {}),
+      sendMessage: async (m) => (m.type === 'state' ? { ...state, tab: ${JSON.stringify(TAB)} } : m.type === 'explain' ? { text: explain[m.id], fair: fair[m.id][0], question: fair[m.id][1] } : {}),
       onMessage: { addListener: (l) => listeners.push(l) },
       connect: () => ({ onDisconnect: { addListener() {} } }),
     },
@@ -67,6 +73,7 @@ const PANEL_STUB = `(() => {
   } });
   // A stand-in for the API's review connection (task P3-12b): nothing leaves the page.
   const explain = ${JSON.stringify(EXPLAIN)};
+  const fair = ${JSON.stringify(FAIR)};
   let left = scenario === 'chat-none-left' ? 1 : 20;
   window.WebSocket = class {
     constructor() { this.listeners = {}; setTimeout(() => this.emit('open', {}), 10); }
@@ -76,7 +83,7 @@ const PANEL_STUB = `(() => {
     send(text) {
       const m = JSON.parse(text);
       if (m.type === 'auth') this.reply({ type: 'ready', mode: 'review', questionsLeft: left });
-      if (m.type === 'explain') this.reply({ type: 'explanations', requestId: m.requestId, items: m.flags.map((f) => ({ id: f.id, text: explain[f.id] })), overall: m.overall ? ${JSON.stringify(OVERALL)} : null });
+      if (m.type === 'explain') this.reply({ type: 'explanations', requestId: m.requestId, items: m.flags.map((f) => ({ id: f.id, text: explain[f.id], fair: fair[f.id][0], question: fair[f.id][1] })), overall: m.overall ? ${JSON.stringify(OVERALL)} : null });
       if (m.type === 'ask') { left -= 1; this.reply({ type: 'answer', requestId: m.requestId, text: ${JSON.stringify(ANSWER)}, questionsLeft: left }); }
     }
     close() {}
@@ -85,7 +92,7 @@ const PANEL_STUB = `(() => {
 
 // The placeholder page for the B, in the mockups' layout, with a stand-in video clock: the <video> has no
 // source, and currentTime, paused and play() are replaced on the element, so nothing is ever decoded.
-const B_PAGE = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Placeholder page</title>
+export const B_PAGE = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Placeholder page</title>
 <link rel="stylesheet" href="tokens.css">
 <style>
   body { margin: 0; padding: 24px 32px; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
@@ -102,10 +109,11 @@ const B_PAGE = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><t
 <script src="labels.js"></script><script src="replay.js"></script><script src="page-b.js"></script>
 </body></html>`;
 
-const B_STUB = `(() => {
+export const B_STUB = `(() => {
   const listeners = [];
   Object.defineProperty(window, 'chrome', { value: { runtime: {
-    sendMessage: async () => ({}), onMessage: { addListener: (l) => listeners.push(l) },
+    // Explanations for the B (task P4-18), as the service worker relays them.
+    sendMessage: async (m) => (m?.type === 'explain' ? { text: ${JSON.stringify(EXPLAIN)}[m.id], fair: ${JSON.stringify(FAIR)}[m.id][0], question: ${JSON.stringify(FAIR)}[m.id][1] } : {}), onMessage: { addListener: (l) => listeners.push(l) },
   } } });
   window.__bluffSend = (message) => listeners.forEach((l) => l({ target: 'content', ...message }, {}, () => {}));
   const v = document.getElementById('v');
@@ -125,7 +133,8 @@ const B_STUB = `(() => {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function main() {
+// Serves extension/ and the B's placeholder page on 127.0.0.1 (also used by test/extension-fair.test.js).
+export async function serveExtension() {
   const server = http.createServer((request, response) => {
     const path = normalize(new URL(request.url, 'http://x').pathname).replace(/^\/+/, '');
     if (path === 'b-page.html') return response.writeHead(200, { 'Content-Type': 'text/html' }).end(B_PAGE);
@@ -138,7 +147,11 @@ async function main() {
     }
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  return { server, base: `http://127.0.0.1:${server.address().port}` };
+}
+
+async function main() {
+  const { server, base } = await serveExtension();
   const { page, errors, close } = await openBrowser();
   const results = [];
   const value = async (expression) => (await page.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
@@ -238,4 +251,4 @@ async function main() {
   process.exit(bad.length ? 1 : 0);
 }
 
-main().catch((error) => { console.error(error); process.exit(1); });
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((error) => { console.error(error); process.exit(1); });

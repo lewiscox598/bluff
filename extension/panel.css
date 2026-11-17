@@ -408,6 +408,22 @@ body {
   margin: 0;
 }
 
+/* Task P4-18: the point at its strongest, and a question to ask, under the explanation. */
+.explain__text + .explain__heading,
+.explain__fair + .explain__heading {
+  margin-top: var(--space-3);
+}
+
+.explain__fair,
+.explain__question {
+  margin: var(--space-1) 0 0;
+  line-height: var(--leading-normal);
+}
+
+.explain__question {
+  font-style: italic;
+}
+
 .text-button {
   min-height: var(--target-min);
   padding: var(--space-1) 0;

@@ -266,7 +266,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .then((captured) => (captured === tabId
         ? sendToOffscreen('explain', { id: message.id })
         : chrome.runtime.sendMessage({ target: 'panel', type: 'explain-request', tabId, id: message.id })))
-      .then((answer) => sendResponse({ text: answer?.text ?? null }), () => sendResponse({ text: null }));
+      .then((answer) => sendResponse({ text: answer?.text ?? null, fair: answer?.fair ?? null, question: answer?.question ?? null }), () => sendResponse({ text: null }));
     return true;
   }
 

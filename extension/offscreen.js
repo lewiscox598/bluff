@@ -97,7 +97,7 @@ async function startStreaming(current, credential, useLocalApi) {
     if ((message.type === 'explanations' || message.type === 'review-error') && current.explaining.has(message.requestId)) {
       const settle = current.explaining.get(message.requestId);
       current.explaining.delete(message.requestId);
-      settle(message.type === 'explanations' ? message.items?.[0]?.text ?? null : null);
+      settle(message.type === 'explanations' ? explanationOf(message.items?.[0]) : null);
     }
     // A flag the analyser withdrew because the transcript changed.
     if (message.type === 'retract' && typeof message.id === 'number') {
@@ -153,6 +153,13 @@ async function startCapture(tabId, streamId, credential, useLocalApi, acceptedNo
   startStreaming(capture, credential, useLocalApi).catch((error) => console.error('Bluff: streaming did not start.', error));
 }
 
+// One explanation as the extension passes it on: the text, and (task P4-18) the fair version and a question to
+// ask when the API sent them. Null without a text.
+function explanationOf(item) {
+  if (typeof item?.text !== 'string' || !item.text) return null;
+  return { text: item.text, fair: typeof item.fair === 'string' ? item.fair : null, question: typeof item.question === 'string' ? item.question : null };
+}
+
 function explainFlag(id) {
   const current = capture;
   const flag = current?.flags.find((f) => f.id === id);
@@ -163,7 +170,7 @@ function explainFlag(id) {
     const answer = new Promise((resolve) => { current.explaining.set(requestId, resolve); });
     current.socket.send(JSON.stringify({ type: 'explain', requestId, flags: reviewPayload([flag]), overall: false }));
     // A failed explanation is not kept, so a later Jump can try again.
-    current.explained.set(id, answer.then((text) => { if (text === null) current.explained.delete(id); return text; }));
+    current.explained.set(id, answer.then((found) => { if (found === null) current.explained.delete(id); return found; }));
   }
   return current.explained.get(id);
 }
@@ -193,7 +200,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   // A plain explanation of one flag, over the listening connection (task P3-12b). Null if there is none.
   if (message.type === 'explain') {
-    explainFlag(message.id).then((text) => sendResponse({ text }), () => sendResponse({ text: null }));
+    explainFlag(message.id).then((found) => sendResponse(found ?? { text: null }), () => sendResponse({ text: null }));
     return true;
   }
 

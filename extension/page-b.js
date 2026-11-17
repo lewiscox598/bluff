@@ -155,6 +155,12 @@
     progress.append(progressBar);
     const quote = element('blockquote', 'flag__quote');
     const reason = element('p', 'explain__text');
+    // Task P4-18: the point at its strongest, and a question to ask, under the explanation when they came.
+    const fairHeading = element('p', 'explain__heading', 'At its strongest');
+    const fair = element('p', 'explain__fair');
+    const questionHeading = element('p', 'explain__heading', 'A question to ask');
+    const question = element('p', 'explain__question');
+    for (const part of [fairHeading, fair, questionHeading, question]) part.hidden = true;
     const confidence = element('p', 'flag__confidence dropdown__confidence');
     const note = element('p', 'note', 'A possible fallacy, not a ruling on who is right.');
     const actions = element('div', 'dropdown__actions');
@@ -163,11 +169,11 @@
     const keepButton = element('button', 'button button--outline', 'Keep watching from here');
     keepButton.type = 'button';
     actions.append(backButton, keepButton);
-    dropdown.append(bar, time, title, progress, quote, reason, confidence, note, actions);
+    dropdown.append(bar, time, title, progress, quote, reason, fairHeading, fair, questionHeading, question, confidence, note, actions);
 
     root.append(button, status, dropdown);
     shadow.append(root);
-    parts = { root, button, count, status, dropdown, prev, position, next, close, time, title, progress, progressBar, quote, reason, confidence, backButton, keepButton };
+    parts = { root, button, count, status, dropdown, prev, position, next, close, time, title, progress, progressBar, quote, reason, fairHeading, fair, questionHeading, question, confidence, backButton, keepButton };
 
     button.addEventListener('click', () => (view ? closeView() : openView()));
     close.addEventListener('click', () => closeView());
@@ -328,15 +334,22 @@
   // one-line reason if it cannot be had.
   function showExplanation(flag) {
     parts.reason.classList.toggle('is-loading', flag.plain === undefined);
+    for (const [heading, part, text] of [[parts.fairHeading, parts.fair, flag.fair], [parts.questionHeading, parts.question, flag.question]]) {
+      heading.hidden = !text;
+      part.hidden = !text;
+      part.textContent = text ?? ''; // as text, never HTML
+    }
     if (flag.plain !== undefined) { parts.reason.textContent = flag.plain ?? flag.explanation; return; }
     parts.reason.textContent = 'Explaining…';
     if (flag.asking) return;
     flag.asking = true;
     chrome.runtime.sendMessage({ target: 'background', type: 'explain', id: flag.id })
-      .then((answer) => answer?.text ?? null, () => null)
-      .then((text) => {
+      .then((answer) => answer ?? null, () => null)
+      .then((answer) => {
         flag.asking = false;
-        flag.plain = text;
+        flag.plain = answer?.text ?? null;
+        flag.fair = typeof answer?.fair === 'string' ? answer.fair : null;
+        flag.question = typeof answer?.question === 'string' ? answer.question : null;
         if (view && view.list[view.index] === flag.id) showExplanation(flag);
       });
   }
