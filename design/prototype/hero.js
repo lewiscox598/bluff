@@ -1,19 +1,20 @@
-// Task P4-04: three animated heroes for the prototype, chosen with ?hero=1, 2 or 3 (no parameter: the still
-// hero). DOM, SVG and CSS only; no sound, no video. Motion uses --ease-ink (prototype.css).
-//   1 Live captions:    words arrive one by one, the weak step is marked, the B pulses, the note inks in.
-//   2 Sound to words:   a waveform runs, then resolves into the quote, which is marked and annotated.
-//   3 Rotating debates: one quote at a time from a different setting, wiped in with ink, every 6 s or so.
-// Each loops over three invented quotes. It pauses on hover or focus anywhere in the opening, and the Pause
-// button stops it until pressed again (WCAG 2.2.2: the motion lasts more than 5 s). With reduced motion it
-// does nothing, so the still marked quote stays. The margin note (and its hold to compare) follows the quote.
+// The animated hero (P4-04, P4-05). DOM, SVG and CSS only; no sound, no video. Motion uses --ease-ink.
+//   default (no parameter): the sound resolves into the first quote once (2), then the debates rotate (3).
+//   ?hero=2 Sound to words:   a waveform runs, then resolves into each quote, which is marked and annotated.
+//   ?hero=3 Rotating debates: one quote at a time from a different setting, wiped in with ink, about every 6 s.
+//   ?hero=0 the still hero.
+// The Pause button stops everything until pressed again (WCAG 2.2.2: the motion lasts more than 5 s). Hover
+// or focus on the quote or its note holds the current quote, but only once it is whole: a reveal is never
+// frozen halfway (a pointer resting there on load froze the old live captions at their first word, P4-05).
+// With reduced motion it does nothing, so the still marked quote stays.
 (() => {
   const variant = new URLSearchParams(location.search).get('hero');
   const switcher = [...document.querySelectorAll('.hero-switch a')];
   switcher.forEach((a) => {
     const v = new URL(a.href).searchParams.get('hero');
-    if ((v ?? null) === variant || (!v && !variant)) a.setAttribute('aria-current', 'page');
+    if (v === variant || (!v && !['0', '2', '3'].includes(variant))) a.setAttribute('aria-current', 'page');
   });
-  if (!['1', '2', '3'].includes(variant) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (variant === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   // Invented examples, attributed to nobody: three settings, three different fallacies.
   const QUOTES = [
@@ -43,7 +44,7 @@
     },
   ];
 
-  const opening = document.querySelector('.opening');
+  const mode = ['2', '3'].includes(variant) ? variant : 'combined';
   const figure = document.getElementById('hero-quote');
   const bar = figure.querySelector('.hero-bar');
   const b = figure.querySelector('.hero-b');
@@ -57,30 +58,35 @@
   let byHover = false;
   let byFocus = false;
   const paused = () => byButton || byHover || byFocus;
-  const sync = () => figure.classList.toggle('is-paused', paused());
+  const sync = () => figure.classList.toggle('is-paused', byButton);
   pause.addEventListener('click', () => {
     byButton = !byButton;
     pause.setAttribute('aria-pressed', String(byButton));
     pause.textContent = byButton ? 'Play' : 'Pause';
     sync();
   });
-  opening.addEventListener('mouseenter', () => { byHover = true; sync(); });
-  opening.addEventListener('mouseleave', () => { byHover = false; sync(); });
-  // The pause button itself does not count as focus pausing, so pressing Play resumes at once.
-  opening.addEventListener('focusin', (e) => { byFocus = e.target !== pause; sync(); });
-  opening.addEventListener('focusout', (e) => { if (!opening.contains(e.relatedTarget)) { byFocus = false; sync(); } });
-  const sleep = async (ms) => {
+  // Hover and focus count on the quote and on its note, not the whole opening.
+  for (const el of [figure.querySelector('.hero-quote__words'), card.closest('.hero-note')]) {
+    el.addEventListener('mouseenter', () => { byHover = true; });
+    el.addEventListener('mouseleave', () => { byHover = false; });
+    el.addEventListener('focusin', () => { byFocus = true; });
+    el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget)) byFocus = false; });
+  }
+  // A reveal step waits on the button only; a hold (the whole quote, read) also waits on hover and focus.
+  const wait = async (ms, held) => {
     let left = ms;
     while (left > 0) {
       await new Promise((r) => setTimeout(r, 50));
-      if (!paused()) left -= 50;
+      if (!(held() || byButton)) left -= 50;
     }
   };
+  const sleep = (ms) => wait(ms, () => false);
+  const hold = (ms) => wait(ms, paused);
 
   // ---- The quote, as word spans; the marked words carry the ochre rule.
   const words = figure.querySelector('.hero-quote__words');
   const source = figure.querySelector('.hero-quote__source');
-  words.classList.add('hero-anim', `hero-anim--${variant}`);
+  words.classList.add('hero-anim', `hero-anim--${mode}`);
   source.textContent = 'Invented for this page';
   function render(q, hidden) {
     words.textContent = '';
@@ -123,6 +129,7 @@
     words.style.minHeight = `${tallest}px`;
   }
   reserve();
+  document.fonts.ready.then(reserve); // the serif's metrics differ from the fallback's
   let resizing;
   addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(reserve, 150); });
 
@@ -142,23 +149,8 @@
 
   // ---- The three variants.
   const RUNS = {
-    // 1. Live captions.
-    async 1(q) {
-      words.classList.remove('is-leaving');
-      const { spans, marked } = render(q, true);
-      for (const w of spans) { w.classList.add('is-on'); await sleep(240); }
-      await sleep(350);
-      await mark(marked);
-      await pulse();
-      note(q);
-      inkNote();
-      await sleep(4200);
-      words.classList.add('is-leaving');
-      hideNote();
-      await sleep(450);
-    },
     // 2. Sound to words.
-    async 2(q) {
+    async 2(q, handover = false) {
       words.classList.remove('is-leaving');
       const { quote, spans, marked, share } = render(q, true);
       const wave = document.createElement('span');
@@ -185,9 +177,16 @@
       await pulse();
       note(q);
       inkNote();
-      await sleep(4200);
-      words.classList.add('is-leaving');
+      await hold(handover ? 3600 : 4200);
       hideNote();
+      if (handover) { // leave the way the rotating debates do, so the hand-over is seamless
+        quote.classList.add('is-wiping', 'is-in');
+        void quote.offsetWidth;
+        quote.classList.add('is-out');
+        await sleep(750);
+        return;
+      }
+      words.classList.add('is-leaving');
       await sleep(450);
     },
     // 3. Rotating debates: about 6 s each, wiped in and out like ink.
@@ -202,7 +201,7 @@
       await pulse();
       note(q);
       inkNote();
-      await sleep(3600);
+      await hold(3600);
       quote.classList.add('is-out');
       hideNote();
       await sleep(750);
@@ -211,6 +210,10 @@
 
   (async () => {
     hideNote();
-    for (let i = 0; ; i = (i + 1) % QUOTES.length) await RUNS[variant](QUOTES[i]);
+    if (mode === 'combined') {
+      await RUNS[2](QUOTES[0], true);
+      for (let i = 1; ; i = (i + 1) % QUOTES.length) await RUNS[3](QUOTES[i]);
+    }
+    for (let i = 0; ; i = (i + 1) % QUOTES.length) await RUNS[mode](QUOTES[i]);
   })();
 })();

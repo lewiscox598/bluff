@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bluff: notes in the margin of every argument</title>
 <meta name="description" content="Bluff listens to the tab you choose and writes a short note beside any step in the argument that may be weak. A prototype of the Manuscript direction (task P4-03).">
-<link rel="stylesheet" href="../tokens.css">
-<link rel="stylesheet" href="prototype.css">
+<link rel="stylesheet" href="../tokens.css?v=p4-05">
+<link rel="stylesheet" href="prototype.css?v=p4-05">
 <!--
   Task P4-03: a prototype page for direction A, Manuscript (design only, not the site). Plain HTML, CSS and JS;
   no dependency. Serve design/ on 127.0.0.1 and open /prototype/ (see design/prototype/README.md).
@@ -61,7 +61,7 @@
     </div>
     <p class="opening__aside" aria-hidden="true"><svg class="caret"><use href="#pencil-caret" /></svg>scroll to watch it work</p>
     <nav class="hero-switch" aria-label="Hero versions (prototype only)">
-      <span>Hero version:</span><a href="?">Still</a><a href="?hero=1">1 Live captions</a><a href="?hero=2">2 Sound to words</a><a href="?hero=3">3 Rotating debates</a>
+      <span>Hero version:</span><a href="?">Combined</a><a href="?hero=2">2 Sound to words</a><a href="?hero=3">3 Rotating debates</a><a href="?hero=0">Still</a>
     </nav>
   </section>
 
@@ -198,7 +198,7 @@
 </main>
 
 <footer class="foot"><span class="wordmark">Bluff</span><span>Possible, never a verdict.</span><a href="#">Privacy</a><a href="#">Terms</a></footer>
-<script src="prototype.js"></script>
-<script src="hero.js"></script>
+<script src="prototype.js?v=p4-05"></script>
+<script src="hero.js?v=p4-05"></script>
 </body>
 </html>

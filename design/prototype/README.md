@@ -33,6 +33,6 @@ Each is boldness on purpose, at Lewis's request (P4-03), with its guard.
 7. **A tinted shadow on the deck's cards.** A real offset and blur, used only where cards stack.
 8. **The hand-drawn underlines are revealed with clip-path**, not stroke-dashoffset as first asked. This keeps the rule of animating only transform, opacity and clip-path, with the same look.
 
-## Animated heroes (P4-04)
+## Animated hero (P4-04, P4-05)
 
-`?hero=1` live captions, `?hero=2` sound to words, `?hero=3` rotating debates; no parameter keeps the still hero. The switcher sits at the foot of the opening. hero.js loops three invented quotes, pauses on hover, on focus and with the Pause button (WCAG 2.2.2), reserves the tallest quote's height so the page never jumps, and does nothing with reduced motion. Frame strips: frames/hero-N-strip.png (8 frames, about 1.3 s apart).
+No parameter: the combined hero. The waveform resolves into the first quote once, then the debates rotate. `?hero=2` sound to words and `?hero=3` rotating debates stay for comparison; `?hero=0` is the still hero. hero.js loops three invented quotes. The Pause button stops everything (WCAG 2.2.2); hover or focus on the quote or note holds a whole quote but never freezes a reveal; the tallest quote's height is reserved (measured again once fonts load); reduced motion keeps the still quote. CSS and JS links carry `?v=` for cache-busting: bump it on each change. Frame strips: frames/hero-*-strip.png.
