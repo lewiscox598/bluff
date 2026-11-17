@@ -35,8 +35,11 @@ export const ITEMS = [
       { check: 'schema test: fails if any table lacks RLS or FORCE', status: 'covered', tests: [
         'proxy/db/rls.live.js: schema: RLS enabled and forced everywhere, no app role owns a table or bypasses RLS, and bluff_app has only its planned grants',
       ] },
-      { check: 'route test: every site and API route, from a list kept by the router and checked for completeness, gives A nothing of B', status: 'gap', tests: [],
-        note: 'No route list exists. Every route takes the user only from its own token or session (none takes a user ID as input), which the token and session tests show, but there is no completeness check. Proposal: a ROUTES list beside each router (api.js, billing.js, site/app) and a test that walks the code for handlers, fails on one missing from the list, and calls each as user A with B\'s IDs where any input could carry one.' },
+      { check: 'route test: every site and API route, from a list kept by the router and checked for completeness, gives A nothing of B', status: 'covered', tests: [
+        'proxy/routes.test.js: the API handles exactly the listed paths and message types, and none reads a user from the client',
+        'proxy/routes.test.js: the site has exactly the listed pages and routes, and none reads a user from its input',
+        'proxy/routes.test.js: the checker itself catches a route that reads a user from its input',
+      ], note: 'The lists are proxy/routes.js and site/lib/routes.js. No route takes a user ID as input: each acts for the user its own token, pass or session names, so "A asks for B" has no input to carry B. The test proves that from the code, rather than calling each route as A with B\'s IDs.' },
     ],
   },
   {
