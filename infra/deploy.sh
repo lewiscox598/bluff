@@ -37,6 +37,10 @@ set -euo pipefail
 VERIFIER=sonnet
 PROPOSER_FLOOR=0.6
 
+# The fair version and a question to ask on each opened flag (task P4-18, proxy/review.js): on or off. A plain
+# app setting. Off until Lewis approves the sample's wording; then FAIR=on and run this script.
+FAIR=off
+
 trap 'echo "STOP: the step on line $LINENO failed (see the error above). Paste this back to Claude Code." >&2' ERR
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -98,8 +102,9 @@ az webapp config appsettings set --name "$APP" --resource-group "$RESOURCE_GROUP
   "MAX_SESSION_SECONDS=10800" \
   "BLUFF_VERIFIER=$VERIFIER" \
   "BLUFF_PROPOSER_FLOOR=$PROPOSER_FLOOR" \
+  "BLUFF_FAIR=$FAIR" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false"
-echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR"
+echo "   app settings set ($REFERENCES Key Vault references, no secret values); verifier $VERIFIER, floor $PROPOSER_FLOOR, fair version $FAIR"
 az webapp config set --name "$APP" --resource-group "$RESOURCE_GROUP" --startup-file "node proxy/server.js" --output none
 echo "   startup command: node proxy/server.js"
 az webapp log config --name "$APP" --resource-group "$RESOURCE_GROUP" --docker-container-logging filesystem --output none
@@ -247,6 +252,20 @@ if ! grep -qx "BLUFF_VERIFIER	$VERIFIER" <<<"$verifier_now" || ! grep -qx "BLUFF
   exit 1
 fi
 echo "   verifier: $VERIFIER, first-stage floor $PROPOSER_FLOOR (read back from the app settings; the log's start-up line says \"Verifier: ...\")"
+
+# The fair-version setting, read back the same way.
+if ! fair_now=$(az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" \
+  --query "[?name=='BLUFF_FAIR'].[name, value]" -o tsv); then
+  echo "STOP: could not read the fair-version setting back (see above). Paste this back to Claude Code."
+  exit 1
+fi
+if ! grep -qx "BLUFF_FAIR	$FAIR" <<<"$fair_now"; then
+  echo "STOP: the app's fair-version setting is not $FAIR. It reads:"
+  echo "$fair_now"
+  echo "Paste this back to Claude Code."
+  exit 1
+fi
+echo "   fair version and question: $FAIR (read back from the app settings)"
 
 echo "Done: the API is live at wss://$APP_HOST"
 echo "Logs: az webapp log tail --name $APP --resource-group $RESOURCE_GROUP"
