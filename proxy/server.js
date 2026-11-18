@@ -109,6 +109,7 @@ let site;
 let kinds;
 let mapOn;
 let webapp;
+let phone;
 try {
   verification = verifierSettings(process.env);
   fair = fairSettings(process.env);
@@ -120,6 +121,9 @@ try {
   // The web app (task P4-09): with BLUFF_WEBAPP=on the website may also listen and review, by token.
   if (!['on', 'off', undefined].includes(process.env.BLUFF_WEBAPP)) throw new Error(`BLUFF_WEBAPP must be on or off, not "${process.env.BLUFF_WEBAPP}".`);
   webapp = process.env.BLUFF_WEBAPP === 'on';
+  // The phone app (task P4-14): with BLUFF_PHONE=on a connection with no Origin may listen and review, by token.
+  if (!['on', 'off', undefined].includes(process.env.BLUFF_PHONE)) throw new Error(`BLUFF_PHONE must be on or off, not "${process.env.BLUFF_PHONE}".`);
+  phone = process.env.BLUFF_PHONE === 'on';
 } catch (error) {
   console.log(error.message);
   process.exit(1);
@@ -131,6 +135,7 @@ const server = createApi({
   testPass: process.env.BLUFF_TEST_PASS,
   siteOrigin: site,
   webapp,
+  phone,
   isEntitled: (userId) => isEntitled(pool, userId),
   billingPeriod: (userId) => billingPeriod(pool, userId),
   http: billing,
@@ -164,7 +169,7 @@ server.listen(PORT, HOST, () => {
   console.log(`Access: sign-in tokens on; test pass ${process.env.BLUFF_TEST_PASS ? 'configured (development)' : 'not configured (pass refused)'}; `
     + `client address from ${process.env.BLUFF_TRUST_PROXY === '1' ? 'X-Forwarded-For (rightmost)' : 'the socket'}`);
   console.log(`Practise mode: ${site ? 'website origin accepted' : 'off (no BLUFF_SITE_ORIGIN)'}`);
-  console.log(`Argument map: ${mapOn ? 'on' : 'off'}; web app: ${webapp ? 'on' : 'off'}`);
+  console.log(`Argument map: ${mapOn ? 'on' : 'off'}; web app: ${webapp ? 'on' : 'off'}; phone app: ${phone ? 'on' : 'off'}`);
   console.log(`Other kinds: listening ${kinds.listening.join(', ') || 'none'}; practise ${kinds.practise.join(', ') || 'none'}`);
   console.log(`Limits: ${LIMITS.capSeconds} s a month, ${LIMITS.maxSessions} sessions at once, ${LIMITS.maxSessionSeconds} s a session`);
   console.log(`Logging: transcript text ${mode.showText ? 'ON (local debug)' : 'off'}`);

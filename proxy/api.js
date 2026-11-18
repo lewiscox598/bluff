@@ -31,6 +31,12 @@
 // The microphone (task P4-10): {type:'auth', token, source:'mic'} from the website, on a listening connection
 // only, is the web app's microphone fallback; it needs its own notice (MIC_CONSENT_VERSION), never the tab one.
 //
+// The phone app (task P4-14): a native app sends no Origin header. With the phone switch on (createApi's phone,
+// BLUFF_PHONE=on) a connection with no Origin is accepted, and may only listen or review, by token (never the
+// test pass), with the phone's own notice (PHONE_CONSENT_VERSION). A browser always sends an Origin on a
+// websocket, so this admits no website; a script could already claim any Origin, so the token is the check.
+// Off (the default), a connection with no Origin is refused as before.
+//
 // Review (task P3-12b): {type:'auth', pass, mode:'review'} opens a review connection instead, for the side
 // panel's explanations and questions (review.js). It passes the same pass, entitlement and consent checks
 // but opens no Scribe session, counts no listening time and does not hold the account's one listening
@@ -38,7 +44,7 @@
 import crypto from 'node:crypto';
 import { createServer } from 'node:http';
 import WebSocket, { WebSocketServer } from 'ws';
-import { CONSENT_VERSION, MIC_CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
+import { CONSENT_VERSION, MIC_CONSENT_VERSION, PHONE_CONSENT_VERSION, PRACTISE_CONSENT_VERSION } from './consent-version.js';
 import { DEFAULT_LIMITS, createMeter, createSessionCounter, periodStart } from './limits.js';
 import { REVIEW_ERRORS, createCallBudget, createReview } from './review.js';
 import { CLOCK_SKEW_SECONDS, TokenError } from './token.js';
@@ -156,7 +162,7 @@ export function clientAddress(request, trustProxy) {
 // default). now: the clock, for the usage period.
 export function createApi({
   testPass, isEntitled, usage, consent, startSession, log = console.log,
-  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN, siteOrigin: site = null, webapp = false,
+  authTimeoutMs = 5000, consentTimeoutMs = 30000, limiter = createRateLimiter(), origin = EXTENSION_ORIGIN, siteOrigin: site = null, webapp = false, phone = false,
   limits = {}, sessionSlots, now = Date.now, trustProxy = false, build = 'dev',
   billingPeriod = async () => null, http = async () => false, review = {}, callBudget = createCallBudget(),
   verifyToken = null, users = null,
@@ -186,9 +192,11 @@ export function createApi({
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 
   // Any website can open a websocket, so only the Bluff extension's exact origin may connect, and the
-  // website's own origin when it is set (practise mode only, below).
+  // website's own origin when it is set (practise mode only, below), and no Origin at all when the phone app
+  // is on.
   server.on('upgrade', (request, socket, head) => {
-    if (request.headers.origin !== origin && !(site && request.headers.origin === site)) {
+    const allowed = request.headers.origin === origin || (site && request.headers.origin === site) || (phone && request.headers.origin === undefined);
+    if (!allowed) {
       log(`Refused connection from origin: ${request.headers.origin ?? '(none)'}`);
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       socket.destroy();
@@ -216,6 +224,7 @@ export function createApi({
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
     const fromSite = Boolean(site) && request.headers.origin === site;
+    const fromPhone = phone && request.headers.origin === undefined;
     let practise = false; // a practise connection (task P4-21)
     let consentVersion = CONSENT_VERSION;
     let state = 'waiting'; // waiting -> checking -> live, or checking -> consent -> recording -> live, or checking -> review; or closed
@@ -390,8 +399,8 @@ export function createApi({
         expireAt(result.expiresAt);
         log(`[${id}] token: ok`);
       } else {
-        // The test pass is a development route for the extension only, never from the website.
-        if (fromSite) { state = 'closed'; return refuse(REFUSALS.authRequired); }
+        // The test pass is a development route for the extension only, never from the website or the phone.
+        if (fromSite || fromPhone) { state = 'closed'; return refuse(REFUSALS.authRequired); }
         if (!testPass) { state = 'closed'; return refuse(REFUSALS.notConfigured); }
         if (!passMatches(testPass, message.pass)) {
           limiter.fail(ip);
@@ -410,6 +419,7 @@ export function createApi({
         if (message.source !== 'mic' || !fromSite || message.mode !== undefined) { state = 'closed'; return refuse(REFUSALS.badMessage); }
         consentVersion = MIC_CONSENT_VERSION;
       }
+      if (fromPhone) consentVersion = PHONE_CONSENT_VERSION;
       if (message.mode === 'review') return startReview(who, whoLabel);
       // One session per account: the first connection keeps it, and is held from here, so two sockets
       // that authenticate at the same moment cannot both get through the checks below.
@@ -452,7 +462,8 @@ export function createApi({
       let consented;
       try {
         entitled = await isEntitled(reviewUser);
-        consented = entitled && await consent.has(reviewUser, CONSENT_VERSION);
+        // The phone reviews under its own notice; the extension and the website under the tab one, as before.
+        consented = entitled && await consent.has(reviewUser, fromPhone ? PHONE_CONSENT_VERSION : CONSENT_VERSION);
       } catch (error) {
         log(`[${id}] review check failed: ${error.message}`);
         state = 'closed';
