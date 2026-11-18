@@ -1,0 +1,24 @@
+# Bluff on the phone (tasks P4-12 and P4-14)
+
+An Expo SDK 58 app in TypeScript: sign in with the Bluff account in the system browser, accept the phone's notice (draft), then listen by microphone, with each note as a card. There is no purchase screen and there are no buy links (docs/STORE_PAYMENT_RULES.md).
+
+- `src/` holds the logic, tested in Node with no phone: audio framing and resampling (`pcm.ts`, the extension's resampler ported), sign-in with PKCE (`pkce.ts`, `credentials.ts`, `sign-in.ts`), the notice (`consent.ts`), the connection (`connection.ts`) and the cards (`cards.ts`).
+- `App.tsx` holds the screens.
+
+Tests, with no phone, account or network:
+
+```
+cd ~/Desktop/bluff/mobile
+npm test
+npm run typecheck
+```
+
+The tests compare the audio with the extension's, byte for byte. They also run the phone's connection against the real API code over a socket with no Origin, and build the Android and iOS bundles locally to scan them for secrets.
+
+Before it can run on a phone:
+
+1. Run `infra/mobile-redirect.sh` in Cloud Shell (see infra/README.md). It adds `bluff://auth` to the sign-in registration.
+2. Set `BLUFF_PHONE=on` on the API.
+3. Make a development build. Live microphone audio uses expo-audio's native stream, so it needs a development build, not Expo Go. That needs an Apple or Google developer account, so it waits until those accounts exist.
+
+Manual check, by Lewis, once a build exists (the builder never starts it): on each phone, muted, in a quiet room, play a recorded radio clip nearby, then sign in, accept the notice and press Start listening. Check that cards appear and that Stop stops them.

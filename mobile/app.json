@@ -7,7 +7,14 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "plugins": [
-      ["expo-audio", { "microphonePermission": "Bluff listens to the speech you choose, to write notes beside weak steps in the argument." }],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bluff listens to the speech you choose, to write notes beside weak steps in the argument.",
+          "enableBackgroundRecording": true,
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-secure-store",
       "expo-web-browser"
     ]

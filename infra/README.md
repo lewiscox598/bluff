@@ -376,3 +376,19 @@ If `entra-setup.sh` is missing it stops first with "Upload entra-setup.sh as wel
 ```
 DRY_RUN=1 bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
 ```
+
+## The phone app's sign-in (task P4-14)
+
+`infra/mobile-redirect.sh` adds the phone app's address, `bluff://auth`, to the "Bluff extension" app registration as a mobile redirect. It keeps every address already there and doesn't touch the extension's own redirect. It needs `infra/entra-setup.sh` beside it, so upload **both** files in Cloud Shell (**Manage files > Upload**, once for each file), then run, with the tenant's domain:
+
+```
+bash mobile-redirect.sh bluffauth.onmicrosoft.com
+```
+
+To see what it would do without changing anything:
+
+```
+DRY_RUN=1 bash mobile-redirect.sh bluffauth.onmicrosoft.com
+```
+
+The API lets the phone in only once `BLUFF_PHONE=on` is set in the app settings. It is off until then.
