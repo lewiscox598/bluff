@@ -5,6 +5,8 @@ export const SITE_ROUTES = [
   { path: '/', kind: 'page', user: 'none' },
   { path: '/pricing', kind: 'page', user: 'none' },
   { path: '/install', kind: 'page', user: 'none' },
+  { path: '/how-it-works', kind: 'page', user: 'none' },
+  { path: '/faq', kind: 'page', user: 'none' },
   { path: '/privacy', kind: 'page', user: 'none' },
   { path: '/terms', kind: 'page', user: 'none' },
   { path: '/sign-up', kind: 'page', user: 'none' },

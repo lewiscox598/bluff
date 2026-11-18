@@ -13,6 +13,8 @@ const PAGES = [
   ['/', 200, 'Notes in the margin of every argument you hear.'],
   ['/pricing', 200, 'One plan, with a monthly usage cap'],
   ['/install', 200, 'Install Bluff for Chrome'],
+  ['/how-it-works', 200, 'How Bluff works'],
+  ['/faq', 200, 'Questions about Bluff'],
   ['/sign-up', 200, 'Create your account'],
   ['/log-in', 200, 'Log in'],
   ['/privacy', 200, 'Privacy policy'],

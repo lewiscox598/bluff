@@ -1,0 +1,84 @@
+/* How it works and the FAQ (task P4-04): the demo, the three steps, the examples and the comparison table. */
+.demo-video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin-top: var(--space-6);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--card);
+}
+
+.demo-caption {
+  max-width: var(--site-measure);
+  margin-top: var(--space-2);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+.examples {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example {
+  max-width: var(--site-measure);
+}
+
+.example__kind {
+  font-weight: var(--weight-semibold);
+}
+
+.example__quote {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-3);
+  border-left: var(--focus-width) solid var(--annotation);
+  font-size: var(--text-lg);
+}
+
+.example__reason {
+  color: var(--muted-foreground);
+}
+
+.example__source {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+}
+
+.compare-wrap {
+  max-width: 100%;
+  margin-top: var(--space-4);
+  overflow-x: auto;
+}
+
+.compare {
+  min-width: 40rem;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.compare th,
+.compare td {
+  padding: var(--space-3);
+  border-bottom: var(--border-width) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.compare thead th {
+  color: var(--muted-foreground);
+  font-weight: var(--weight-medium);
+}
+
+.compare tbody th {
+  font-weight: var(--weight-semibold);
+}
+
+.draft-note {
+  max-width: var(--site-measure);
+  margin-top: var(--space-4);
+}

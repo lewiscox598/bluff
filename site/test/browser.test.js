@@ -56,7 +56,7 @@ const until = async (expression, ms = 12000) => {
 const STAGE = "document.querySelector('.hero-anim').innerHTML + '|' + document.getElementById('hero-note').className";
 
 test('no page breaks the CSP or logs an error, the 404 page included', { skip: browserMissing }, async () => {
-  for (const path of ['/', '/pricing', '/install', '/sign-up', '/log-in', '/privacy', '/terms', '/no-such-page']) {
+  for (const path of ['/', '/pricing', '/install', '/how-it-works', '/faq', '/sign-up', '/log-in', '/privacy', '/terms', '/no-such-page']) {
     await open(path);
     await wait(path === '/' ? 1500 : 300);
     assert.deepEqual(await value('window.__csp ?? []'), [], `${path}: CSP violations`);

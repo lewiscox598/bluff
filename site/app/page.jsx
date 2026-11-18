@@ -32,7 +32,7 @@ const TYPES = [
   ['Post hoc', 'Assuming that what came first caused what came next.', '“The park opened, then crime fell. The park did that.”'],
 ];
 
-const NAV = [{ href: '#try', label: 'Try it' }, { href: '/pricing', label: 'Pricing' }, { href: '/log-in', label: 'Log in' }];
+const NAV = [{ href: '/how-it-works', label: 'How it works' }, { href: '/pricing', label: 'Pricing' }, { href: '/log-in', label: 'Log in' }];
 
 // The hotspots on the device: a number, what it points at, and its one-line note.
 const HOTSPOTS = [
