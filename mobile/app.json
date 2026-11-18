@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Bluff",
+    "slug": "bluff",
+    "version": "0.1.0",
+    "scheme": "bluff",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      ["expo-audio", { "microphonePermission": "Bluff listens to the speech you choose, to write notes beside weak steps in the argument." }],
+      "expo-secure-store",
+      "expo-web-browser"
+    ]
+  }
+}
