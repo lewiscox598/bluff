@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { AUTH, API_URL } from '../src/auth-config.ts';
 import { REFRESH_KEY, type SecureStore, authMessage, keepRefreshToken, needsRenewal, refreshTokenFrom } from '../src/credentials.ts';
-import { authorizeUrl, challengeFor, codeFromRedirect, randomString, refreshRequestBody, tokenRequestBody, tokensFrom } from '../src/pkce.ts';
+import { authorizeUrl, challengeFor, codeFromRedirect, isScopeRefusal, randomString, refreshRequestBody, tokenRequestBody, tokensFrom } from '../src/pkce.ts';
 
 const sha256 = async (b: Uint8Array) => new Uint8Array(createHash('sha256').update(b).digest());
 
@@ -45,6 +45,18 @@ test('the browser\'s answer is refused from another address, with another state,
   assert.deepEqual(tokensFrom({ access_token: 'a', expires_in: 3600, refresh_token: 'r' }, 0), { accessToken: 'a', expiresAt: 3600000, refreshToken: 'r' });
   assert.equal(tokensFrom({ access_token: 'a', expires_in: 60 }, 0).refreshToken, null);
   assert.throws(() => tokensFrom({ error: 'invalid_grant' }), /invalid_grant/);
+});
+
+test('a refused offline_access is recognised, so sign-in falls back to the API scope alone, not a dead end', () => {
+  const refused = (q: string) => { try { codeFromRedirect(`bluff://auth?${q}&state=s`, 's', AUTH.redirectUri); } catch (e) { return e; } return null; };
+  assert.equal(isScopeRefusal(refused('error=invalid_scope&error_description=AADSTS70011')), true);
+  assert.equal(isScopeRefusal(refused('error=consent_required')), true);
+  for (const e of [() => tokensFrom({ error: 'invalid_request', error_description: 'AADSTS65001: consent' })]) assert.throws(e, (err: unknown) => isScopeRefusal(err));
+  assert.equal(isScopeRefusal(refused('error=access_denied')), false, 'the person saying no is not retried');
+  assert.equal(isScopeRefusal(new Error('Sign-in state did not match')), false);
+  const app = readFileSync(new URL('../src/sign-in.ts', import.meta.url), 'utf8');
+  assert.match(app, /if \(!isScopeRefusal\(error\)\) throw error;\n\s+return signInWith\(AUTH\.apiScope\);/);
+  assert.ok(!AUTH.apiScope.includes('offline_access'));
 });
 
 test('only the refresh token is kept, in the secure store, under one key; the socket gets the access token only', async () => {

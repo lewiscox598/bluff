@@ -64,6 +64,11 @@ export function refreshRequestBody({ clientId, scope, refreshToken }: { clientId
   return new URLSearchParams({ client_id: clientId, grant_type: 'refresh_token', scope, refresh_token: refreshToken }).toString();
 }
 
+// The tenant refusing the extra scopes (offline_access, openid), as extension/sign-in.js recognises it. Sign-in
+// is then tried again with the API scope alone: no refresh token, so the person signs in again on expiry.
+export const REFUSED_SCOPES = /invalid_scope|consent_required|AADSTS65001|AADSTS70011|AADSTS650\d\d/;
+export const isScopeRefusal = (error: unknown) => REFUSED_SCOPES.test(String((error as Error)?.message ?? error));
+
 export type Tokens = { accessToken: string; expiresAt: number; refreshToken: string | null };
 
 // The token endpoint's answer: the access token, when it expires, and the refresh token if one came.
