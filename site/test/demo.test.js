@@ -36,11 +36,19 @@ test('each example is "possible", quoted from Hansard with its source, under the
   assert.ok(EXAMPLES.length >= 3, 'at least three examples');
   for (const e of EXAMPLES) {
     assert.match(e.url, /^https:\/\/hansard\.parliament\.uk\//, e.quote);
-    for (const field of ['kind', 'quote', 'reason', 'speaker', 'house', 'date', 'debate']) assert.ok(e[field], `${e.url}: ${field}`);
+    for (const field of ['kind', 'quote', 'reason', 'role', 'house', 'date', 'debate']) assert.ok(e[field], `${e.url}: ${field}`);
     assert.ok(e.quote.split(/\s+/).length <= 45, `${e.url}: a short quote`);
     assert.match(e.reason, /\bmay\b|\bmight\b/, `${e.url}: the reason is a possibility, not a ruling`);
     assert.doesNotMatch(`${e.kind} ${e.reason}`, /\b(lie|liar|lying|dishonest|false claim|wrong)\b/i, `${e.url}: no ruling or character word (L-03)`);
   }
+  // No speaker is named, and no party given, anywhere shown (card defamation, legal risk 4): role, house and date only.
+  for (const e of EXAMPLES) {
+    assert.equal(e.speaker, undefined, `${e.url}: no speaker field`);
+    assert.match(e.role, /^(An MP|A minister|A member of the House of Lords)$/, `${e.url}: a role, not a name`);
+    const shown = [e.role, e.house, e.date, e.debate, e.column ?? ''].join(' ');
+    assert.doesNotMatch(shown, /\b(Lord|Lady|Baroness|Sir|Dame|Mr|Mrs|Ms|Dr)\b|Cross|Berkeley|Holden|Jones|Wilson|Labour|Conservative|Liberal|Crossbench/, `${e.url}: ${shown}`);
+  }
+  assert.doesNotMatch(read('../app/how-it-works/page.jsx').toString(), /e\.speaker/);
   assert.match(OPL_ATTRIBUTION, /Open Parliament Licence v3\.0/);
   assert.match(OPL_URL, /^https:\/\/www\.parliament\.uk\//);
   assert.match(read('../app/how-it-works/page.jsx').toString(), /Possible \{e\.kind\}/);

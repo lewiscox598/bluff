@@ -55,7 +55,7 @@ export default function HowItWorks() {
           <h2 id="examples-heading">Real examples, from Parliament</h2>
           <p className="lead">Short passages from Hansard, the record of what is said in Parliament, with a note of the kind Bluff writes. Each is a possible weak step, not a verdict on the speaker or the policy.</p>
           <Draft id="examples" title="the examples">
-            <p>Which passages to show, whether to name the speakers as Hansard does, and the wording of each note. The notes were written by hand for this page, not by Bluff. The words were checked against Parliament’s Hansard data service, but parliament.uk refused automated reads, so each Hansard link and the licence page need opening by eye before this page goes live.</p>
+            <p>Which passages to show, and the wording of each note. Speakers are shown by role, house and date only, with no name or party; whether to name them is for after the solicitor’s review. The notes were written by hand for this page, not by Bluff. The words were checked against Parliament’s Hansard data service, but parliament.uk refused automated reads, so each Hansard link and the licence page need opening by eye before this page goes live.</p>
           </Draft>
           <ul className="examples">
             {EXAMPLES.map((e) => (
@@ -63,7 +63,7 @@ export default function HowItWorks() {
                 <p className="example__kind">Possible {e.kind}</p>
                 <blockquote className="example__quote speech" cite={e.url}><p>“{e.quote}”</p></blockquote>
                 <p className="example__reason">{e.reason}</p>
-                <p className="example__source">{e.speaker}, {e.house}, {e.date}, “{e.debate}”{e.column ? `, ${e.column}` : ''}. Hansard: {e.url.replace(/^https:\/\//, '')}</p>
+                <p className="example__source">{e.role}, {e.house}, {e.date}, “{e.debate}”{e.column ? `, ${e.column}` : ''}. Hansard: {e.url.replace(/^https:\/\//, '')}</p>
               </li>
             ))}
           </ul>
