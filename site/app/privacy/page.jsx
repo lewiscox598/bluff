@@ -165,9 +165,20 @@ export default function Privacy() {
 
       <section className="legal-section" aria-labelledby="kinds-heading">
         <h2 id="kinds-heading">Other notes and the argument map</h2>
-        {/* docs/BEYOND_FALLACIES.md, proxy/outline.js; off until signed off (BLUFF_KINDS, BLUFF_MAP; task P4-22) */}
-        <Draft id="other-kinds" title="other kinds of note and the argument map (not switched on yet)">
-          <p>Bluff may later point out other kinds of possible weak step, such as an answer that may not address the question, or a claim given with no reason in what Bluff heard, and draw a map of the claims and reasons in what you listened to. These work on the same words, in the same way, and are not kept: the map stays in the side panel until you close it. They are not switched on, and their wording is still to be reviewed.</p>
+        {/* src: infra/deploy.sh KINDS (switched on 2026-11-17, DECISIONS.md); proxy/fallacies.js kindsIn; docs/BEYOND_FALLACIES.md.
+            site/test/privacy-kinds.test.js keeps this list the same as deploy.sh's. */}
+        <p>As well as possible fallacies, Bluff can point out these other kinds of possible weak step:</p>
+        <ul className="legal-list">
+          <li data-kind="question dodging">an answer that may not address the question asked;</li>
+          <li data-kind="number without context">a number given without what it would need to mean something, such as a comparison;</li>
+          <li data-kind="claim with no reason given">a claim given with no reason in what Bluff heard;</li>
+          <li data-kind="loaded word">a word that may carry a judgement in place of a reason;</li>
+          <li data-kind="slogan instead of a reason">a slogan that may stand in for a reason.</li>
+        </ul>
+        <p>Like every note, each is only a possible weak step, not a verdict, and Bluff doesn’t check facts. They work on the same words, in the same way, and are not kept.</p>
+        {/* proxy/outline.js; off until signed off (BLUFF_MAP=off in infra/deploy.sh; task P4-22d) */}
+        <Draft id="other-kinds" title="the argument map (not switched on yet)">
+          <p>Bluff may later draw a map of the claims and reasons in what you listened to. It would work on the same words, in the same way, and would not be kept: the map stays in the side panel until you close it. It is not switched on, and its wording is still to be reviewed.</p>
         </Draft>
       </section>
 
