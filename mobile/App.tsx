@@ -4,8 +4,10 @@
 import { setAudioModeAsync, requestRecordingPermissionsAsync, useAudioStream } from 'expo-audio';
 import type { AudioStreamBuffer } from 'expo-audio';
 import { StatusBar } from 'expo-status-bar';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DELETE_ACCOUNT } from './src/account.ts';
 import { API_URL } from './src/auth-config.ts';
 import { type Card, MADE_BY_AI, TRANSCRIPT_NOTE } from './src/cards.ts';
 import { NOTICE, PHONE_CONSENT_VERSION } from './src/consent.ts';
@@ -117,6 +119,8 @@ export default function App() {
           <Text style={styles.lead}>Play the speech near your phone, such as a TV or radio, then start. Not for live calls or meetings.</Text>
           <Button label="Start listening" onPress={() => startListening(null)} />
           <Button quiet label="Sign out" onPress={async () => { await signOut(); setTokens(null); setScreen('signed-out'); }} />
+          {/* Task P4-17: Play's in-app path to deleting the account, the website's delete-only page. */}
+          <Button quiet label={DELETE_ACCOUNT.label} onPress={() => { WebBrowser.openBrowserAsync(DELETE_ACCOUNT.url).catch(() => setMessage('Bluff could not open the page. Please try again.')); }} />
         </View>
       )}
 
