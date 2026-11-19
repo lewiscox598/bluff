@@ -18,18 +18,19 @@ function trackKinds(bytes) {
 
 test('the demo video has a picture track and no sound track; it is made only by the silent harness', () => {
   assert.deepEqual(trackKinds(Buffer.from('....hdlr\0\0\0\0\0\0\0\0soun....')), ['soun'], 'the check reads a sound track');
-  const kinds = trackKinds(read('../public/demo/bluff-demo.mp4'));
+  const kinds = trackKinds(read('../public/demo/bluff-demo-scroll.mp4'));
   assert.ok(kinds.includes('vide'), 'a picture track');
   assert.ok(!kinds.includes('soun'), `no sound track (${kinds})`);
-  const poster = read('../public/demo/bluff-demo-poster.png');
+  const poster = read('../public/demo/bluff-demo-scroll-poster.png');
   assert.equal(poster.toString('latin1', 1, 4), 'PNG');
-  const script = read('../scripts/demo-video.js').toString();
+  const script = read('../scripts/record-demo.js').toString();
   assert.match(script, /import \{ openBrowser \} from '\.\/browser\.js'/, 'the harness with --mute-audio and the pmset watchdog');
   assert.match(script, /'-an'/, 'ffmpeg is told to write no audio');
-  assert.doesNotMatch(script, /<video[^>]*\ssrc=|<audio|AudioContext|getUserMedia|setVolume|osascript/, 'no media, no microphone, no volume');
-  const page = read('../app/how-it-works/page.jsx').toString();
-  assert.match(page, /<video [^>]*src="\/demo\/bluff-demo\.mp4"[^>]* muted /);
-  assert.doesNotMatch(page, /autoPlay/i, 'the demo plays only when asked');
+  assert.doesNotMatch(script.replace(/^\s*\/\/.*$/gm, ''), /\.play\(|autoplay|<audio|AudioContext|getUserMedia|setVolume|osascript/, 'the video is never played; no microphone, no volume');
+  assert.match(script, /<video id="v" src="video" muted /, 'the recorded page\'s video is muted');
+  const component = read('../app/how-it-works/scroll-demo.jsx').toString();
+  assert.match(component, /src="\/demo\/bluff-demo-scroll\.mp4"[\s\S]*?\n\s+muted\n/);
+  assert.doesNotMatch(component, /autoPlay/i, 'the demo plays only when scrolled or asked');
 });
 
 test('each example is "possible", quoted from Hansard with its source, under the Open Parliament Licence', () => {

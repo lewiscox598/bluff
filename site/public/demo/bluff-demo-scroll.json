@@ -1,0 +1,17 @@
+{
+  "length": 16,
+  "beats": [
+    {
+      "at": 5.4,
+      "kind": "false dilemma"
+    },
+    {
+      "at": 9.4,
+      "kind": "straw man"
+    },
+    {
+      "at": 13.4,
+      "kind": "appeal to authority"
+    }
+  ]
+}
