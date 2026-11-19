@@ -61,7 +61,9 @@ Google counts data as collected when it leaves the device. Sending it to a servi
 **Can people ask for their data to be deleted? Yes.** Deleting the account from the account page on the website cancels the subscription and deletes the account, subscription, usage and consent records. The sign-in account is removed by hand later (privacy page, "Deleting your account"). Sources: `site/lib/deletion.js`, `site/app/account`.
 
 **For Lewis to decide:**
-- Play asks apps that let people make an account to offer deletion both in the app and on the web. The app has no delete option today, and the account page is on the website. Confirm the current rule on the form, and whether the app needs its own path to deletion.
+- **Play's account deletion rule** (read on 19 November 2026 from https://support.google.com/googleplay/android-developer/answer/13327111 and the User Data policy, https://support.google.com/googleplay/android-developer/answer/9888076). It applies even when the account is made in a browser the app opens. The app needs a prominent in-app path; that path may be a link to a web page where the person deletes the account. A separate web link goes in the Data safety form and in Play Console, and that page must name the app and make deletion easy to find. Deleting must also delete the account's data, and freezing an account doesn't count. Data kept for a legitimate reason must be explained.
+- **Blocked: the in-app path.** The app has none yet. The website's delete button is on `/account`, which also shows Subscribe. A signed-out person who signs in on the website always lands on `/account`. So a link from the app would lead on to payment, which `docs/STORE_PAYMENT_RULES.md` rules out for the app. A compliant path needs a page with only the delete button, no payment links and no site navigation, plus a sign-in that returns to that page. That changes how sign-in behaves today, so it waits for approval.
+- **Removal by hand.** The sign-in account is removed by hand within a month (the privacy page's Draft "removing the sign-in account"). Check that this counts as deletion, not freezing: the account can't be used meanwhile, and its data is already gone.
 - How long the sign-in account can wait for removal by hand (the privacy page's Draft "removing the sign-in account").
 
 ## Chrome Web Store listing against the privacy page
@@ -77,7 +79,7 @@ Matches:
 - The listening notice comes before the first start, and needs "I understand".
 - The Limited Use statement is open in both.
 
-Gaps to fix before submitting:
+Gaps to fix before submitting. Gaps 1 to 4 were fixed in `docs/WEB_STORE_LISTING.md` on 19 November 2026, including the single-purpose line, and gap 5's records are now named in the form's "Authentication information" row. Gap 6 is still for Lewis:
 
 1. **What Bluff looks for.** The long description lists only fallacies ("a straw man, a false dilemma, an ad hominem and nine others"). The privacy page also lists five other kinds that are switched on (question dodging, number without context, claim with no reason given, loaded word, slogan instead of a reason). The single-purpose statement says the same: "flag possible logical fallacies". Suggested fix: "possible weak steps in the reasoning, such as logical fallacies". **For Lewis to decide**, because the single-purpose wording is what reviewers check permissions against.
 2. **What ElevenLabs keeps.** The long description says "Bluff does not store the audio, the transcript or the flags". That is true, but on its own it reads as if nothing is kept anywhere. The privacy page says ElevenLabs may keep audio and transcripts. Suggested addition, in the privacy page's words: "On Bluff's current plan, ElevenLabs may keep the audio and transcripts."

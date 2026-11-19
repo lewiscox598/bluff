@@ -22,15 +22,15 @@ At the launch gate, run it with `--launch`. That fails until the test pass code 
 
 **Long description:**
 
-> Bluff listens to the audio of one browser tab you choose, such as a debate, an interview or a video, and flags moments that may be logical fallacies: a straw man, a false dilemma, an ad hominem and nine others. Each flag shows the words it is about, the kind of fallacy, how sure Bluff is, and a plain explanation. You can jump back to the moment in the video, hide a flag you disagree with, and after you stop, see a breakdown of the session and ask questions about it.
+> Bluff listens to the audio of one browser tab you choose, such as a debate, an interview or a video, and flags moments that may be weak steps in the reasoning. Most are possible logical fallacies, such as a straw man, a false dilemma or an ad hominem (twelve kinds in all). It can also note an answer that may not address the question, a number given without context, a claim given with no reason, a loaded word, or a slogan used in place of a reason. Each flag shows the words it is about, the kind of weak step, how sure Bluff is, and a plain explanation. You can jump back to the moment in the video, hide a flag you disagree with, and after you stop, see a breakdown of the session and ask questions about it.
 >
 > Bluff only points at possible problems in the reasoning. It does not check facts or detect lies, and it does not tell you who is right.
 >
-> How it works: when you click the Bluff button on a tab and press Start, Bluff sends that tab's audio to its server, which passes it to ElevenLabs to be turned into text. That text goes to Anthropic's Claude, which looks for the fallacies. Bluff does not store the audio, the transcript or the flags. Before the first start, Bluff shows a notice explaining this, and listening needs your "I understand".
+> How it works: when you click the Bluff button on a tab and press Start, Bluff sends that tab's audio to its server, which passes it to ElevenLabs to be turned into text. That text goes to Anthropic's Claude, which looks for possible weak steps. When you ask Bluff to explain a flag, break a session down or answer a question, the flags, a short passage of the text around each, and your question go to Anthropic the same way. Bluff does not store the audio, the transcript or the flags. On Bluff's current plan, ElevenLabs may keep the audio and transcripts. Before the first start, Bluff shows a notice explaining this, and listening needs your "I understand".
 >
 > Bluff needs an account and a subscription, set up on the Bluff website. Listening is limited to a monthly number of hours.
 
-Sources: the 12 fallacies are in `docs/FALLACIES.md`. What is sent and to whom: `extension/panel.html` (the consent notice), `proxy/session.js` and `proxy/analyser.js`. Nothing is stored: plan security item 7, `proxy/session-logging.test.js` and `proxy/migrate.test.js` (no column could hold text). The breakdown and questions: `proxy/review.js`. The monthly cap: `proxy/limits.js`, 20 hours.
+Sources: the 12 fallacies are in `docs/FALLACIES.md`; the other five kinds are `infra/deploy.sh` KINDS, as listed on the privacy page (`site/test/privacy-kinds.test.js`). What is sent and to whom: `extension/panel.html` (the consent notice), `proxy/session.js` and `proxy/analyser.js`. Nothing is stored: plan security item 7, `proxy/session-logging.test.js` and `proxy/migrate.test.js` (no column could hold text). The breakdown and questions: `proxy/review.js`. The monthly cap: `proxy/limits.js`, 20 hours.
 
 **For Lewis to decide:** the price wording, and whether the long description names the price and the cap.
 
@@ -42,7 +42,7 @@ Sources: the 12 fallacies are in `docs/FALLACIES.md`. What is sent and to whom: 
 
 ## Single purpose
 
-> Bluff has one purpose: to flag possible logical fallacies in the speech playing in a browser tab the user chooses, while it plays.
+> Bluff has one purpose: to flag possible weak steps in the reasoning, such as logical fallacies, in the speech playing in a browser tab the user chooses, while it plays.
 
 Every permission below serves that purpose and nothing else.
 
@@ -70,13 +70,13 @@ What the extension handles, as the form asks. This must match the privacy policy
 
 | Data type in the form | Collected? | What and why |
 |---|---|---|
-| Website content | Yes | The audio of the tab the user chose, while listening, and the text transcribed from it. It is sent to Bluff's server, and on to ElevenLabs (transcription) and Anthropic (fallacy checks), only to provide the flags. It is not stored by Bluff. ElevenLabs keeps audio on Bluff's current plan (privacy page, "What the processors keep"). |
-| Authentication information | Yes | The sign-in token from Bluff's Microsoft sign-in, kept in memory in the browser and sent to Bluff's server to identify the account. Bluff never sees the password. |
+| Website content | Yes | The audio of the tab the user chose, while listening, and the text transcribed from it. It is sent to Bluff's server, and on to ElevenLabs (transcription) and Anthropic (fallacy checks), only to provide the flags. When the user asks Bluff to explain a flag, break a session down or answer a question, the flags (each with its quote and about 600 characters of the text around it) and the user's question go through Bluff's server to Anthropic, only to give that answer. None of this is stored by Bluff. On Bluff's current plan, ElevenLabs may keep the audio and transcripts (privacy page, "What the processors keep"). |
+| Authentication information | Yes | The sign-in token from Bluff's Microsoft sign-in, kept in memory in the browser and sent to Bluff's server to identify the account. Bluff never sees the password. Linked to the account on Bluff's server, not in the extension: which notice version was accepted, and the seconds of listening each billing period, for the monthly cap. |
 | Personally identifiable information | For Lewis to decide | The extension itself does not read or send the user's name or email. The account's email is held by Microsoft's sign-in service, and Bluff's database keeps only an internal ID and the sign-in ID. Decide whether the sign-in ID counts here. |
 | Financial and payment information | No (in the extension) | Payment is on the website, on Stripe's page. The extension never handles it. |
 | Health, personal communications, location, web history, user activity | No | Bluff reads the tab's title and address only to show them in its own panel; they are not sent. It does not record clicks or keystrokes. |
 
-Sources: what is sent, `extension/offscreen.js` and `extension/review-client.js`; the tab title and address shown only locally, `extension/background.js` (`panelState`) and `extension/panel.js`; the processors, `proxy/processors.test.js`; the database columns, `proxy/migrate.test.js`.
+Sources: what is sent, `extension/offscreen.js` and `extension/review-client.js` (`proxy/review.js`: about 600 characters of context per flag); the tab title and address shown only locally, `extension/background.js` (`panelState`) and `extension/panel.js`; the processors, `proxy/processors.test.js`; the database columns, `proxy/migrate.test.js`.
 
 **Certifications the form asks for** (draft answers, for Lewis to confirm):
 - Bluff does not sell or transfer user data to third parties, outside the approved use cases. The processors above handle data only to provide Bluff's feature.
