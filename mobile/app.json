@@ -16,7 +16,14 @@
         }
       ],
       "expo-secure-store",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "./plugins/with-ios-capture.cjs"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.lewiscox.bluff"
+    },
+    "android": {
+      "package": "com.lewiscox.bluff"
+    }
   }
 }

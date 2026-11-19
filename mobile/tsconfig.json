@@ -7,6 +7,7 @@
   },
   "exclude": [
     "test",
+    "scripts",
     "node_modules"
   ]
 }

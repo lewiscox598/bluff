@@ -1,0 +1,90 @@
+// DRAFT, NEVER COMPILED (task P4-16). The .draft extension keeps every build away from it.
+//
+// ScreenCaptureKit on iOS needs the iOS 27 SDK (Xcode 27). This Mac has Xcode 26.5 with the iOS 26.5 SDK, where
+// none of these types exist for iOS. It is written from Apple's documentation pages for SCContentSharingPicker,
+// SCStream, SCStreamConfiguration (capturesAudio, excludesCurrentProcessAudio, sampleRate) and
+// SCStreamOutputType.audio, each marked "iOS 27.0". Their iOS behaviour is unconfirmed until it builds and runs
+// on a phone. Expect fixes once Xcode 27 is installed.
+//
+// The shape: the capture runs in the app's own process, so there is no extension and no App Group. The system
+// picker is the consent; audio sample buffers go straight into BluffCaptureCore's CaptureSession, which resamples
+// to 16 kHz and streams to the API exactly as the microphone path does. Video frames are asked for at the lowest
+// size and rate the configuration allows, and are dropped.
+//
+// Unconfirmed from the developer reports (not Apple's pages), to check on the phone:
+// - background capture needs UIBackgroundModes "screen-capture", without which the stream stops with
+//   SCStreamError -3824 (missingBackgroundMode). One forum post says App Store Connect rejected an upload with
+//   that key, so a test archive must be uploaded before relying on it;
+// - with Xcode 27 beta 2, ScreenCaptureKit imported only for a physical device, not the simulator;
+// - excludesCurrentProcessAudio was reported not to exclude the app's own sound on iOS 27.
+
+import ScreenCaptureKit
+import BluffCaptureCore
+
+@available(iOS 27.0, *)
+final class ScreenCaptureKitCapture: NSObject, SCContentSharingPickerObserver, SCStreamOutput, SCStreamDelegate {
+    private var stream: SCStream?
+    private var session: CaptureSession?
+    private let queue = DispatchQueue(label: "bluff.capture.audio")
+    private let makeSession: () -> CaptureSession
+    var onEnd: ((CaptureEnd) -> Void)?
+
+    // makeSession: a CaptureSession with a URLSessionCaptureSocket and a fresh access token, made by the app.
+    init(makeSession: @escaping () -> CaptureSession) { self.makeSession = makeSession }
+
+    // Shows the system picker. The person chooses what to share; nothing starts without it.
+    func present() {
+        let picker = SCContentSharingPicker.shared
+        var configuration = SCContentSharingPickerConfiguration()
+        configuration.allowedPickerModes = [.singleDisplay] // the whole screen: the sound of whatever is playing
+        picker.defaultConfiguration = configuration
+        picker.add(self)
+        picker.isActive = true
+        picker.present()
+    }
+
+    func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
+        let configuration = SCStreamConfiguration()
+        configuration.capturesAudio = true
+        configuration.excludesCurrentProcessAudio = true
+        configuration.sampleRate = 48_000
+        configuration.channelCount = 1
+        configuration.width = 2
+        configuration.height = 2
+        configuration.minimumFrameInterval = CMTime(value: 1, timescale: 1) // reported unavailable on iOS 27; remove if so
+        let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
+        do {
+            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue)
+        } catch {
+            onEnd?(.badAudio)
+            return
+        }
+        let session = makeSession()
+        self.session = session
+        self.stream = stream
+        session.start()
+        stream.startCapture { [weak self] error in
+            if error != nil { self?.stop() }
+        }
+    }
+
+    func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) { picker.isActive = false }
+    func contentSharingPickerStartDidFailWithError(_ error: Error) { onEnd?(.badAudio) }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .audio, sampleBuffer.isValid else { return } // video frames are dropped
+        session?.push(sampleBuffer)
+    }
+
+    // The person stopped it from the system controls, the screen locked, or a call came in.
+    func stream(_ stream: SCStream, didStopWithError error: Error) { stop() }
+
+    func stop() {
+        stream?.stopCapture { _ in }
+        stream = nil
+        session?.stop()
+        session = nil
+        SCContentSharingPicker.shared.remove(self)
+        SCContentSharingPicker.shared.isActive = false
+    }
+}

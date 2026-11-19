@@ -22,3 +22,20 @@ Before it can run on a phone:
 3. Make a development build. Live microphone audio uses expo-audio's native stream, so it needs a development build, not Expo Go. That needs an Apple or Google developer account, so it waits until those accounts exist.
 
 Manual check, by Lewis, once a build exists (the builder never starts it): on each phone, muted, in a quiet room, play a recorded radio clip nearby, then sign in, accept the notice and press Start listening. Check that cards appear and that Stop stops them.
+
+## iPhone capture (task P4-16, behind a flag, off)
+
+iPhone capture uses ScreenCaptureKit on iOS 27 (DECISIONS.md), which needs Xcode 27. This Mac has Xcode 26.5, so for now there is:
+
+- `native/ios/BluffCaptureCore/`: a Swift package with the resampler (src/pcm.ts ported, byte for byte), the API session, the App Group handoff and their XCTests, including a memory budget.
+- `native/ios/ScreenCaptureKitDraft/`: the capture itself, drafted from Apple's docs, never compiled.
+- `plugins/with-ios-capture.cjs`: with `BLUFF_IOS_CAPTURE=on` at prebuild, adds the `screen-capture` background mode and links the core pod. Off, it changes nothing.
+
+Tests:
+
+```
+cd ~/Desktop/bluff/mobile/native/ios/BluffCaptureCore
+xcodebuild test -scheme BluffCaptureCore -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+`npm test` checks the prebuild output with the flag off and on. Lewis's device steps are in docs/PHONE_DEVICE_CHECKLIST.md.
