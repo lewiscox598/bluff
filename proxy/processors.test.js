@@ -25,6 +25,13 @@ const HOSTS = {
   'cv.iptc.org': null,
   'ns.adobe.com': null,
   x: null, // a placeholder base for parsing a request path (billing.js)
+  // Links on the site a reader may follow; Bluff sends nothing there (task P4-04).
+  'hansard.parliament.uk': null, // each example's source (how-it-works/examples.js)
+  'www.parliament.uk': null, // the Open Parliament Licence's page
+  'intruth-beta.vercel.app': null, // the FAQ's comparisons, each tool's own page
+  'bsmeter.ai': null,
+  'logiclenshome.web.app': null,
+  'www.logicalfallacies.org': null,
 };
 // Run-time dependencies -> the processor their requests go to, or null for none.
 const DEPENDENCIES = {
