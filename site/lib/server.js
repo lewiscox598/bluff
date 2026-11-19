@@ -10,7 +10,7 @@
 // Nothing here logs a token, a code, a claim, an email address or a Stripe ID.
 import pg from 'pg';
 import { AUTH } from './auth-config.js';
-import { createClient, finish, start, SignInError } from './auth.js';
+import { createClient, finishWithReturn, start, SignInError } from './auth.js';
 import { keyVaultAssertion } from './credential.js';
 import { billingSession } from './billing.js';
 import { deleteAccountSteps } from './deletion.js';
@@ -91,10 +91,16 @@ export function currentUser(cookieValue) {
   try { return sessionUser(cookieValue, sessionKey()); } catch { return null; }
 }
 
+// Where sign-in may return to (task P4-17): a fixed list chosen by a short key, never a URL or path from the
+// request. The key is sealed in the sign-in cookie; an unknown or missing key returns to /account.
+export const SIGN_IN_RETURNS = Object.freeze({ delete: '/delete-account' });
+export const returnKey = (key) => (typeof key === 'string' && Object.hasOwn(SIGN_IN_RETURNS, key) ? key : undefined);
+export const returnPath = (key) => (returnKey(key) ? SIGN_IN_RETURNS[key] : '/account');
+
 // GET /auth/sign-up and /auth/log-in: off to the tenant, with this browser's sign-in cookie.
-export async function beginSignIn(signUp, deps = {}) {
+export async function beginSignIn(signUp, deps = {}, next) {
   const client = await (deps.client ?? authClient());
-  const { url, cookieValue } = await start(client, { redirectUri: deps.redirectUri ?? redirectUri(), signUp, keyBase64: deps.key ?? sessionKey() });
+  const { url, cookieValue } = await start(client, { redirectUri: deps.redirectUri ?? redirectUri(), signUp, keyBase64: deps.key ?? sessionKey(), next: returnKey(next) });
   return { location: url, setCookies: [cookie(AUTH_COOKIE, cookieValue, AUTH_SECONDS)] };
 }
 
@@ -106,10 +112,10 @@ export async function completeSignIn(query, authCookie, deps = {}) {
   try {
     const client = await (deps.client ?? authClient());
     const key = deps.key ?? sessionKey();
-    const subject = await finish(client, { query, cookieValue: authCookie, redirectUri: deps.redirectUri ?? redirectUri(), keyBase64: key, log });
+    const { subject, next } = await finishWithReturn(client, { query, cookieValue: authCookie, redirectUri: deps.redirectUri ?? redirectUri(), keyBase64: key, log });
     const uid = await (deps.userFor ?? userFor)(subject);
     log('sign-in: signed in');
-    return { location: '/account', setCookies: [clear, cookie(SESSION_COOKIE, seal(newSession(uid), key), SESSION_SECONDS)] };
+    return { location: returnPath(next), setCookies: [clear, cookie(SESSION_COOKIE, seal(newSession(uid), key), SESSION_SECONDS)] };
   } catch (error) {
     // A deleted account whose sign-in account is not removed yet: sign_in_user refuses it (migration 006).
     if (error?.message === 'account deleted') {

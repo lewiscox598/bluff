@@ -13,6 +13,8 @@ export const SITE_ROUTES = [
   { path: '/log-in', kind: 'page', user: 'none' },
   { path: '/account', kind: 'page', user: 'session' },
   { path: '/account/deleted', kind: 'page', user: 'none' },
+  // Task P4-17: account deletion with no site links, opened by the phone app; signed out, it signs in and comes back.
+  { path: '/delete-account', kind: 'page', user: 'session' },
   { path: '/account/checkout', kind: 'route', user: 'session (CSRF and origin)' },
   { path: '/account/portal', kind: 'route', user: 'session (CSRF and origin)' },
   { path: '/account/delete', kind: 'route', user: 'session (CSRF and origin)' },

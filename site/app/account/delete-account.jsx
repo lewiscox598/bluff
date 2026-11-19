@@ -4,7 +4,9 @@
 // /account/deleted. If the Stripe cancel fails, nothing is deleted and the page says so.
 import { useState } from 'react';
 
-export function DeleteAccount({ csrf }) {
+// deletedUrl (task P4-17): where to go once deleted; the bare page for the phone app asks for the deleted page
+// without its site links. Only these two fixed addresses are ever passed.
+export function DeleteAccount({ csrf, deletedUrl = '/account/deleted' }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,7 +17,7 @@ export function DeleteAccount({ csrf }) {
     const response = await fetch('/account/delete', {
       method: 'POST', headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'DELETE' }),
     }).catch(() => null);
-    if (response?.ok) { window.location.assign('/account/deleted'); return; }
+    if (response?.ok) { window.location.assign(deletedUrl); return; }
     const body = await response?.json().catch(() => ({}));
     setBusy(false);
     setProblem(body?.cancelled

@@ -1,14 +1,16 @@
 // After an account is deleted (task P3-10c; decision 7). Shown to anyone: it holds nothing about the user.
-import { SiteFooter, SiteHeader } from '../../../lib/chrome.jsx';
+import { BareHeader, SiteFooter, SiteHeader } from '../../../lib/chrome.jsx';
 import { Draft } from '../../../lib/legal.jsx';
 import '../account.css';
 
 export const metadata = { title: 'Account deleted | Bluff' };
 
-export default function Page() {
+// ?bare=1 (task P4-17): reached from /delete-account, the page the phone app opens, so it has no site links.
+export default async function Page({ searchParams }) {
+  const bare = (await searchParams)?.bare === '1';
   return (
     <>
-      <SiteHeader current="/account" />
+      {bare ? <BareHeader /> : <SiteHeader current="/account" />}
       <main id="main" className="wrap page-title">
         <h1>Your account has been deleted</h1>
         <div className="stack">
@@ -24,10 +26,10 @@ export default function Page() {
           <Draft id="deletion-contact" title="the contact for questions about deletion">
             <p>Questions about your data: contact details to be added.</p>
           </Draft>
-          <p><a className="link" href="/">Back to the home page</a></p>
+          {!bare && <p><a className="link" href="/">Back to the home page</a></p>}
         </div>
       </main>
-      <SiteFooter />
+      {!bare && <SiteFooter />}
     </>
   );
 }

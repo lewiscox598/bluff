@@ -5,7 +5,8 @@ import { redirect } from '../redirect.js';
 
 export async function GET(request) {
   try {
-    const { location, setCookies } = await beginSignIn(false);
+    // ?next= is only a key; server.js keeps it only if it is on the fixed list (task P4-17).
+    const { location, setCookies } = await beginSignIn(false, {}, request.nextUrl.searchParams.get('next'));
     return redirect(location, setCookies);
   } catch (error) {
     console.log(`sign-in: could not start: ${error.constructor?.name ?? 'Error'}`);

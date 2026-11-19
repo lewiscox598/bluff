@@ -9,6 +9,18 @@ export const PUBLIC_NAV = [
 ];
 
 // signedIn: the header shows Account and a Sign out button (a POST carrying the session's CSRF token).
+// The header for pages the phone app opens (task P4-17): the wordmark as plain text, with no links, so
+// nothing leads on to pricing or payment (docs/STORE_PAYMENT_RULES.md).
+export function BareHeader() {
+  return (
+    <header className="site-header">
+      <div className="wrap site-header__inner">
+        <span className="wordmark">Bluff</span>
+      </div>
+    </header>
+  );
+}
+
 export function SiteHeader({ nav = PUBLIC_NAV, current, signedIn = false, csrf }) {
   return (
     <>

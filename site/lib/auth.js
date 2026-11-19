@@ -38,7 +38,9 @@ export async function createClient(credential) {
 // The address to send the browser to, and the sealed cookie value for the callback.
 // scopes and prompt (task P4-21): practise mode asks for the API's scope too, silently (prompt=none) when the
 // tenant still knows the browser. Sign-in itself keeps SCOPES and no prompt, as before.
-export async function start(client, { redirectUri, signUp, keyBase64, now = Date.now(), scopes = SCOPES, prompt }) {
+// next (task P4-17): a key from server.js's fixed SIGN_IN_RETURNS, sealed with the rest so it can't be changed
+// on the way; never a URL or path.
+export async function start(client, { redirectUri, signUp, keyBase64, now = Date.now(), scopes = SCOPES, prompt, next }) {
   const { verifier, challenge } = pkce();
   const state = random();
   const nonce = random();
@@ -46,7 +48,7 @@ export async function start(client, { redirectUri, signUp, keyBase64, now = Date
     scopes, redirectUri, state, nonce, codeChallenge: challenge, codeChallengeMethod: 'S256', responseMode: 'query',
     ...(signUp ? { prompt: 'create' } : prompt ? { prompt } : {}),
   });
-  const cookieValue = seal({ state, nonce, verifier, exp: Math.floor(now / 1000) + AUTH_SECONDS }, keyBase64);
+  const cookieValue = seal({ state, nonce, verifier, exp: Math.floor(now / 1000) + AUTH_SECONDS, ...(next ? { next } : {}) }, keyBase64);
   return { url, cookieValue };
 }
 
@@ -64,6 +66,12 @@ export function exchangeFailure(error) {
 
 export async function finish(client, options) {
   return (await exchange(client, options)).subject;
+}
+
+// The same, with the return key sealed at the start (task P4-17): { subject, next }.
+export async function finishWithReturn(client, options) {
+  const { subject, saved } = await exchange(client, options);
+  return { subject, next: saved.next };
 }
 
 // The same checks, keeping the access token for the API (task P4-21): { subject, accessToken, expiresAt }.
@@ -97,5 +105,5 @@ async function exchange(client, { query, cookieValue, redirectUri, keyBase64, no
   if (claims.tid !== AUTH.tenantId) throw new SignInError('the token is from another tenant');
   if (claims.iss !== AUTH.issuer) throw new SignInError('the token has another issuer');
   if (!UUID.test(claims.oid ?? '')) throw new SignInError('the token has no object ID');
-  return { subject: `entra:${claims.oid}`, result };
+  return { subject: `entra:${claims.oid}`, result, saved };
 }
