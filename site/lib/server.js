@@ -75,7 +75,7 @@ export async function subscriptionOf(uid, database = db()) {
   try {
     await client.query('BEGIN');
     await client.query("SELECT set_config('app.user_id', $1, true)", [uid]);
-    const { rows } = await client.query('SELECT status, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE user_id = $1', [uid]);
+    const { rows } = await client.query('SELECT status, stripe_customer_id, stripe_subscription_id, current_period_end FROM subscriptions WHERE user_id = $1', [uid]);
     await client.query('COMMIT');
     return rows[0] ?? null;
   } catch (error) {
@@ -141,7 +141,7 @@ export function rateLimited(route, request, uid = null) {
 }
 
 // Stripe with the restricted test-mode key, or null when billing is off.
-async function stripeClient() {
+export async function stripeClient() {
   const key = process.env.STRIPE_RESTRICTED_KEY ?? '';
   if (!/^rk_test_/.test(key)) return null;
   const { default: Stripe } = await import('stripe');

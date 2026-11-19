@@ -5,6 +5,16 @@ import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import { CHROME_WEB_STORE_URL } from '../../lib/launch.js';
 import './install.css';
 
+// The steps, matching extension/panel.html as built (its button labels are quoted exactly).
+const GUIDE = [
+  { title: 'Add Bluff to Chrome', text: 'On your computer, open the Chrome Web Store page with the button above and press “Add to Chrome”. Chrome asks you to confirm.' },
+  { title: 'Pin it, then open it on a tab', text: 'Chrome’s puzzle-piece button lists your extensions; pin Bluff so its icon stays in the toolbar. Press the icon on the tab you want, and Bluff’s side panel opens beside it.' },
+  { title: 'Sign in', text: 'Press “Sign in” and use your Bluff account in the window that opens. It closes when you are done, and the panel shows the address you signed in with.', shot: 'sign-in', height: 280, alt: 'Bluff’s side panel, signed out, with the heading “Sign in to use Bluff” and a Sign in button.' },
+  { title: 'Read the notice', text: 'The first time, Bluff says what is sent while it listens, and to whom. Pressing “I understand” records that you have read it and starts listening.', shot: 'notice', height: 503, alt: 'Bluff’s side panel showing the notice “Before you start”, which says the tab’s audio goes to ElevenLabs and the transcript to Anthropic, with an “I understand” button.' },
+  { title: 'Start on a video', text: 'Open a debate or an interview, open Bluff on that tab and press “Start listening to this tab”. Bluff isn’t for live calls or meetings.', shot: 'start', height: 379, alt: 'Bluff’s side panel, ready, with the button “Start listening to this tab”.' },
+  { title: 'Read the notes', text: 'Possible weak steps show in the panel as they are spoken, each with the words, a plain reason and when it was said. Press “Stop listening” when you are done.', shot: 'notes', height: 863, alt: 'Bluff’s side panel while listening, with invented notes: a possible false dilemma, a possible straw man and a possible appeal to authority.' },
+];
+
 export const metadata = {
   title: 'Install Bluff for Chrome',
 };
@@ -42,12 +52,27 @@ export default function Install() {
           </ol>
         </section>
 
-        <section className="section" aria-labelledby="next-heading">
-          <h2 id="next-heading">What happens next</h2>
-          <div className="prose">
-            <p>Once the extension is added, open it from the Chrome toolbar and press Sign in. A separate window opens for you to sign in with your Bluff account.</p>
-            <p>That window closes when you are done. Open the extension again to see that you are signed in, then go to the tab you want and press start.</p>
-          </div>
+        {/* Task P4-05: the install guide, step by step. Each screenshot is the real built side panel
+            (extension/panel.html), made by scripts/install-screenshots.js in the silent harness; the notes in
+            the last one are invented. Light and dark versions follow the reader's setting. */}
+        <section className="section" aria-labelledby="guide-heading">
+          <h2 id="guide-heading">Step by step</h2>
+          <ol className="guide">
+            {GUIDE.map(({ title, text, shot, height, alt }) => (
+              <li key={title} className="guide__step">
+                <div className="guide__words">
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+                {shot && (
+                  <picture className="guide__shot">
+                    <source srcSet={`/install/${shot}-dark.png`} media="(prefers-color-scheme: dark)" />
+                    <img src={`/install/${shot}-light.png`} width="360" height={height} alt={alt} loading="lazy" />
+                  </picture>
+                )}
+              </li>
+            ))}
+          </ol>
         </section>
 
         <section className="section" aria-labelledby="permissions-heading">

@@ -103,3 +103,22 @@ input:focus-visible {
   font: inherit;
   cursor: pointer;
 }
+
+/* The getting-started checklist (task P4-05): a disclosure, open until the plan is live. */
+.checklist__title {
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.checklist__title h2 {
+  display: inline;
+}
+
+.checklist__steps {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+}
+
+.checklist__steps li + li {
+  margin-top: var(--space-2);
+}

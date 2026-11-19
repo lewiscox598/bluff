@@ -5,10 +5,12 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import { CAP, PRICE_PLACEHOLDER } from '../../lib/launch.js';
-import { currentUser, sessionKey, siteOrigin, subscriptionOf } from '../../lib/server.js';
+import { planLines, planSummary } from '../../lib/billing.js';
+import { currentUser, sessionKey, siteOrigin, stripeClient, subscriptionOf } from '../../lib/server.js';
 import { SESSION_COOKIE, csrfToken } from '../../lib/session.js';
 import { BillingButton, PortalButton } from './portal-button.jsx';
 import { DeleteAccount } from './delete-account.jsx';
+import { CHECKLIST } from './checklist.js';
 import '../../lib/forms.css';
 import './account.css';
 
@@ -28,6 +30,8 @@ export default async function Page() {
   if (!uid) redirect(`${siteOrigin()}/log-in`); // absolute on BLUFF_SITE_URL, never the request's internal host
   const subscription = await subscriptionOf(uid);
   const csrf = csrfToken(cookieValue, sessionKey());
+  const plan = planLines(await planSummary(subscription, { stripe: await stripeClient() }));
+  const newcomer = !LIVE.includes(subscription?.status);
   return (
     <>
       <SiteHeader signedIn csrf={csrf} current="/account" />
@@ -35,11 +39,23 @@ export default async function Page() {
         <h1>Your account</h1>
         <p className="lead">You are signed in.</p>
         <div className="stack">
+          {/* Task P4-05: the first steps after sign-up, open until the plan is live. The site can't see the
+              extension, so nothing is ticked off; each step says how to tell it is done. */}
+          <details className="card checklist" open={newcomer}>
+            <summary className="checklist__title"><h2>Getting started</h2></summary>
+            <ol className="checklist__steps">
+              {CHECKLIST.map(({ title, text, href, link }) => (
+                <li key={title}><strong>{title}.</strong> {text}{href && <> <a className="link" href={href}>{link}</a></>}</li>
+              ))}
+            </ol>
+          </details>
+
           <section className="card" aria-labelledby="plan-heading">
             <h2 id="plan-heading">Your plan</h2>
             <dl className="details">
               <div><dt>Plan</dt><dd>Bluff subscription</dd></div>
               <div><dt>Status</dt><dd className="status"><span className="status__marker"></span>{STATUS[subscription?.status] ?? 'Unknown'}</dd></div>
+              {plan.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
               <div><dt>Price</dt><dd data-draft="pricing">{PRICE_PLACEHOLDER}</dd></div>
               <div><dt>Monthly usage cap</dt><dd>{CAP}</dd></div>
             </dl>
@@ -52,11 +68,11 @@ export default async function Page() {
           </section>
 
           <section className="card" aria-labelledby="billing-heading">
-            <h2 id="billing-heading">Payment and cancellation</h2>
-            <p className="card__note">Both are handled on a portal hosted by Stripe. This button takes you there.</p>
+            <h2 id="billing-heading">Invoices, payment and cancellation</h2>
+            <p className="card__note">Your invoices and receipts, your payment method, and cancelling are all on a portal hosted by Stripe. This button takes you there.</p>
             <div className="actions">
               {subscription?.stripe_customer_id
-                ? <PortalButton csrf={csrf}>Change payment method or cancel</PortalButton>
+                ? <PortalButton csrf={csrf}>See invoices, change payment or cancel</PortalButton>
                 : <p className="card__note">Once you subscribe, you can change or cancel here.</p>}
             </div>
           </section>

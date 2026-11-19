@@ -37,3 +37,39 @@ export async function billingSession(kind, { uid, subscription, stripe, priceId,
     return { status: 500, body: { error: 'failed' } };
   }
 }
+
+// The account page's plan lines (task P4-05): the renewal or end date, and whether a cancellation is
+// waiting. The database holds the status and the period's end (from the webhook); whether the subscription
+// is set to end at that date lives only in Stripe, so it is read from Stripe when the page is shown. If that
+// read fails (or billing is off), the page shows the stored date in words that are true either way.
+export async function planSummary(subscription, { stripe, log = console.log } = {}) {
+  const stored = { status: subscription?.status ?? 'none', periodEnd: subscription?.current_period_end ?? null, ending: null };
+  const id = subscription?.stripe_subscription_id;
+  if (!stripe || !id || stored.status === 'none') return stored;
+  try {
+    const s = await stripe.subscriptions.retrieve(id);
+    const end = s.items?.data?.[0]?.current_period_end;
+    const cancelAt = typeof s.cancel_at === 'number' ? s.cancel_at : null;
+    return {
+      status: stored.status,
+      periodEnd: cancelAt ? new Date(cancelAt * 1000) : typeof end === 'number' ? new Date(end * 1000) : stored.periodEnd,
+      ending: Boolean(s.cancel_at_period_end || cancelAt),
+    };
+  } catch (error) {
+    log(`account: plan read failed: ${error.constructor?.name ?? 'Error'}`);
+    return stored;
+  }
+}
+
+const day = (date) => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' });
+
+// { label, value } rows for the plan card, after the status. No row when there is nothing true to say.
+export function planLines({ status, periodEnd, ending }) {
+  if (!periodEnd) return [];
+  const on = day(periodEnd);
+  if (status === 'canceled') return [{ label: 'Ended', value: on }];
+  if (!['active', 'trialing', 'past_due'].includes(status)) return [];
+  if (ending === true) return [{ label: 'Cancellation', value: `Cancelled. Bluff works until ${on}, and you won’t be charged again.` }];
+  if (ending === false) return [{ label: status === 'trialing' ? 'Trial ends' : 'Renews on', value: on }];
+  return [{ label: 'Current period ends', value: on }];
+}

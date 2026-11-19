@@ -64,3 +64,39 @@ input:focus-visible {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
+
+/* The step-by-step guide (task P4-05): words beside the panel's screenshot, stacked on narrow screens. */
+.guide {
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide;
+}
+
+.guide__step {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--site-card-min)), 1fr));
+  gap: var(--space-4) var(--space-8);
+  align-items: start;
+  padding: var(--space-6) 0;
+  border-top: var(--border-width) solid var(--border);
+  counter-increment: guide;
+}
+
+.guide__words h3::before {
+  content: counter(guide) ". ";
+}
+
+.guide__words p {
+  max-width: var(--site-measure);
+  margin-top: var(--space-2);
+  color: var(--muted-foreground);
+}
+
+.guide__shot img {
+  display: block;
+  max-width: min(100%, 360px);
+  height: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+}
