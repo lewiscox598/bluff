@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { publishedFiles } from './extension-package.js';
-import { buildZip, checkZip, readZip } from './package-extension.js';
+import { asText, buildZip, checkZip, readZip } from './package-extension.js';
 
 const statusOf = (results) => Object.fromEntries(results.map(([name, status]) => [name, status]));
 
@@ -24,7 +24,7 @@ test('the packed zip passes every check, and only the test pass is open (until t
 });
 
 test('each check catches what it is for, and the secret scan reports counts only', () => {
-  const clean = new Map([...publishedFiles()].map(([n, c]) => [n, c.toString('utf8')]));
+  const clean = new Map([...publishedFiles()].map(([n, c]) => [n, asText(n, c)]));
   const manifest = JSON.parse(clean.get('manifest.json'));
   const planted = [
     ['no dev/ files', (f) => f.set('dev/local-api.js', '')],
@@ -33,6 +33,9 @@ test('each check catches what it is for, and the secret scan reports counts only
     ['permissions are exactly the planned seven', (f) => f.set('manifest.json', JSON.stringify({ ...manifest, permissions: [...manifest.permissions, 'tabs'] }))],
     ['no host permissions', (f) => f.set('manifest.json', JSON.stringify({ ...manifest, host_permissions: ['<all_urls>'] }))],
     ['CSP is the published one', (f) => f.set('manifest.json', JSON.stringify({ ...manifest, content_security_policy: { extension_pages: "script-src 'self' 'unsafe-eval'" } }))],
+    ['icons are PNGs at their stated sizes', (f) => f.delete('icons/icon-48.png')],
+    ['icons are PNGs at their stated sizes', (f) => f.set('icons/icon-128.png', f.get('icons/icon-16.png'))],
+    ['icons are PNGs at their stated sizes', (f) => f.set('manifest.json', JSON.stringify({ ...manifest, icons: undefined, action: { default_title: 'Bluff' } }))],
     ['no remote scripts', (f) => f.set('panel.html', `${f.get('panel.html')}<script src="https://cdn.example/x.js"></script>`)],
     ['secret scan of every file in the zip', (f) => f.set('api-url.js', `const k = 'rk_test_${'A'.repeat(24)}';`)],
     ['secret scan of every file in the zip', (f) => f.set('options.js', `const pass = '${'ab'.repeat(32)}';`)],

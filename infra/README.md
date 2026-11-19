@@ -392,3 +392,25 @@ DRY_RUN=1 bash mobile-redirect.sh bluffauth.onmicrosoft.com
 ```
 
 The API lets the phone in only once `BLUFF_PHONE=on` is set in the app settings. It is off until then.
+
+## The sign-in page's branding (task P4-03; for review before it is run)
+
+`infra/signin-branding.sh` sets the tenant's sign-in page in Bluff's brand through Microsoft Graph: the background colour, a line of text, the username hint, the privacy and terms links, and two logos. It needs the `branding` folder beside it, so in Cloud Shell upload `infra/signin-branding.sh`, `infra/branding/banner-logo.png` and `infra/branding/square-logo.png` (**Manage files > Upload**), make the folder and move the logos into it:
+
+```
+mkdir -p branding && mv banner-logo.png square-logo.png branding/
+```
+
+Then run it with the tenant's domain or ID:
+
+```
+bash signin-branding.sh <tenant domain or ID>
+```
+
+To see what it would do without changing anything:
+
+```
+DRY_RUN=1 bash signin-branding.sh <tenant domain or ID>
+```
+
+It asks you to type yes before changing anything. It needs the Organizational Branding Administrator role (or higher). Microsoft says custom branding needs Entra ID P1 or P2 licensing; whether an External ID tenant includes it is not yet confirmed.

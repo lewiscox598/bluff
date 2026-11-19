@@ -174,11 +174,23 @@
   background-color: var(--card);
   color: var(--muted-foreground);
   box-shadow: var(--callout-shadow);
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
   line-height: 1;
   cursor: pointer;
+}
+
+/* The brand's B (task P4-03, direction A): the letter in the sans, with a short ochre rule under it, like
+   the wordmark's. ::after is the pulse ring, so the rule is ::before. */
+.page-b__button::before {
+  position: absolute;
+  right: 13px;
+  bottom: 9px;
+  left: 13px;
+  height: 2px;
+  background-color: var(--annotation);
+  content: '';
 }
 
 .page-b--new .page-b__button,

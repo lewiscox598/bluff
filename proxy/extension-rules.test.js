@@ -60,7 +60,7 @@ test('the published build talks only to the hosted API, and the local address li
   for (const user of ['offscreen.js', 'panel.js']) assert.match(published.get(user).toString('utf8'), /from '\.\/api-url\.js'/, `${user} uses the shared address`);
 
   // In the development copy, the only places with a local address are dev/ and the CSP entries the build removes.
-  for (const file of fs.readdirSync(EXTENSION).filter((f) => !['manifest.json', 'dev'].includes(f))) {
+  for (const file of fs.readdirSync(EXTENSION, { withFileTypes: true }).filter((e) => e.isFile() && e.name !== 'manifest.json').map((e) => e.name)) {
     assert.doesNotMatch(read(file), LOCAL, `${file} holds a local address outside dev/`);
   }
   const devPolicy = JSON.parse(read('manifest.json')).content_security_policy.extension_pages;

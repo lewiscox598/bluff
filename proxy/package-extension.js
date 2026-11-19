@@ -44,10 +44,21 @@ export function buildZip(out) {
   }
 }
 
+// A file's bytes as text: images one character per byte (latin1), so their bytes can be read back exactly,
+// and everything else as UTF-8.
+export const asText = (name, bytes) => bytes.toString(/\.png$/i.test(name) ? 'latin1' : 'utf8');
+
 // The files as they are inside the zip: name -> text.
 export function readZip(zip) {
   const names = execFileSync('unzip', ['-Z1', zip], { encoding: 'utf8' }).split('\n').filter((n) => n && !n.endsWith('/'));
-  return new Map(names.map((n) => [n, execFileSync('unzip', ['-p', zip, n]).toString('utf8')]));
+  return new Map(names.map((n) => [n, asText(n, execFileSync('unzip', ['-p', zip, n]))]));
+}
+
+// A PNG's width and height from its header, or null if it is not a PNG (task P4-03).
+export function pngSize(text) {
+  if (!text?.startsWith('\x89PNG\r\n\x1a\n') || text.slice(12, 16) !== 'IHDR') return null;
+  const int = (at) => [0, 1, 2, 3].reduce((n, i) => n * 256 + text.charCodeAt(at + i), 0);
+  return { width: int(16), height: int(20) };
 }
 
 // [check, 'OK' | 'FAIL' | 'OPEN', detail]
@@ -65,6 +76,10 @@ export function checkZip(files, { launch = false } = {}) {
   add('permissions are exactly the planned seven', JSON.stringify(manifest.permissions) === JSON.stringify(PLANNED_PERMISSIONS), (manifest.permissions ?? []).join(', '));
   add('no host permissions', manifest.host_permissions === undefined && manifest.optional_host_permissions === undefined && manifest.content_scripts === undefined);
   add('CSP is the published one', manifest.content_security_policy?.extension_pages === PUBLISHED_CSP);
+  // Every icon the manifest names (its icons and the toolbar's default_icon) is in the zip, a PNG at its size.
+  const icons = [...Object.entries(manifest.icons ?? {}), ...Object.entries(manifest.action?.default_icon ?? {})];
+  const badIcons = icons.filter(([size, name]) => { const png = pngSize(files.get(name)); return !png || png.width !== Number(size) || png.height !== Number(size); });
+  add('icons are PNGs at their stated sizes', icons.length > 0 && badIcons.length === 0, badIcons.map(([size, name]) => `${name} (${size})`).join(', '));
   const remote = names.filter((n) => /<script[^>]+src=["']?https?:|import\s*\(?\s*['"]https?:/i.test(files.get(n)));
   add('no remote scripts', remote.length === 0, remote.join(', '));
   let hits = 0;

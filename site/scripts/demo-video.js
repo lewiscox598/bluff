@@ -68,7 +68,8 @@ const DEMO_PAGE = `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"
 <iframe id="panel" src="panel.html?tab=1&amp;scenario=listening" title="Bluff's side panel"></iframe>
 </body></html>`;
 
-async function serve() {
+// Also used by brand-assets.js for the Web Store screenshots.
+export async function serve() {
   const server = http.createServer((request, response) => {
     const path = normalize(new URL(request.url, 'http://x').pathname).replace(/^\/+/, '');
     const send = (type, body) => response.writeHead(200, { 'Content-Type': type }).end(body);
