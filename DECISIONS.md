@@ -9,6 +9,9 @@ Kept by the orchestrator.
 
 ## Lewis's decisions
 
+- 2026-11-19: Phone payments (P4-13): Android first and sign-in only, with the subscription on the website, no Play billing and no buy links (plain "go to our website" text allowed). iPhone later, with Apple in-app purchase beside the web plan, unless the CMA's steering decision lands first. The Play and Apple developer accounts are a last step before going live, after the app is built. Accepted consequence: Play's 12-tester, 14-day closed test then delays the Android launch by at least 14 days.
+- 2026-11-19: The site demo is not good enough. It should play inside a laptop, driven by scrolling (inspiration: geckorobotics.com), as close to real footage as possible: the real extension in real Chrome, on a properly licensed video, recorded silently.
+
 - 2026-11-17: Loaded word and slogan go on, after the Sonnet-verified run (loaded 3.0 an hour, 9 of 15 fairly sure; slogan 0.6, 2 of 3), at about £0.008 an hour. False urgency, bandwagon and single story stay off: 2 or 3 examples each, all borderline.
 
 - 2026-11-17: Beyond fallacies (P4-22): question dodging, number without context and claim with no reason go on (BLUFF_KINDS=dodging,unsupported). On the 9 transcripts (4.97 h) they add 3.2 notes an hour at the 0.7 floor, for about +$0.026 an hour. The tactics kinds and loaded word stay off. None of their candidates reached 0.7 (top 0.6), so they get tested next with the Sonnet verifier at a 0.6 floor, capped at £0.50, before Lewis decides again.
