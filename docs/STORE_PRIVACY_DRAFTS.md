@@ -30,7 +30,7 @@ Apple counts data as collected if it leaves the device and the developer or a pa
 |---|---|---|---|---|
 | User Content: Audio Data | Yes | No (see below) | App Functionality | Microphone audio while listening. ElevenLabs may keep it (privacy page). |
 | User Content: Other User Content | Yes | No (see below) | App Functionality | The transcribed text, sent to Anthropic, which keeps it up to 30 days. |
-| Contact Info: Email Address | Yes | Yes | App Functionality | Typed on Bluff's sign-in page run by Microsoft, which keeps it for the account. **For Lewis to decide:** it is entered in the browser, not the app, but Microsoft holds it for Bluff, so the draft says Yes. |
+| Contact Info: Email Address | Yes | Yes | App Functionality | Typed on Bluff's sign-in page run by Microsoft, which keeps it for Bluff's account. Apple counts data that partners can access, so the answer is Yes, linked (the conservative answer, settled with bluff-d3 on 19 November 2026). Bluff's own server never receives it and its database has no email column (`proxy/db/migrations/001_schema.sql`); the phone app doesn't read it, and the extension reads it from the ID token only to show it in the panel (`extension/credentials.js`). |
 | Identifiers: User ID | Yes | Yes | App Functionality | The account ID and the sign-in ID, held in Bluff's database (privacy page, "Your account"). |
 | Usage Data: Other Usage Data | Yes | Yes | App Functionality | The seconds of listening each billing period, for the monthly cap, and which notice version was accepted. |
 | Diagnostics (any) | No | | | No crash or performance reporting in the app. |
