@@ -1,17 +1,17 @@
 {
-  "length": 16,
+  "length": 21.467,
   "beats": [
     {
-      "at": 5.4,
+      "at": 8.9,
       "kind": "false dilemma"
     },
     {
-      "at": 9.4,
-      "kind": "straw man"
+      "at": 13.86,
+      "kind": "number without context"
     },
     {
-      "at": 13.4,
-      "kind": "appeal to authority"
+      "at": 20.15,
+      "kind": "loaded word"
     }
   ]
 }

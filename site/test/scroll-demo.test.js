@@ -3,11 +3,14 @@
 // - the page getting heavy: the video stays under a size budget;
 // - motion forced on people who ask for less: reduced motion keeps the still laptop, with a Play button;
 // - a new host, or inline styles (the CSP): the files are this site's own and the component sets no style;
-// - the flags file not taking a real take's flags later: its format is checked, as the API sends them.
+// - the flags file not taking a real take's flags later: its format is checked, as the API sends them;
+// - an excerpt showing flags about words said before it began, or after it ends;
+// - the stand-in clip drifting from docs/DEMO_SCRIPT.md: its lines, planted steps and timings come from it.
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
-import { dueAt, readFlags } from '../scripts/record-demo.js';
+import { dueAt, inExcerpt, readFlags } from '../scripts/record-demo.js';
+import { FLAG_DELAY_SECONDS, GAP_SECONDS, demoLines, standInScript } from '../scripts/stand-in-clip.js';
 
 const path = (p) => new URL(p, import.meta.url);
 const read = (p) => readFileSync(path(p));
@@ -55,4 +58,26 @@ test('the flags file takes flags as the API sends them, and is refused when malf
   const due = dueAt(placeholder, 9.5);
   assert.deepEqual(due.flags.map((f) => f.fallacy), ['false dilemma', 'straw man']);
   assert.match(due.caption, /every car off the road/);
+});
+
+test('an excerpt keeps only flags that appear in it about words spoken in it', () => {
+  const flag = (at, start, fallacy) => ({ at, fallacy, quote: 'q', explanation: 'e', confidence: 0.8, ...(start === null ? {} : { start }) });
+  const script = readFlags(JSON.stringify({ flags: [flag(62.3, 54.6, 'slogan instead of a reason'), flag(67.9, 59.3, 'false dilemma'), flag(72.9, 64.9, 'number without context'), flag(79.2, 69.9, 'loaded word'), flag(84, null, 'straw man'), flag(70, null, 'red herring')] }));
+  assert.deepEqual(inExcerpt(script, 59, 80.5).flags.map((f) => f.fallacy), ['false dilemma', 'red herring', 'number without context', 'loaded word'],
+    'the slogan was said before 59 s, the straw man appears after 80.5 s; a flag with no spoken time is judged by when it appears');
+});
+
+test('the stand-in clip follows docs/DEMO_SCRIPT.md: every line in order, a stand-in flag for each planted step', () => {
+  const lines = demoLines();
+  assert.equal(lines.length, 15);
+  assert.deepEqual(lines.map((l) => l.n), [...Array(15).keys()].map((i) => i + 1));
+  assert.equal(lines.filter((l) => l.planted).length, 8);
+  const script = standInScript(lines, lines.map(() => 2));
+  assert.equal(script.captions.length, 15);
+  assert.equal(script.length, 15 * (2 + GAP_SECONDS));
+  const second = script.flags[0];
+  assert.deepEqual([second.fallacy, second.start, second.end, second.at], ['slippery slope', 3, 5, 5 + FLAG_DELAY_SECONDS]);
+  assert.ok(script.flags.some((f) => f.fallacy === 'slogan instead of a reason'), 'the script\'s "slogan" is the kind\'s exact name');
+  assert.ok(script.flags.every((f) => /not from the live run/.test(f.explanation)));
+  readFlags(JSON.stringify(script));
 });

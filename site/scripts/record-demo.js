@@ -12,7 +12,10 @@
 //   { "title": "...", "subtitle": "...", "label": "optional label over the video",
 //     "captions": [{ "at": 1.0, "text": "..." }],                  optional, seconds into the video
 //     "flags": [{ "at": 4.2, "fallacy": "straw man", "quote": "...", "explanation": "...", "confidence": 0.86 }] }
-// A flag's "at" is when it appears (the live path delivers a flag a few seconds after the words end).
+// A flag's "at" is when it appears (the live path delivers a flag a few seconds after the words end). An
+// optional "start" (and "end") is when its quote was spoken, as the live path's flag times give it; with --from,
+// a flag is kept only if it appears in the excerpt and its quote was not spoken before the excerpt began.
+//   --crf <n>  the H.264 quality (default 34; higher is smaller), to keep the file within the page's budget.
 import { execFileSync } from 'node:child_process';
 import { createReadStream, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -41,6 +44,11 @@ export function readFlags(text) {
   if (!Array.isArray(captions) || captions.some((c) => typeof c.at !== 'number' || typeof c.text !== 'string')) throw new Error('captions: each needs "at" and "text"');
   return { title: String(data.title ?? ''), subtitle: String(data.subtitle ?? ''), label: String(data.label ?? ''),
     captions: [...captions].sort((a, b) => a.at - b.at), flags: [...flags].sort((a, b) => a.at - b.at) };
+}
+
+// The flags of an excerpt: shown within it, about words spoken within it.
+export function inExcerpt(script, from, to) {
+  return { ...script, flags: script.flags.filter((f) => f.at >= from && f.at < to && !(typeof f.start === 'number' && f.start < from)) };
 }
 
 // What is due at video time t: the flags shown so far (oldest first) and the caption on screen.
@@ -128,14 +136,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   const { values } = parseArgs({ options: {
     video: { type: 'string' }, flags: { type: 'string' }, from: { type: 'string', default: '0' }, to: { type: 'string' },
-    fps: { type: 'string', default: '15' }, name: { type: 'string', default: 'bluff-demo-scroll' }, out: { type: 'string', default: join(SITE_DIR, 'public/demo') },
+    fps: { type: 'string', default: '15' }, crf: { type: 'string', default: '34' }, name: { type: 'string', default: 'bluff-demo-scroll' }, out: { type: 'string', default: join(SITE_DIR, 'public/demo') },
   } });
   if (!values.video || !values.flags) throw new Error('usage: --video <file.mp4> --flags <flags.json>');
   const videoPath = resolve(values.video);
-  const script = readFlags(readFileSync(resolve(values.flags), 'utf8'));
   const fps = Number(values.fps);
   const from = Number(values.from);
-  const { server, base } = await serve(videoPath, script);
+  const allFlags = readFlags(readFileSync(resolve(values.flags), 'utf8'));
+  const { server, base } = await serve(videoPath, allFlags);
   const { page, errors, close } = await openBrowser();
   const frames = mkdtempSync(join(tmpdir(), 'bluff-scroll-'));
   const value = async (expression) => {
@@ -160,6 +168,8 @@ async function main() {
     // is switched off here, and the clock is set from the video's time instead, each new second.
     await inPanel('window.setInterval = () => 0');
     const to = Math.min(Number(values.to ?? duration), duration);
+    const script = inExcerpt(allFlags, from, to);
+    if (!script.flags.length) throw new Error(`no flag appears between ${from} and ${to} s about words spoken in it`);
     const count = Math.floor((to - from) * fps);
     let shown = 0;
     let caption = null;
@@ -191,7 +201,7 @@ async function main() {
     const mp4 = join(values.out, `${values.name}.mp4`);
     // Every frame a keyframe (keyint=1), so a seek to any time is instant; no audio stream (-an).
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(frames, 'f%05d.png'),
-      '-an', '-vf', 'scale=1120:-2', '-c:v', 'libx264', '-preset', 'slow', '-crf', '32', '-x264-params', 'keyint=1:min-keyint=1:scenecut=0',
+      '-an', '-vf', 'scale=1120:-2', '-c:v', 'libx264', '-preset', 'slow', '-crf', String(Number(values.crf)), '-x264-params', 'keyint=1:min-keyint=1:scenecut=0',
       '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-map_metadata', '-1', mp4]);
     const poster = join(values.out, `${values.name}-poster.png`);
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(frames, `f${String(count - 1).padStart(5, '0')}.png`), poster]);
