@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONFIDENCE_FLOOR, createAnalyser } from './analyser.js';
 import { createCallBudget } from './review.js';
-import { VERIFIER_PROMPT, createVerifier, decide, verifierSettings } from './verifier.js';
+import { REASON_WORDS, VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT, createVerifier, decide, fitReason, verifierSettings } from './verifier.js';
 import { VERIFIER_PROMPT as EVAL_PROMPT } from './eval/verify-candidates.js';
 
 const FLAG = { id: 1, quote: 'Either we build it or the town dies.', fallacy: 'false dilemma', explanation: 'Only two options.', confidence: 0.62 };
@@ -135,5 +135,36 @@ test('with the verifier unavailable, a flag at 0.7 or above is still shown as "L
   a.addCommitted('Either we build it or the town dies. Everyone I know hates it.');
   await settle();
   assert.deepEqual(shown.map((f) => [f.fallacy, f.label, f.explanation]), [['hasty generalisation', 'less', 'Own words.']]);
+  a.close();
+});
+
+// Reasons replace the analyser's explanation on screen, so they are never cut mid-sentence (the live run of
+// 20 November 2026 showed notes ending "...time period or source, though").
+const verifyWith = (reason) => createVerifier({ model: 'claude-sonnet-5-5', log: () => {},
+  client: { messages: { stream: () => ({ abort() {}, finalMessage: async () => answer('genuine', reason) }) } } });
+
+test('the verifier is asked for one complete sentence of 25 words or fewer, and one that fits is kept whole', async () => {
+  for (const prompt of [VERIFIER_PROMPT, VERIFIER_KINDS_PROMPT]) assert.match(prompt, /- reason: one complete sentence of 25 words or fewer, ending with a full stop, for the person listening/);
+  assert.equal(REASON_WORDS, 25);
+  const exactly25 = 'The speaker offers only two outcomes, closing the street now or losing it, and leaves out every other option that the council could try first.';
+  assert.equal(exactly25.split(' ').length, 25);
+  assert.equal((await verifyWith(exactly25)(FLAG, 'c', 'u')).reason, exactly25);
+});
+
+test('a reason that is too long is kept up to its last full sentence that fits', async () => {
+  const long = 'The speaker offers only two outcomes. Closing the street now or watching it die are presented as the only choices, with nothing else in between at all, though';
+  assert.equal((await verifyWith(long)(FLAG, 'c', 'u')).reason, 'The speaker offers only two outcomes.');
+  assert.equal(fitReason('Short one. Second short one! Then a third sentence that runs on and on well past the limit of twenty-five words that the note allows on screen.'), 'Short one. Second short one!');
+  assert.equal(fitReason('He says “close it now.” Then he goes on for a very long time about many other things that are not part of this point at all, though'), 'He says “close it now.”');
+});
+
+test('with no full sentence that fits, the analyser\'s own explanation is shown', async () => {
+  const runOn = 'The speaker gives a 300% rise in parking fines as a sign of something bad but with no starting amount time period or source though it may be';
+  const result = await verifyWith(runOn)(FLAG, 'c', 'u');
+  assert.deepEqual(result, { verdict: 'genuine', reason: '' });
+  const { a, shown } = analyserWith([[{ ...FLAG }]], { check: async (flag) => decide(flag, result) });
+  a.addCommitted('Either we build it or the town dies.');
+  await settle();
+  assert.deepEqual(shown.map((f) => [f.label, f.explanation]), [['fairly', 'Only two options.']]);
   a.close();
 });

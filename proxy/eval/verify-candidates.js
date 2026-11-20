@@ -29,7 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import { ALL_NAMES, familyOf } from '../fallacies.js';
-import { VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT } from '../verifier.js';
+import { VERIFIER_KINDS_PROMPT, VERIFIER_PROMPT, fitReason } from '../verifier.js';
 import { SAME_QUOTE_OVERLAP, normaliseQuote, wordOverlap } from '../analyser.js';
 import { EFFORTS, VERDICTS, apiErrorMessage } from './judge-sample.js';
 import { PRICES, assertOutsideRepo, costUsd, createBudget, parseArgs } from './money.js';
@@ -99,7 +99,7 @@ export async function verify(item, { client, model, effort = 'low', now = () => 
   const ms = now() - started;
   const out = response.stop_reason === 'end_turn' ? response.parsed_output : null;
   const verdict = VERDICTS.includes(out?.verdict) ? out.verdict : null;
-  const reason = typeof out?.reason === 'string' ? out.reason.split(/\s+/).slice(0, 25).join(' ') : '';
+  const reason = fitReason(out?.reason); // as the live verifier shows it
   return { verdict, reason, usage: response.usage, ms };
 }
 
