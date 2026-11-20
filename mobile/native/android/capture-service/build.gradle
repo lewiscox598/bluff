@@ -1,0 +1,17 @@
+// The Android capture service (task P4-15), NOT YET BUILT: it needs the Android SDK. Linked into the app only
+// when prebuild runs with BLUFF_ANDROID_CAPTURE=on (plugins/with-android-capture.cjs).
+plugins {
+  id 'com.android.library'
+  id 'org.jetbrains.kotlin.android'
+}
+
+android {
+  namespace 'com.lewiscox.bluff.capture.service'
+  compileSdk rootProject.ext.compileSdkVersion
+  defaultConfig { minSdk 29 } // AudioPlaybackCapture is Android 10 (API 29) and later
+}
+
+dependencies {
+  implementation project(':bluff-capture-core')
+  implementation 'com.squareup.okhttp3:okhttp' // the version React Native already uses
+}

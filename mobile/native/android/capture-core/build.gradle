@@ -1,0 +1,17 @@
+// The Android capture's core (task P4-15): plain Java, so its JUnit tests run on the JVM.
+//   ./gradlew :bluff-capture-core:test
+// Linked into the app only when prebuild runs with BLUFF_ANDROID_CAPTURE=on (plugins/with-android-capture.cjs).
+plugins { id 'java-library' }
+
+java {
+  sourceCompatibility = JavaVersion.VERSION_17
+  targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+}
+
+test {
+  systemProperty 'bluff.fixtures', file('../../ios/BluffCaptureCore/Tests/BluffCaptureCoreTests/Fixtures').absolutePath
+}

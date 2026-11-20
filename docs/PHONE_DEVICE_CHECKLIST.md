@@ -103,4 +103,65 @@ Send bluff-d3 the results, one line per check number.
 
 ## Android (P4-15)
 
-Added with task P4-15, below.
+### Where it stands (20 November 2026)
+
+- Android capture uses playback capture (`AudioPlaybackCaptureConfiguration` with `MediaProjection`) in a foreground service of type mediaProjection. It is behind `BLUFF_ANDROID_CAPTURE` (off).
+- Its core is tested tonight on the Mac's Java 17: conversion to the API's 16 kHz audio, byte for byte as the extension; 100 ms frames; the connection; and a memory budget.
+- The service itself has never compiled. It needs the Android SDK, which waits for your yes to Google's licence (step 1).
+
+### Step 1: install the Android SDK (your yes to Google's licence)
+
+This downloads about 320 MB from Google (dl.google.com) and takes about 1.5 GB once unpacked. The first Gradle build then fetches its own tools, about 1 to 2 GB more. Check you have at least 8 GB free first:
+
+```
+df -h ~
+```
+
+1. Download Google's command-line tools (155 MB) into the usual SDK folder:
+
+   ```
+   mkdir -p ~/Library/Android/sdk/cmdline-tools && cd ~/Library/Android/sdk/cmdline-tools && curl -LO https://dl.google.com/android/repository/commandlinetools-mac_arm64-16111833_latest.zip && unzip -q commandlinetools-mac_arm64-16111833_latest.zip && mv cmdline-tools latest && rm commandlinetools-mac_arm64-16111833_latest.zip
+   ```
+
+2. Read Google's SDK licences. Accept them only if you agree: type `y` at each one.
+
+   ```
+   JAVA_HOME=/opt/homebrew/opt/openjdk@17 ~/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+   ```
+
+3. Install the three pieces this app's React Native needs: platform-tools (17 MB), Android 37 (67 MB) and build-tools 37.0.0 (82 MB). No emulator and no system images.
+
+   ```
+   JAVA_HOME=/opt/homebrew/opt/openjdk@17 ~/Library/Android/sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+   ```
+
+4. Tell bluff-d3 "Android SDK is in". The builder then runs `./gradlew assembleDebug` and the JUnit tests, and makes the test build.
+
+### Step 2: put the test build on your Android phone
+
+1. On the phone, open **Settings, About phone** and tap **Build number** seven times to turn on Developer options.
+2. Open **Settings, System, Developer options** and turn on **USB debugging**.
+3. Plug the phone into the Mac. On the phone, tap **Allow** for USB debugging.
+4. Install the build the builder names. For example:
+
+   ```
+   ~/Library/Android/sdk/platform-tools/adb install -r ~/Desktop/bluff/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+5. Also note the phone's Android version (**Settings, About phone, Android version**) and send it to bluff-d3. From Android 15 QPR1, capture stops when the screen locks.
+
+### Step 3: the capture checks
+
+Do these with the phone **on silent and the volume down**. Use a video you don't mind Bluff hearing. Sign in and accept the notice first.
+
+| # | Check | What should happen |
+|---|---|---|
+| 1 | Press **Start capture** in Bluff. | Android's own dialog asks to share or record. Choose the option to share audio and accept. A "Bluff is listening to your phone's sound" notification appears with **Stop**. |
+| 2 | Open **YouTube**, play a talk or debate for 2 minutes, then go back to Bluff. | Notes appear for any weak steps. **YouTube can refuse playback capture. If no notes come from YouTube, try the same talk in Chrome, and write down both results: this decides go or no-go (PHASE4_PLAN.md).** |
+| 3 | During capture, have someone **call you**. Answer, talk briefly, hang up. | Call audio is not capture-able by apps, so no notes come from the call. Note whether capture carried on after it. |
+| 4 | During capture, **lock the screen** for 30 seconds, then unlock. | On Android 15 QPR1 or later it stops; earlier it may carry on. Note which. |
+| 5 | Capture for **15 minutes** with the screen on. Note the battery percentage before and after. | Expect a few percent. Note the figures. |
+| 6 | **End the capture**, once with the notification's **Stop** and once with Bluff's **Stop**. | Both stop it, the notification goes, and Bluff says it stopped. |
+| 7 | Start again. | Android asks for consent again (each start needs it). |
+
+Send bluff-d3 the results, one line per check number.

@@ -39,3 +39,11 @@ xcodebuild test -scheme BluffCaptureCore -destination 'platform=iOS Simulator,na
 ```
 
 `npm test` checks the prebuild output with the flag off and on. Lewis's device steps are in docs/PHONE_DEVICE_CHECKLIST.md.
+
+## Android playback capture (task P4-15, behind a flag, off)
+
+- `native/android/capture-core/`: the resampler (src/pcm.ts in Java, byte for byte), AudioRecord's bytes to mono and the API session, with JUnit tests. Until the Android SDK is in, `npm test` runs them on JDK 17 with `offline-junit/`, a stand-in for JUnit. Afterwards, run `./gradlew :bluff-capture-core:test`.
+- `native/android/capture-service/`: the mediaProjection foreground service and OkHttp socket. Not yet compiled.
+- `plugins/with-android-capture.cjs`: with `BLUFF_ANDROID_CAPTURE=on` at prebuild, adds FOREGROUND_SERVICE_MEDIA_PROJECTION, the service and the two Gradle projects. Off, it changes nothing.
+
+Play's foreground service rules and the YouTube risk are in docs/PHONE_DEVICE_CHECKLIST.md and the P4-15 commit.
