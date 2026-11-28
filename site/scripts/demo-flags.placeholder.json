@@ -1,0 +1,17 @@
+{
+  "title": "Harbour Street bypass: public meeting",
+  "subtitle": "Placeholder page, recorded meeting",
+  "label": "Placeholder video, invented speech",
+  "captions": [
+    { "at": 0.3, "text": "Thank you, chair. I’ll keep this short." },
+    { "at": 2.4, "text": "Either we build the new bridge or this town has no future." },
+    { "at": 6.4, "text": "So they want every car off the road by next summer." },
+    { "at": 10.4, "text": "A famous chef told me the bypass is a bad idea, so that settles it." },
+    { "at": 14.6, "text": "" }
+  ],
+  "flags": [
+    { "at": 5.4, "fallacy": "false dilemma", "quote": "Either we build the new bridge or this town has no future.", "explanation": "It offers only two options when others may exist.", "confidence": 0.91 },
+    { "at": 9.4, "fallacy": "straw man", "quote": "So they want every car off the road by next summer.", "explanation": "This seems to answer a stronger position than the one under discussion.", "confidence": 0.86 },
+    { "at": 13.4, "fallacy": "appeal to authority", "quote": "A famous chef told me the bypass is a bad idea, so that settles it.", "explanation": "Fame in cooking may not be good evidence about road planning.", "confidence": 0.74 }
+  ]
+}

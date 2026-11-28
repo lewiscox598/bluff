@@ -2,6 +2,7 @@
 // a page missing or broken, a security header missing on some response, a script the CSP would block or a
 // nonce that repeats, something loaded from another origin, the tokens drifting from design/tokens.css, and
 // the landing page's fallacy list drifting from the analyser's.
+// The scroll demo showing on How it works before BLUFF_SCROLL_DEMO is switched on (task P4-04b).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
@@ -163,4 +164,20 @@ test('no page claims accuracy or lie detection, and the home page and FAQ say pl
   assert.match(text(pages.get('/').html), /It doesn't check facts or detect lies\./);
   assert.match(text(pages.get('/pricing').html), /Does Bluff check facts or detect lies\?\s+No\. Bluff doesn't check facts or detect lies\./);
   assert.match(text(pages.get('/pricing').html), /It is not a measure of how accurate Bluff is, and Bluff publishes no accuracy figure\./);
+});
+
+test('How it works shows the earlier demo while BLUFF_SCROLL_DEMO is off, and the scroll demo when it is on', async () => {
+  const off = pages.get('/how-it-works').html;
+  assert.equal(process.env.BLUFF_SCROLL_DEMO, undefined, 'off by default');
+  assert.match(off, /<video[^>]*src="\/demo\/bluff-demo\.mp4"/);
+  assert.doesNotMatch(off, /bluff-demo-scroll|class="laptop"/);
+  process.env.BLUFF_SCROLL_DEMO = 'on';
+  try {
+    const on = await (await fetch(`${site.url}/how-it-works`, { signal: AbortSignal.timeout(5000) })).text();
+    assert.match(on, /class="laptop"/);
+    assert.match(on, /\/demo\/bluff-demo-scroll\.mp4/);
+    assert.doesNotMatch(on, /src="\/demo\/bluff-demo\.mp4"/);
+  } finally {
+    delete process.env.BLUFF_SCROLL_DEMO;
+  }
 });

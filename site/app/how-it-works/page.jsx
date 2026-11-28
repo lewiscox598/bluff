@@ -1,13 +1,18 @@
-// How it works (task P4-04): the demo of a flag happening, the three steps (matching the privacy page), and
-// real examples from Hansard. The demo is made only by scripts/demo-video.js in the silent harness, from the
-// real built panel and on-page B, with invented flags and a placeholder video; it has no audio track.
+// How it works (task P4-04; the scroll demo, P4-04b): the demo of a flag happening, the three steps (matching
+// the privacy page), and real examples from Hansard. The demo is made only in the silent harness, from the
+// real built panel and on-page B, with invented flags and a placeholder video, and has no audio track. Which
+// demo shows is BLUFF_SCROLL_DEMO (lib/demo.js): off (the default), the 14-second video from
+// scripts/demo-video.js; on, scripts/record-demo.js's video inside a laptop, played by scrolling.
 // Every fact has a source comment. Which examples to show, and how they are labelled, are Lewis's judgement,
 // so they sit under a Draft block. Each example says "possible", never a verdict (task L-03).
 import { SiteFooter, SiteHeader } from '../../lib/chrome.jsx';
 import { Draft } from '../../lib/legal.jsx';
 import '../../lib/legal.css';
 import { EXAMPLES, OPL_ATTRIBUTION, OPL_URL } from './examples.js';
+import { scrollDemoOn } from '../../lib/demo.js';
+import DEMO from '../../public/demo/bluff-demo-scroll.json';
 import './how.css';
+import { ScrollDemo } from './scroll-demo.jsx';
 
 export const metadata = {
   title: 'How Bluff works',
@@ -24,11 +29,22 @@ export default function HowItWorks() {
         <h1>How Bluff works</h1>
         <p className="lead">Bluff listens to the tab you choose. When a step in the reasoning may be weak, it marks the words and writes a short note beside them. It suggests; you decide.</p>
 
-        {/* src: scripts/demo-video.js (silent harness; invented flags; placeholder video; no audio stream, test/demo.test.js) */}
-        <video className="demo-video" src="/demo/bluff-demo.mp4" poster="/demo/bluff-demo-poster.png" controls muted playsInline preload="none" width="1280" height="720" aria-describedby="demo-caption">
-          <a className="link" href="/demo/bluff-demo.mp4">Download the demo video</a>
-        </video>
-        <p className="demo-caption" id="demo-caption">A 14-second demo with no sound. On the left, a page with a placeholder video and invented speech; on the right, Bluff’s side panel. Two possible weak steps are flagged as they are spoken, and the B on the page counts them.</p>
+        {scrollDemoOn() ? (
+          <>
+            {/* src: scripts/record-demo.js (silent harness; the video is only seeked, never played; flags from
+                scripts/demo-flags.placeholder.json, invented; no audio stream, test/scroll-demo.test.js) */}
+            <ScrollDemo />
+            <p className="demo-caption" id="demo-caption">A {Math.round(DEMO.length)}-second demo with no sound. On the left, a page with a placeholder video and invented speech; on the right, Bluff’s side panel. Possible weak steps are flagged a few seconds after they are spoken, and the B on the page counts them.</p>
+          </>
+        ) : (
+          <>
+            {/* src: scripts/demo-video.js (silent harness; invented flags; placeholder video; no audio stream, test/demo.test.js) */}
+            <video className="demo-video" src="/demo/bluff-demo.mp4" poster="/demo/bluff-demo-poster.png" controls muted playsInline preload="none" width="1280" height="720" aria-describedby="demo-caption">
+              <a className="link" href="/demo/bluff-demo.mp4">Download the demo video</a>
+            </video>
+            <p className="demo-caption" id="demo-caption">A 14-second demo with no sound. On the left, a page with a placeholder video and invented speech; on the right, Bluff’s side panel. Two possible weak steps are flagged as they are spoken, and the B on the page counts them.</p>
+          </>
+        )}
 
         <section className="section" aria-labelledby="steps-heading">
           <h2 id="steps-heading">Three steps</h2>

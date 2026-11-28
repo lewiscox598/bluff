@@ -48,6 +48,10 @@ PRACTISE=on
 # The web app (task P4-09): on or off, as in infra/deploy.sh. Off, /listen answers 404.
 WEBAPP=on
 
+# The scroll demo on /how-it-works (task P4-04b): on or off. Off until Lewis's real footage is in; off, the
+# page shows the earlier 14-second demo video.
+SCROLL_DEMO=off
+
 DRY_RUN=${DRY_RUN:-}
 PACKAGE_ONLY=${PACKAGE_ONLY:-}
 STEP='starting'
@@ -210,6 +214,7 @@ az_do 'set the run settings' az webapp config appsettings set --name "$APP" --re
   "BLUFF_PRACTISE=$PRACTISE" \
   "BLUFF_API_URL=wss://bluff-api-$SUFFIX.azurewebsites.net" \
   "BLUFF_WEBAPP=$WEBAPP" \
+  "BLUFF_SCROLL_DEMO=$SCROLL_DEMO" \
   "SCM_DO_BUILD_DURING_DEPLOYMENT=false" > /dev/null
 echo "   NODE_ENV=production, telemetry off, no build on App Service, rate limits by the forwarded address; practise mode $PRACTISE"
 # Next.js's standalone server listens on PORT (App Service sets it) and HOSTNAME, which in the container is

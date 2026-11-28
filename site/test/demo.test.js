@@ -1,5 +1,6 @@
 // The selling content (task P4-04). One test per risk:
 // - the demo carrying sound, or being made some way other than the silent harness;
+// - the scroll demo showing before Lewis switches it on (BLUFF_SCROLL_DEMO, off by default);
 // - an example losing its "possible", its Hansard source, or the licence's attribution;
 // - a fact on the new pages with no source comment, or a claim to check facts or be accurate (task L-04).
 import assert from 'node:assert/strict';
@@ -16,20 +17,29 @@ function trackKinds(bytes) {
   return kinds;
 }
 
-test('the demo video has a picture track and no sound track; it is made only by the silent harness', () => {
+test('both demo videos have a picture track and no sound track; each is made only by the silent harness', () => {
   assert.deepEqual(trackKinds(Buffer.from('....hdlr\0\0\0\0\0\0\0\0soun....')), ['soun'], 'the check reads a sound track');
-  const kinds = trackKinds(read('../public/demo/bluff-demo.mp4'));
-  assert.ok(kinds.includes('vide'), 'a picture track');
-  assert.ok(!kinds.includes('soun'), `no sound track (${kinds})`);
-  const poster = read('../public/demo/bluff-demo-poster.png');
-  assert.equal(poster.toString('latin1', 1, 4), 'PNG');
-  const script = read('../scripts/demo-video.js').toString();
+  for (const [video, poster] of [['bluff-demo.mp4', 'bluff-demo-poster.png'], ['bluff-demo-scroll.mp4', 'bluff-demo-scroll-poster.png']]) {
+    const kinds = trackKinds(read(`../public/demo/${video}`));
+    assert.ok(kinds.includes('vide'), `${video}: a picture track`);
+    assert.ok(!kinds.includes('soun'), `${video}: no sound track (${kinds})`);
+    assert.equal(read(`../public/demo/${poster}`).toString('latin1', 1, 4), 'PNG');
+  }
+  const earlier = read('../scripts/demo-video.js').toString();
+  assert.match(earlier, /import \{ openBrowser \} from '\.\/browser\.js'/, 'the harness with --mute-audio and the pmset watchdog');
+  assert.match(earlier, /'-an'/, 'ffmpeg is told to write no audio');
+  assert.doesNotMatch(earlier, /<video[^>]*\ssrc=|<audio|AudioContext|getUserMedia|setVolume|osascript/, 'no media, no microphone, no volume');
+  const script = read('../scripts/record-demo.js').toString();
   assert.match(script, /import \{ openBrowser \} from '\.\/browser\.js'/, 'the harness with --mute-audio and the pmset watchdog');
   assert.match(script, /'-an'/, 'ffmpeg is told to write no audio');
-  assert.doesNotMatch(script, /<video[^>]*\ssrc=|<audio|AudioContext|getUserMedia|setVolume|osascript/, 'no media, no microphone, no volume');
+  assert.doesNotMatch(script.replace(/^\s*\/\/.*$/gm, ''), /\.play\(|autoplay|<audio|AudioContext|getUserMedia|setVolume|osascript/, 'the video is never played; no microphone, no volume');
+  assert.match(script, /<video id="v" src="video" muted /, 'the recorded page\'s video is muted');
   const page = read('../app/how-it-works/page.jsx').toString();
   assert.match(page, /<video [^>]*src="\/demo\/bluff-demo\.mp4"[^>]* muted /);
   assert.doesNotMatch(page, /autoPlay/i, 'the demo plays only when asked');
+  const component = read('../app/how-it-works/scroll-demo.jsx').toString();
+  assert.match(component, /src="\/demo\/bluff-demo-scroll\.mp4"[\s\S]*?\n\s+muted\n/);
+  assert.doesNotMatch(component, /autoPlay/i, 'the demo plays only when scrolled or asked');
 });
 
 test('each example is "possible", quoted from Hansard with its source, under the Open Parliament Licence', () => {
