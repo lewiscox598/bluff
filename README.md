@@ -1,51 +1,134 @@
 # Bluff
 
-Bluff is a working name. This is the Stage 1 proof of concept: a Chrome extension and a local proxy that flag possible logical fallacies in the audio of the current tab. For now, clicking the extension's toolbar button captures the current tab and plays it back, with ON on the badge, and streams it to the proxy as 16 kHz mono PCM16. Clicking again stops. The proxy logs how the frames arrive, relays them to ElevenLabs Scribe realtime (`scribe_v2_realtime`, VAD commits) and logs the partial and committed transcript with timestamps. Each sentence feeds the fallacy analyser (Claude Haiku, `claude-haiku-5-5`) as soon as it ends in the partial transcript, at most once every 4 seconds, and its flags are logged and sent back to the extension, which shows them as callouts over the tab's video player (or the top right of the page if there is no video). Stopping capture clears them. The proxy never writes audio to disk and never logs a key. Scribe realtime is billed for every second of audio sent, silence included.
+Bluff listens to a debate, an interview or a video and points out possible logical fallacies within seconds. It is a Chrome extension, with a web app and phone apps on the way. Each note says "possible", never a verdict: it marks the words, names the fallacy and gives one plain reason. Bluff does not check facts or detect lies.
 
-## Run the API locally
+![The on-page B opened on a note: the quote, a possible false dilemma, a plain explanation, the point at its strongest and a question to ask](docs/readme/on-page-b.png)
 
-Since Phase 3 task 5 the proxy is the Bluff API, and it needs the database and the test pass, which live in Azure. Start it with `bash infra/api-local.sh`, signed in to Azure, from the repo root.
-- **Secrets.** It reads the test pass and the database password from Key Vault into the API's own environment, and the two vendor keys from `.env`.
-- **What it accepts.** It listens on 127.0.0.1:8787 and accepts only the Bluff extension (its fixed ID), and only after the extension sends the test pass as its first message and the test user's subscription is active. Refusals close the connection with a reason, which shows on the badge's tooltip.
-- **Logs.** They hold no transcript or quote text. For local debugging only, `BLUFF_DEBUG_TRANSCRIPTS=1 bash infra/api-local.sh` turns the Phase 2 text logging back on. The soak summary needs this mode, because it reads the flag lines.
-- **Scribe sessions.** If ElevenLabs closes the session while the extension is connected, the API opens a new session without dropping the extension. After three sessions in a row that fail to start, it closes the extension's socket.
+*The on-page B, opened on a note. The video and the speech are invented placeholders.*
 
-Run the offline tests with `npm test` in `proxy/`. They are silent and make no network calls. The live database tests run through `bash infra/db.sh test bluff_test` (see `infra/README.md`).
+![The side panel listing two possible fallacies beside a placeholder video](design/store/screenshot-1280x800-light.png)
 
-The live analyser check makes two paid calls to Claude Haiku (about a tenth of a cent): `node --env-file=../.env check-analyser.live.js`.
+*The side panel keeps every note from the session.*
 
-## Soak run (task 8)
+![The Bluff website's home page](docs/readme/site-home.jpg)
 
-Lewis does not need the terminal. Claude Code starts the proxy for him, with its log written to a timestamped file in `~/bluff-soak-logs` (outside the repo; the log holds transcripts, so delete it once it has been reviewed), and prints the summary afterwards.
+*The website.*
 
-What Lewis does:
+## How it works
 
-1. Mute the Mac.
-2. Reload Bluff in `chrome://extensions`, so it is the latest version.
-3. Once Claude Code says the proxy is running, open a live YouTube stream and click Bluff.
-4. After at least 10 minutes, click Bluff again to stop, and tell Claude Code. It stops the proxy and prints the summary.
-
-For reference, the commands it runs. Start:
+1. **Audio.** The extension captures the sound of the tab you choose. The tab stays audible.
+2. **Transcript.** The audio streams to the Bluff API, which sends it to ElevenLabs Scribe for a live transcript.
+3. **Analyser.** Every few seconds, Claude Haiku reads the last 30 seconds or so of transcript and looks for 12 well-known fallacies. It only keeps a note when it is fairly sure.
+4. **Note.** The note goes back to the browser. The on-page B shows a count, and the side panel lists each note with its quote and reason.
 
 ```
-cd ~/Desktop/bluff/proxy && mkdir -p ~/bluff-soak-logs && L=~/bluff-soak-logs/soak-$(date +%Y%m%d-%H%M%S).log && echo "Logging to $L" && node --env-file=../.env server.js > "$L" 2>&1
+tab audio -> extension -> Bluff API -> live transcript -> analyser -> note on the page
 ```
 
-Summary of the newest log (audio continuity, connections, Scribe reconnects, analyser failures and blind time, flags, retractions and latency):
+The API holds the keys, so the extension never sees them. Bluff's servers do not store audio or transcripts.
+
+The fallacies, with what counts and what does not, are defined in [docs/FALLACIES.md](docs/FALLACIES.md). The analyser builds its prompt from that file.
+
+## What is in each folder
+
+| Folder | What it holds |
+|---|---|
+| [extension/](extension/) | The Chrome extension (Manifest V3, plain JavaScript): tab capture, the side panel and the on-page B. |
+| [proxy/](proxy/) | The Bluff API (Node): sign-in checks, the transcript relay, the analyser, usage limits and billing. Most of the tests live here. |
+| [site/](site/) | The website (Next.js): home, pricing, sign-up, account, install guide, privacy and terms, and the web app's listening page. |
+| [mobile/](mobile/) | The phone app (React Native with Expo, TypeScript): sign-in and listening by microphone. |
+| [infra/](infra/) | Scripts that set up, deploy and check the hosted service. |
+| [design/](design/) | Design tokens, the brief, the mockups, the brand prototype and the Web Store graphics. |
+| [docs/](docs/) | Plans, the fallacy definitions, design notes and draft legal documents. |
+
+The root also holds [HANDOFF.md](HANDOFF.md) (the original brief), [WORKFLOW.md](WORKFLOW.md) (how the build sessions work together), [DECISIONS.md](DECISIONS.md) (every decision with its date) and [TOOLS.md](TOOLS.md).
+
+## Run it locally
+
+You need Node 20.9 or later, and Chrome.
+
+### Run the tests
+
+The tests are offline and silent. They need no keys.
 
 ```
-cd ~/Desktop/bluff/proxy && node soak-summary.js "$(ls -t ~/bluff-soak-logs/*.log | head -1)"
+cd proxy
+npm install
+npm test
 ```
 
-## Fallacy definitions
+```
+cd site
+npm install
+npm test
+```
 
-`docs/FALLACIES.md` defines the 12 fallacies Bluff can flag, with conditions, lookalikes that must not be flagged, and sources. The analyser builds its prompt from that file, so edit the definitions there.
+```
+cd mobile
+npm install
+npm test
+```
 
-## Load the extension
+### Run the website
+
+```
+cd site
+npm install
+npm run dev
+```
+
+Then open http://127.0.0.1:3000 in your browser.
+
+### Load the extension
 
 1. Open `chrome://extensions` and turn on Developer mode.
 2. Choose Load unpacked and select the `extension` folder.
+3. Click Bluff's icon on a tab with a video. The side panel opens.
 
-## Keys
+To listen, the extension needs a Bluff account or a development test pass, and an API to talk to.
 
-Copy `.env.example` to `.env` at the repo root and fill it in. `.env` is ignored by git. Never commit it.
+### Run the API
+
+The API needs two keys and a PostgreSQL database. Copy the example file and add your Anthropic and ElevenLabs keys:
+
+```
+cp .env.example .env
+```
+
+`.env` is ignored by git. Never commit it.
+
+The API also needs these settings in its environment: `PGHOST` and `PGDATABASE` for a PostgreSQL database (over TLS) with the migrations in [proxy/db/migrations](proxy/db/migrations) applied, `BLUFF_APP_DB_PASSWORD` for its `bluff_app` role, and `BLUFF_TEST_PASS` for a development test pass. The full list is at the top of [proxy/server.js](proxy/server.js). Then start it:
+
+```
+cd proxy
+npm start
+```
+
+It listens on 127.0.0.1:8787. In the extension's options page, paste the test pass and switch on "Use the API on this Mac".
+
+For the project's own set-up, `bash infra/api-local.sh` reads these settings from the cloud and starts the API. See [infra/README.md](infra/README.md).
+
+## Project status
+
+Bluff is not launched yet. Payments run in Stripe test mode only.
+
+**Working now**
+
+- The extension, with the side panel and the on-page B. It is loaded unpacked for now.
+- The API, with email and password sign-in, usage limits and account deletion.
+- The website, including sign-up, account and billing pages.
+- Each note can also show the point at its strongest and a question to ask.
+- Beside the fallacies, notes on question dodging, claims or numbers given with no reason, loaded words and slogans.
+
+**Built, behind a switch**
+
+- The web app, which listens to a shared tab or the microphone, and practise mode, which gives notes on your own speech. Both are on for testing only.
+- More kinds of note, such as pressure tactics, and an argument map. Each stays off until it is measured.
+- Android playback capture and iPhone screen-capture audio in the phone app.
+
+**Not done yet**
+
+- The Chrome Web Store listing and the phone store submissions.
+- Its own domain.
+- Launch pricing, and the legal review of the draft privacy policy and terms.
+- Removing the development test pass before launch.
