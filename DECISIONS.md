@@ -4,10 +4,12 @@ Kept by the orchestrator.
 
 ## Sessions
 
-- Orchestrator: bluff-d3 [eeaf9b] since the restart on 2026-11-07 (was bluff-50 [1fabd4])
-- Builder: bluff-80 [4f9158] since the restart on 2026-11-07 (was bluff-3d [568055])
+- Orchestrator: bluff-17 [4f862d] since 2026-11-28 (was bluff-d3 [eeaf9b] from 2026-11-07, and bluff-50 [1fabd4] before that)
+- Builder: bluff-ab [48f3a9] since 2026-11-28 (was bluff-80 [4f9158] from 2026-11-07, and bluff-3d [568055] before that)
 
 ## Lewis's decisions
+
+- 2026-11-28: The repo goes to GitHub as a public repository, https://github.com/lewiscox598/bluff, with a README that is easy to follow and has screenshots. Lewis accepted public knowing it also publishes the design/research screenshots of other products (HANDOFF.md said internal only) and the contents of DECISIONS.md. Before the push, the orchestrator scanned every blob on all three branches: no keys, tokens, private keys, passwords or real IP addresses. Two personal emails were found (the commit author email on all commits, and a sign-up email in DECISIONS.md history), Lewis chose to keep the history as it is: both emails stay readable, commit IDs are unchanged, and he adds and verifies the commit email on his GitHub account so the commits count on his profile.
 
 - 2026-11-19: Phone payments (P4-13): Android first and sign-in only, with the subscription on the website, no Play billing and no buy links (plain "go to our website" text allowed). iPhone later, with Apple in-app purchase beside the web plan, unless the CMA's steering decision lands first. The Play and Apple developer accounts are a last step before going live, after the app is built. Accepted consequence: Play's 12-tester, 14-day closed test then delays the Android launch by at least 14 days.
 - 2026-11-19: The site demo is not good enough. It should play inside a laptop, driven by scrolling (inspiration: geckorobotics.com), as close to real footage as possible: the real extension in real Chrome, on a properly licensed video, recorded silently.
