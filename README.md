@@ -18,11 +18,12 @@ Bluff listens to a debate, an interview or a video and points out possible logic
 
 1. **Audio.** The extension captures the sound of the tab you choose. The tab stays audible.
 2. **Transcript.** The audio streams to the Bluff API, which sends it to ElevenLabs Scribe for a live transcript.
-3. **Analyser.** Every few seconds, Claude Haiku reads the last 30 seconds or so of transcript and looks for 12 well-known fallacies. It only keeps a note when it is fairly sure.
-4. **Note.** The note goes back to the browser. The on-page B shows a count, and the side panel lists each note with its quote and reason.
+3. **Analyser.** Every few seconds, Claude Haiku reads the last 30 seconds or so of transcript. It looks for 12 well-known fallacies, plus the other kinds of note that are switched on, and suggests possible notes.
+4. **Check.** Claude Sonnet checks each suggestion. It drops the weak ones and marks the rest "Fairly sure" or "Less sure".
+5. **Note.** The note goes back to the browser. The on-page B shows a count, and the side panel lists each note with its quote and reason.
 
 ```
-tab audio -> extension -> Bluff API -> live transcript -> analyser -> note on the page
+tab audio -> extension -> Bluff API -> live transcript -> analyser -> check -> note on the page
 ```
 
 The API holds the keys, so the extension never sees them. Bluff's servers do not store audio or transcripts.
@@ -124,10 +125,10 @@ Bluff is not launched yet. Payments run in Stripe test mode only.
 
 - The web app, which listens to a shared tab or the microphone, and practise mode, which gives notes on your own speech. Both are on for testing only.
 - More kinds of note, such as pressure tactics, and an argument map. Each stays off until it is measured.
-- Android playback capture and iPhone screen-capture audio in the phone app.
 
 **Not done yet**
 
+- Phone capture of other apps' sound (Android playback capture and iPhone screen-capture audio). The core is tested, but the capture itself is not yet built on a phone.
 - The Chrome Web Store listing and the phone store submissions.
 - Its own domain.
 - Launch pricing, and the legal review of the draft privacy policy and terms.
