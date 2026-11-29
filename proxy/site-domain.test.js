@@ -113,6 +113,7 @@ test('with the records right, it adds both names, makes and binds both certifica
   assert.match(r.called, /hostname add --webapp-name bluff-site-97d22f --resource-group rg-bluff --hostname callbluff\.app/);
   assert.match(r.called, /ssl bind --name bluff-site-97d22f --resource-group rg-bluff --certificate-thumbprint THUMB123 --ssl-type SNI --hostname www\.callbluff\.app/);
   assert.doesNotMatch(r.called, /ssl create/, 'an existing certificate is reused');
+  assert.match(r.called, /ssl list --resource-group rg-bluff --query \[\?canonicalName=='callbluff\.app' \|\| name=='callbluff\.app'\]\.thumbprint \| \[0\]/, 'found by canonicalName or name, as az 2.91 lists it');
   assert.match(r.called, /curl -fsS --max-time 15 https:\/\/www\.callbluff\.app\/healthz/);
   assert.match(r.stdout, /Done: the site answers on https:\/\/callbluff\.app/);
 });

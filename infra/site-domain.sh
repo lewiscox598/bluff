@@ -121,11 +121,13 @@ done
 
 # --- 3. Managed certificates, bound by SNI ----------------------------------------------------------------
 echo '== 3. Certificates (free, managed by App Service; DigiCert can take a few minutes for each)'
+# On az 2.91 a managed certificate's subjectName and hostNames are null in ssl list; its canonicalName and name
+# are the host, so those find it (and an existing one is reused, never made twice).
 for host in $HOSTS; do
-  thumb=$(az_do "find the certificate for $host" az webapp config ssl list --resource-group "$RESOURCE_GROUP" --query "[?subjectName=='$host'].thumbprint | [0]" --output tsv)
+  thumb=$(az_do "find the certificate for $host" az webapp config ssl list --resource-group "$RESOURCE_GROUP" --query "[?canonicalName=='$host' || name=='$host'].thumbprint | [0]" --output tsv)
   if [ -n "$DRY_RUN" ] || [ -z "$thumb" ]; then
     az_do "create the managed certificate for $host" az webapp config ssl create --resource-group "$RESOURCE_GROUP" --name "$APP" --hostname "$host" --output none >/dev/null
-    thumb=$(az_do "read the new certificate's thumbprint for $host" az webapp config ssl list --resource-group "$RESOURCE_GROUP" --query "[?subjectName=='$host'].thumbprint | [0]" --output tsv)
+    thumb=$(az_do "read the new certificate's thumbprint for $host" az webapp config ssl list --resource-group "$RESOURCE_GROUP" --query "[?canonicalName=='$host' || name=='$host'].thumbprint | [0]" --output tsv)
     need '[ -n "$thumb" ]' "The certificate for $host was created but no thumbprint was found." "a thumbprint for $host"
     echo "   certificate for $host created"
   else
