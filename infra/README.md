@@ -341,6 +341,24 @@ bash infra/deploy-site.sh
 
 It checks first and changes nothing if a Step 8 script has not run; its STOP line says which one. It builds the site on the Mac, uploads it, and checks the live pages. A dry run (`DRY_RUN=1 bash infra/deploy-site.sh <subscription ID>`) prints every call and changes nothing. After your first real sign-in, the site's log shows `auth: token exchange ok`, or `auth: token exchange failed (<code>)` with the reason.
 
+## Step 10: the site on callbluff.app (run by the orchestrator, no cost; task P4-06)
+
+1. Print the DNS records (read-only):
+
+```
+bash infra/domain-records.sh
+```
+
+2. Lewis adds the 4 records it prints in Cloudflare (callbluff.app > DNS > Records), each with **Proxy status: DNS only (grey cloud)**. Proxied records stop the free certificate being issued and renewed. They don't touch Email Routing's MX, SPF or DKIM records.
+
+3. Once the records show in public DNS (usually minutes), add the domain and its certificates:
+
+```
+bash infra/site-domain.sh
+```
+
+It checks the 4 records first and changes nothing if one is missing or proxied; its STOP line says which. Then it adds callbluff.app and www.callbluff.app to the site app, creates a free managed certificate for each, binds them by SNI, and checks both answer /healthz. Safe to re-run. A dry run (`DRY_RUN=1 bash infra/site-domain.sh <subscription ID>`) prints every call and changes nothing. The site's own links switch to the domain in P4-07; the API stays where it is.
+
 ## When someone deletes their account (by hand, within a month)
 
 The site deletes everything Bluff holds at once. The sign-in account (the email address and password, kept by Microsoft) is removed by you:
