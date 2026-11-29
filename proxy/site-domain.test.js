@@ -44,7 +44,7 @@ const AZ_READS = {
   "*'--query state'*": 'echo Running',
   "*'--query httpsOnly'*": 'echo true',
   "*'--query customDomainVerificationId'*": `echo ${VERIFY}`,
-  "*'--query inboundIpAddress'*": `echo ${IP}`,
+  "*'resource show'*'--resource-type Microsoft.Web/sites --query properties.inboundIpAddress'*": `echo ${IP}`,
   "*'--query defaultHostName'*": `echo ${HOST}`,
 };
 const DNS_GOOD = {
@@ -76,6 +76,7 @@ test('the dry runs call nothing and print every step', () => {
 test('the records are the 4 App Service needs, each DNS only, and none clashes with Email Routing', () => {
   const r = run(RECORDS, { az: AZ_READS, dig: DNS_GOOD });
   assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.called, /az resource show --name bluff-site-97d22f --resource-group rg-bluff --resource-type Microsoft\.Web\/sites --query properties\.inboundIpAddress/, 'the inbound IP from the resource properties');
   const rows = r.stdout.split('\n').filter((l) => /^(A|AAAA|TXT|CNAME|MX|CAA) /.test(l));
   assert.deepEqual(rows.map((l) => l.split(/\s+/).slice(0, 3).join(' ')), [`A @ ${IP}`, `TXT asuid ${VERIFY}`, `CNAME www ${HOST}`, `TXT asuid.www ${VERIFY}`]);
   for (const row of rows) assert.match(row, /DNS only \(grey cloud\)$/, row);

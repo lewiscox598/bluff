@@ -90,7 +90,8 @@ need '[ "$state" = Running ]' "The site app $APP is not running ($state). Nothin
 https_only=$(az_do 'read HTTPS only' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query httpsOnly --output tsv)
 need '[ "$https_only" = true ]' "$APP is not HTTPS only. Nothing was changed." "$APP is HTTPS only"
 verification=$(az_do 'read the verification ID' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query customDomainVerificationId --output tsv)
-inbound=$(az_do 'read the inbound IP address' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query inboundIpAddress --output tsv)
+# az webapp show gives no inboundIpAddress on az 2.91; the site's resource properties do.
+inbound=$(az_do 'read the inbound IP address' az resource show --name "$APP" --resource-group "$RESOURCE_GROUP" --resource-type Microsoft.Web/sites --query properties.inboundIpAddress --output tsv)
 default_host=$(az_do 'read the default host name' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query defaultHostName --output tsv)
 
 STEP='1. check the DNS records'

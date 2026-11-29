@@ -71,7 +71,8 @@ SUFFIX=$(printf '%s' "$sub_id" | { shasum 2>/dev/null || sha1sum; } | cut -c1-6)
 APP="bluff-site-$SUFFIX"
 
 verification=$(az_do 'read the verification ID' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query customDomainVerificationId --output tsv)
-inbound=$(az_do 'read the inbound IP address' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query inboundIpAddress --output tsv)
+# az webapp show gives no inboundIpAddress on az 2.91; the site's resource properties do.
+inbound=$(az_do 'read the inbound IP address' az resource show --name "$APP" --resource-group "$RESOURCE_GROUP" --resource-type Microsoft.Web/sites --query properties.inboundIpAddress --output tsv)
 default_host=$(az_do 'read the default host name' az webapp show --name "$APP" --resource-group "$RESOURCE_GROUP" --query defaultHostName --output tsv)
 if [ -z "$DRY_RUN" ]; then
   [ -n "$verification" ] && [ -n "$inbound" ] && [ -n "$default_host" ] || stop "The app $APP did not give its verification ID, inbound IP and host name."
