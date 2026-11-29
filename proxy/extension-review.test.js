@@ -4,12 +4,17 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import vm from 'node:vm';
 import { MAX_REVIEW_FLAGS, breakdownLine, chatHistory, chatState, groupByType, questionsLeftText, reviewPayload, suggestions } from '../extension/panel-view.js';
 import { createReviewClient } from '../extension/review-client.js';
 import { MAX_MESSAGE_BYTES } from './api.js';
 import { checkFlags } from './review.js';
 
 const read = (file) => readFileSync(new URL(`../extension/${file}`, import.meta.url), 'utf8');
+// labels.js is a classic script: run it as one, as the panel does.
+const context = vm.createContext({});
+vm.runInContext(read('labels.js'), context);
+const labels = context.BluffLabels;
 
 // A fake socket that answers like the API's review connection.
 function fakeSocket(answer) {
@@ -110,8 +115,10 @@ test('the breakdown groups by type in list order, with "Possible" headings and a
     ['straw man', [3, 1], 'Possible straw man · 2 flags'],
     ['false dilemma', [2], 'Possible false dilemma · 1 flag'],
   ]);
-  assert.equal(breakdownLine('18:40', [f(3, 'straw man'), f(2, 'false dilemma'), f(1, 'appeal to authority')]), '18:40 of listening · 3 possible fallacies of 3 types');
-  assert.equal(breakdownLine('0:42', [f(1, 'straw man')]), '0:42 of listening · 1 possible fallacy of 1 type');
+  assert.equal(breakdownLine('18:40', [f(3, 'straw man'), f(2, 'false dilemma'), f(1, 'appeal to authority')], labels), '18:40 of listening · 3 possible fallacies of 3 types');
+  assert.equal(breakdownLine('0:42', [f(1, 'straw man')], labels), '0:42 of listening · 1 possible fallacy of 1 type');
+  // Task P4-22g: once another kind is in the list, they are weak steps.
+  assert.equal(breakdownLine('9:00', [f(1, 'straw man'), { id: 2, fallacy: 'question dodging', family: 'dodging' }], labels), '9:00 of listening · 2 possible weak steps of 2 types');
   assert.deepEqual(suggestions([f(3, 'false dilemma')]), ['Why is this a false dilemma?', 'What would a fair version sound like?', 'Which flag matters most?']);
 });
 

@@ -79,10 +79,11 @@ export function groupByType(list) {
   return [...groups].map(([fallacy, flags]) => ({ fallacy, flags, heading: `Possible ${fallacy} · ${flags.length} ${flags.length === 1 ? 'flag' : 'flags'}` }));
 }
 
-// "18:40 of listening · 3 possible fallacies of 3 types"
-export function breakdownLine(listened, list) {
+// "18:40 of listening · 3 possible fallacies of 3 types", or "weak steps" once another kind is in the list.
+// labels: globalThis.BluffLabels (labels.js), the one source of that wording.
+export function breakdownLine(listened, list, labels) {
   const types = new Set(list.map((f) => f.fallacy)).size;
-  return `${listened} of listening · ${list.length} possible ${list.length === 1 ? 'fallacy' : 'fallacies'} of ${types} ${types === 1 ? 'type' : 'types'}`;
+  return `${listened} of listening · ${list.length} possible ${labels.noteNoun(list)} of ${types} ${types === 1 ? 'type' : 'types'}`;
 }
 
 // The question box: before the first question, after some, or with none left.

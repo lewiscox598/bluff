@@ -11,7 +11,7 @@
 // - Flag text is inserted as text, never as HTML.
 (() => {
   if (globalThis.bluffPageB) return; // Already injected into this page.
-  const { confidenceLabel, clock } = globalThis.BluffLabels;
+  const { confidenceLabel, clock, notRuling } = globalThis.BluffLabels;
   const { createTimeline, createReplay, hostParent } = globalThis.BluffReplay;
 
   const Z_OVERLAY = '2147483000'; // --z-overlay. The host sits outside the shadow root, so the token cannot reach it.
@@ -162,7 +162,8 @@
     const question = element('p', 'explain__question');
     for (const part of [fairHeading, fair, questionHeading, question]) part.hidden = true;
     const confidence = element('p', 'flag__confidence dropdown__confidence');
-    const note = element('p', 'note', 'A possible fallacy, not a ruling on who is right. Made by AI (Bluff).');
+    // Set for each note shown (show): a fallacy, or a possible weak step for the other kinds (P4-22g).
+    const note = element('p', 'note');
     const actions = element('div', 'dropdown__actions');
     const backButton = element('button', 'button button--primary');
     backButton.type = 'button';
@@ -173,7 +174,7 @@
 
     root.append(button, status, dropdown);
     shadow.append(root);
-    parts = { root, button, count, status, dropdown, prev, position, next, close, time, title, progress, progressBar, quote, reason, fairHeading, fair, questionHeading, question, confidence, backButton, keepButton };
+    parts = { root, button, count, status, dropdown, prev, position, next, close, time, title, progress, progressBar, quote, reason, fairHeading, fair, questionHeading, question, confidence, note, backButton, keepButton };
 
     button.addEventListener('click', () => (view ? closeView() : openView()));
     close.addEventListener('click', () => closeView());
@@ -302,6 +303,7 @@
     parts.next.setAttribute('aria-label', `Next flag, ${Math.min(n, view.index + 2)} of ${n}`);
     parts.title.replaceChildren('Possible ', element('span', 'flag__name', flag.fallacy));
     parts.quote.textContent = `“${flag.quote}”`;
+    parts.note.textContent = `${notRuling(flag)} Made by AI (Bluff).`;
     showExplanation(flag);
     const c = confidenceLabel(flag.confidence, flag.label);
     parts.confidence.replaceChildren(element('span', 'flag__marker'), c.text);

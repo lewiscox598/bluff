@@ -38,5 +38,20 @@
     return { text: `At ${clock(flag.sinceStart ?? 0)} since you started`, jump: false };
   }
 
-  globalThis.BluffLabels = { LOWER_BELOW, confidenceLabel, clock, resetDate, timeLabel };
+  // Notes of the other kinds (task P4-22; question dodging, a loaded word and so on) carry a family from the
+  // API; the twelve fallacies do not. Those notes are possible weak steps, not fallacies (task P4-22g), and
+  // this is the one place their wording lives, for the B, the panel and the shared cards.
+  const isFallacy = (flag) => !flag?.family;
+  // For one note, or for a list: a list with any other kind among its notes says "weak step".
+  const anyOther = (flagOrList) => (Array.isArray(flagOrList) ? flagOrList.some((f) => !isFallacy(f)) : !isFallacy(flagOrList));
+  function notRuling(flagOrList) {
+    return `${anyOther(flagOrList) ? 'A possible weak step' : 'A possible fallacy'}, not a ruling on who is right.`;
+  }
+  // "fallacy" or "fallacies" for a list of fallacies only; "weak step" or "weak steps" once another kind is in it.
+  function noteNoun(list, count = list.length) {
+    if (anyOther(list)) return count === 1 ? 'weak step' : 'weak steps';
+    return count === 1 ? 'fallacy' : 'fallacies';
+  }
+
+  globalThis.BluffLabels = { LOWER_BELOW, confidenceLabel, clock, resetDate, timeLabel, isFallacy, notRuling, noteNoun };
 })();

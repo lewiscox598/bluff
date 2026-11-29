@@ -17,7 +17,8 @@ export const AI_LABEL = 'Made by AI (Bluff)';
 
 export const TRANSCRIPT_NOTE = 'Automatic transcript, may contain errors.';
 
-export const FOOTER = 'Bluff suggests; it does not judge. A possible fallacy, not a ruling on who is right. Words are transcribed automatically and may be misheard.';
+// The footer, for one note or a list: "A possible weak step" when a note is of another kind (task P4-22g).
+export const footer = (labels, flagOrList) => `Bluff suggests; it does not judge. ${labels.notRuling(flagOrList)} Words are transcribed automatically and may be misheard.`;
 
 // The same wording check as proxy/wording.js (a test keeps the two equal). A reason that uses one is
 // replaced on a card by a plain line that only names the possible fallacy.
@@ -76,6 +77,7 @@ export function cardParts(flag, explanation, tab, labels, settings = SHARE_DEFAU
     source: source(tab, settings),
     link: replayable ? momentLink(tab?.url, seconds) : null,
     reason, fair, question,
+    footer: footer(labels, flag),
   };
 }
 
@@ -87,7 +89,7 @@ export function cardText(parts) {
   lines.push('', parts.reason);
   if (parts.fair) lines.push('', `At its strongest: ${parts.fair}`);
   if (parts.question) lines.push('', `A question to ask: ${parts.question}`);
-  lines.push('', `${AI_LABEL}. ${FOOTER}`);
+  lines.push('', `${AI_LABEL}. ${parts.footer}`);
   return lines.join('\n');
 }
 
@@ -96,11 +98,13 @@ export function summaryParts(flags, explanations, overallText, tab, labels, sett
   const at = (f) => (f.video?.replayable ? f.video.start : f.sinceStart ?? 0);
   const cards = flags.filter((f) => !f.hidden).sort((a, b) => at(a) - at(b))
     .map((f) => cardParts(f, explanations.get(f.id), tab, labels, settings));
-  return { cards, overall: safe(overallText) ? overallText : null, source: source(tab, settings), count: cards.length };
+  const shown = flags.filter((f) => !f.hidden);
+  return { cards, overall: safe(overallText) ? overallText : null, source: source(tab, settings), count: cards.length,
+    noun: labels.noteNoun(shown), footer: footer(labels, shown) };
 }
 
 export function summaryText(summary) {
-  const head = `Bluff’s notes${summary.source ? ` on ${summary.source}` : ''}: ${summary.count} possible fallac${summary.count === 1 ? 'y' : 'ies'}`;
+  const head = `Bluff’s notes${summary.source ? ` on ${summary.source}` : ''}: ${summary.count} possible ${summary.noun}`;
   const lines = [head];
   if (summary.overall) lines.push('', summary.overall);
   summary.cards.forEach((c, i) => {
@@ -110,7 +114,7 @@ export function summaryText(summary) {
     if (c.fair) lines.push(`At its strongest: ${c.fair}`);
     if (c.question) lines.push(`A question to ask: ${c.question}`);
   });
-  lines.push('', `${AI_LABEL}. ${FOOTER}`);
+  lines.push('', `${AI_LABEL}. ${summary.footer}`);
   return lines.join('\n');
 }
 
@@ -175,12 +179,12 @@ function cardBlocks(parts) {
 }
 
 // Paints one image from groups of blocks (one group per card), with the wordmark at the top and the footer.
-function paint(canvas, groups, heading) {
+function paint(canvas, groups, heading, footerText) {
   const g = canvas.getContext('2d');
   const width = CARD_WIDTH - PAD * 2;
   const head = [{ text: 'Bluff', font: `600 34px ${SANS}`, lineHeight: 44, color: INK }];
   if (heading) head.push({ text: heading, font: `24px ${SANS}`, lineHeight: 34, color: MUTED, before: 8 });
-  const footer = [{ text: `${AI_LABEL}. ${FOOTER}`, font: `20px ${SANS}`, lineHeight: 30, color: MUTED }];
+  const footer = [{ text: `${AI_LABEL}. ${footerText}`, font: `20px ${SANS}`, lineHeight: 30, color: MUTED }];
   const inner = width - 48 * 2; // the card's padding on both sides
   const heights = groups.map((blocks) => layout(g, blocks, inner, false) + 48 * 2);
   const total = PAD + layout(g, head, width, false) + 32 + heights.reduce((a, h) => a + h + 24, 0) + layout(g, footer, width, false) + PAD;
@@ -206,14 +210,14 @@ function paint(canvas, groups, heading) {
 }
 
 export function drawCard(canvas, parts) {
-  return paint(canvas, [cardBlocks(parts)], null);
+  return paint(canvas, [cardBlocks(parts)], null, parts.footer);
 }
 
 export function drawSummary(canvas, summary) {
-  const heading = `${summary.count} possible fallac${summary.count === 1 ? 'y' : 'ies'}${summary.source ? ` on ${summary.source}` : ''}`;
+  const heading = `${summary.count} possible ${summary.noun}${summary.source ? ` on ${summary.source}` : ''}`;
   const groups = summary.cards.map((c) => cardBlocks(c));
   if (summary.overall) groups.unshift([{ text: summary.overall, font: `26px ${SANS}`, lineHeight: 38, color: INK }]);
-  return paint(canvas, groups, heading);
+  return paint(canvas, groups, heading, summary.footer);
 }
 
 // ---- Machine-readable marking (task L-02; EU AI Act Art. 50(2)): an XMP packet in a PNG iTXt chunk, right

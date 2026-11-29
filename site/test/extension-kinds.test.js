@@ -98,3 +98,24 @@ test('with no outline (the map off) there is no map section', { skip: browserMis
   await wait(400);
   assert.equal(await value("document.getElementById('arg-map').hidden"), true);
 });
+
+// Task P4-22g: a note of another kind is a possible weak step, not a fallacy; the twelve keep their wording.
+test('the panel says "possible weak step" for a dodging note and "possible fallacy" for a straw man', { skip: browserMissing }, async () => {
+  browser.errors.length = 0;
+  const loaded = browser.page.once('Page.loadEventFired');
+  await browser.page.send('Page.navigate', { url: `${served.base}/panel.html?tab=1&scenario=flags` });
+  await loaded;
+  await wait(300);
+  assert.equal(await value("document.getElementById('flags-heading').textContent"), 'Possible fallacies', 'only the twelve so far');
+  await value(`__bluffEnd({ ...__bluffStates.flags, flags: [...__bluffStates.flags.flags, ...${JSON.stringify(KINDS)}] })`);
+  await wait(300);
+  assert.equal(await value("document.getElementById('flags-heading').textContent"), 'Possible weak steps');
+  const open = async (label) => {
+    await value(`document.querySelector('[aria-label="${label}"]').click()`);
+    await wait(300);
+    return value("document.querySelector('#flags .explain .note').firstChild.textContent");
+  };
+  assert.equal(await open('Jump to 13:20 in the video'), 'A possible weak step, not a ruling on who is right. ', 'the dodge');
+  assert.equal(await open('Jump to 12:04 in the video'), 'A possible fallacy, not a ruling on who is right. ', 'the straw man');
+  assert.deepEqual(browser.errors, []);
+});

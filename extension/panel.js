@@ -35,7 +35,7 @@ async function panelCredential() {
   return credentialFrom(local, session);
 }
 
-const { confidenceLabel, clock, resetDate, timeLabel } = globalThis.BluffLabels;
+const { confidenceLabel, clock, resetDate, timeLabel, notRuling, noteNoun } = globalThis.BluffLabels;
 const $ = (id) => document.getElementById(id);
 const VIEWS = ['signed-out', 'consent', 'ready', 'listening', 'stopped', 'refusal', 'needs-click'];
 const tabId = Number(new URLSearchParams(location.search).get('tab'));
@@ -228,7 +228,7 @@ function flagItem(flag, newest) {
   const e = explanationText(flag);
   const text = element('p', `explain__text${e.loading ? ' is-loading' : ''}`, e.text);
   text.setAttribute('aria-live', 'polite');
-  const note = element('p', 'note', 'A possible fallacy, not a ruling on who is right. ');
+  const note = element('p', 'note', `${notRuling(flag)} `);
   const hideButton = element('button', 'text-button', 'Hide this');
   hideButton.type = 'button';
   hideButton.setAttribute('aria-expanded', 'true');
@@ -285,6 +285,8 @@ function drawFlags() {
   $('flags-section').hidden = !show;
   const live = liveFlags(flags); // unsupported claims wait for the breakdown (P4-22)
   $('flags-count').textContent = countLine(live, listening);
+  // "Possible weak steps" once a note of another kind is listed (task P4-22g).
+  $('flags-heading').textContent = `Possible ${noteNoun(live, 2)}`;
   $('flags-empty').hidden = live.length > 0 || !listening;
   // The filter shows only once a note of another kind has come.
   const kinds = live.some((f) => f.family);
@@ -366,7 +368,7 @@ function drawBreakdown() {
   $('breakdown-view').hidden = !show;
   if (!show) return;
   const list = visible();
-  $('breakdown-line').textContent = breakdownLine(clock(elapsed), list);
+  $('breakdown-line').textContent = breakdownLine(clock(elapsed), list, globalThis.BluffLabels);
   const o = $('overall');
   o.classList.toggle('is-loading', overall.status === 'loading');
   o.textContent = overall.status === 'done' ? overall.text

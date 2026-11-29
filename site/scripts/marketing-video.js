@@ -197,7 +197,12 @@ export async function productStill(sample, file) {
     await value(`chrome.runtime.sendMessage = async (m) => (m?.type === 'explain' ? ${JSON.stringify({ text: sample.card.explain })} : {})`);
     await value(`Object.assign(__bluffClock, { base: 606, at: Date.now(), paused: false })`);
     const now = await value('Date.now()');
-    const flag = { id: 901, quote: sample.flagged, fallacy: sample.fallacy, explanation: sample.reason, confidence: 0.86, sinceStart: 600, startWall: now - 2600, endWall: now - 200 };
+    // A note of another kind carries its family, as the analyser sends it (proxy/analyser.js), so the B words it
+    // as a possible weak step (P4-22g).
+    const { familyOf } = await import('../../proxy/fallacies.js');
+    const family = familyOf(sample.fallacy);
+    const flag = { id: 901, quote: sample.flagged, fallacy: sample.fallacy, ...(family && family !== 'fallacy' ? { family } : {}),
+      explanation: sample.reason, confidence: 0.86, sinceStart: 600, startWall: now - 2600, endWall: now - 200 };
     await value(`__bluffSend({ type: 'flags', flags: [${JSON.stringify(flag)}] })`);
     await new Promise((r) => setTimeout(r, 500));
     const box = await value(`(() => { const r = document.querySelector('bluff-b').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; })()`);

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { FALLACY_NAMES_IN_TEXT as API_NAMES, VERDICT as API_VERDICT } from './wording.js';
-import { AI_LABEL, FALLACY_NAMES_IN_TEXT as EXT_NAMES, FOOTER, SHARE_DEFAULTS, TRANSCRIPT_NOTE, VERDICT, rulesOnSomeone, cardParts, cardText, crc32, markPng, momentLink, siteName, summaryParts, summaryText } from '../extension/share.js';
+import { AI_LABEL, FALLACY_NAMES_IN_TEXT as EXT_NAMES, SHARE_DEFAULTS, footer, TRANSCRIPT_NOTE, VERDICT, rulesOnSomeone, cardParts, cardText, crc32, markPng, momentLink, siteName, summaryParts, summaryText } from '../extension/share.js';
 
 const context = vm.createContext({});
 vm.runInContext(readFileSync(new URL('../extension/labels.js', import.meta.url), 'utf8'), context);
@@ -43,8 +43,8 @@ test('every card says "possible", the confidence and the footer, with the fair v
   assert.match(text, /\nPossible straw man \(Fairly sure, 86%\)\n/);
   assert.match(text, /At 12:04 in the video on youtube\.com/);
   assert.ok(text.includes(DONE.text) && text.includes(`At its strongest: ${DONE.fair}`) && text.includes(`A question to ask: ${DONE.question}`));
-  assert.ok(text.endsWith(FOOTER));
-  assert.match(FOOTER, /possible fallacy, not a ruling on who is right/i);
+  assert.ok(text.endsWith(footer(labels, FLAG(1))));
+  assert.match(text, /A possible fallacy, not a ruling on who is right\. Words are/);
   assert.doesNotMatch(text, /[—·]/, 'no em dash, and no middle dot outside the panel');
   assert.match(cardText(cardParts(FLAG(2, { confidence: 0.62 }), DONE, TAB, labels)), /Possible straw man \(Less sure, 62%\)/);
   // Without the explanation (or with the fair parts left out by the API), the one-line reason, and nothing more.
@@ -79,7 +79,7 @@ test('the summary lists the visible flags in time order, with the overall note, 
   const text = summaryText(summary);
   assert.match(text, /^Bluff’s notes on youtube\.com: 3 possible fallacies\n\nBluff noticed three possible fallacies\./);
   assert.equal(text.match(/^\d\. Possible straw man/gm).length, 3);
-  assert.ok(text.endsWith(FOOTER));
+  assert.ok(text.endsWith(footer(labels, [FLAG(1)])));
   assert.doesNotMatch(text, /[—·]/);
   assert.equal(summaryParts(flags, explanations, 'They are all lies.', TAB, labels).overall, null, 'a verdict in the overall note is left out');
 });
@@ -88,8 +88,8 @@ test('the summary lists the visible flags in time order, with the overall note, 
 test('every card and summary says it is made by AI', () => {
   assert.equal(AI_LABEL, 'Made by AI (Bluff)');
   const card = cardText(cardParts(FLAG(1), DONE, TAB, labels));
-  assert.ok(card.endsWith(`${AI_LABEL}. ${FOOTER}`));
-  assert.ok(summaryText(summaryParts([FLAG(1)], new Map(), null, TAB, labels)).endsWith(`${AI_LABEL}. ${FOOTER}`));
+  assert.ok(card.endsWith(`${AI_LABEL}. ${footer(labels, FLAG(1))}`));
+  assert.ok(summaryText(summaryParts([FLAG(1)], new Map(), null, TAB, labels)).endsWith(`${AI_LABEL}. ${footer(labels, [FLAG(1)])}`));
 });
 
 test('card images carry IPTC\'s trainedAlgorithmicMedia in an XMP iTXt chunk, right after the header, with a correct CRC', () => {
@@ -117,4 +117,16 @@ test('card images carry IPTC\'s trainedAlgorithmicMedia in an XMP iTXt chunk, ri
   assert.deepEqual(types, ['IHDR', 'iTXt', 'IEND']);
   const notPng = new Uint8Array([1, 2, 3]);
   assert.deepEqual(markPng(notPng), notPng, 'anything else is left alone');
+});
+
+test('a card or summary with a note of another kind says "possible weak step"; a fallacy keeps its wording (P4-22g)', () => {
+  const dodge = FLAG(4, { fallacy: 'question dodging', family: 'dodging' });
+  const card = cardText(cardParts(dodge, DONE, TAB, labels));
+  assert.match(card, /Made by AI \(Bluff\)\. Bluff suggests; it does not judge\. A possible weak step, not a ruling on who is right\./);
+  assert.doesNotMatch(card, /possible fallacy, not a ruling/);
+  assert.match(cardText(cardParts(FLAG(1), DONE, TAB, labels)), /A possible fallacy, not a ruling on who is right\./);
+  const mixed = summaryText(summaryParts([FLAG(1), dodge], new Map(), null, TAB, labels));
+  assert.match(mixed, /: 2 possible weak steps\n/);
+  assert.match(mixed, /A possible weak step, not a ruling/);
+  assert.match(summaryText(summaryParts([FLAG(1), FLAG(2)], new Map(), null, TAB, labels)), /: 2 possible fallacies\n/);
 });
