@@ -6,9 +6,9 @@ Read on 29 November 2026 with web search and fetch, unless a line says 18 Novemb
 
 ## Summary
 
-- **Nobody does what Bluff does.** Across 23 products profiled (and about 10 smaller ones checked), none combines live tab audio, notes on reasoning shown within seconds, and "possible, never a verdict". The live tools check facts; the fallacy tools work on text or finished videos, on demand, and give scores or verdicts.
+- **Nobody does what Bluff does.** Across 24 products profiled (and about 10 smaller ones checked), none combines live tab audio, notes on reasoning shown within seconds, and "possible, never a verdict". The live tools check facts; the fallacy tools work on text or finished videos, on demand, and give scores or verdicts.
 - **The two closest threats:**
-  - **InTruth**, a Chrome extension that listens to tab audio live (about 10,000 users, $7 a month). It checks facts only and deliberately ignores rhetoric.
+  - **InTruth**, a Chrome extension that listens to tab audio live (10,000 users). It is free if you bring your own AI keys, or $7 a month without. It checks facts only and deliberately ignores rhetoric. FactLens does the same live fact-checking at $5 a month, but has 14 users.
   - **BSmeter**, which names fallacies in YouTube and TikTok videos and scores each claim ($3.99 or $8.99 a month). It has almost no users.
 
   Either could add the other half. Bluff's lead is the combination plus the careful wording, not one feature.
@@ -42,13 +42,26 @@ Read on 29 November 2026 with web search and fetch, unless a line says 18 Novemb
 **InTruth** ([site](https://intruth-beta.vercel.app/), [Chrome Web Store](https://chromewebstore.google.com/detail/intruth/ikmpglbpcdoapfelcbfpoaddmhmaaocg))
 - **What it does:** listens to live audio from videos and broadcasts in the browser, transcribes it with Deepgram, and labels claims from True to False or Unverifiable. It works out who said each claim. No fallacies: it "filters out rhetoric".
 - **Platform:** Chrome. Live.
-- **Price:** beta $7 a month, "22¢ a day for unlimited use". No trial mentioned.
-- **Reviews:** about 10,000 users, 3.9 out of 5 from 69 ratings ([reviews](https://chromewebstore.google.com/detail/intruth/ikmpglbpcdoapfelcbfpoaddmhmaaocg/reviews)). Themes:
+- **Price:** two ways to pay, side by side.
+  - The extension is free if you bring your own AI keys: the listing says "requires users to provide their own AI API key", and a [press piece of 15 July](https://www.gadgetreview.com/?p=393908) says "No subscription".
+  - The site sells a beta at $7 a month, "22¢ a day for unlimited use", with "no api key needed".
+  - In the reviews the developer points people with no key to the paid beta (25 July and 13 August), and users mention paying $7 a month.
+  - The $7 is charged on the developer's own site, not through the store, so aggregators such as ExtScope report "no paid features".
+- **Reviews:** 10,000 users, 3.9 out of 5 from 69 ratings, last updated 10 August ([reviews](https://chromewebstore.google.com/detail/intruth/ikmpglbpcdoapfelcbfpoaddmhmaaocg/reviews); [chrome-stats](https://chrome-stats.com/d/ikmpglbpcdoapfelcbfpoaddmhmaaocg) and [ExtScope](https://www.extscope.org/extension/ikmpglbpcdoapfelcbfpoaddmhmaaocg) show the same figures for 23 to 29 November). A search snippet showing 20,000 users and 36 ratings came from an old or faulty crawl. Themes:
   - Confusion over having to supply your own API key, and hidden costs.
   - It transcribes but shows no verdicts.
   - People like the idea and ask for TikTok Live.
 - **Positioning:** "Fact-check political speech as it happens."
 - **Does what Bluff does not:** true or false verdicts, speaker attribution, "speaker conviction" analysis, outlet bias labels, 16 languages (claimed).
+
+**FactLens: Live Fact Checker** ([Chrome Web Store](https://chromewebstore.google.com/detail/gaehhhejkanjgmjnfpkemmelcnmcnjoo), [factlens.pro](https://factlens.pro), [Product Hunt](https://www.producthunt.com/products/factlens-live-fact-checking-for-chrome))
+- **What it does:** captures the tab's audio with Chrome's tab capture, sends it to a transcription provider you choose, and checks claims live against web sources. It also checks images, memes, posts and selected text. No fallacy detection.
+- **Verdicts:** True, Mostly True, Misleading, False, Unverified, Opinion and "Larping".
+- **Platform:** Chrome, English only. Live.
+- **Price:** a 7-day free trial, then $5 a month or $50 a year (shown as down from $15 and $180). It renews automatically. You bring your own provider keys, which stay on the device.
+- **Reviews:** 14 users, 5.0 from 2 ratings, last updated 23 August.
+- **Positioning:** "Fact check anything you watch, as you watch it."
+- **Does what Bluff does not:** verdicts backed by evidence with links, speaker names and reports, claim history, trusted and blocked source lists, a choice of AI and transcription providers.
 
 **Receipts / LogicLens** ([thelogiclens.com](https://thelogiclens.com/), [App Store GB](https://apps.apple.com/gb/app/receipts-fact-check/id6794138947))
 - **What it does:** you share a post, article, screenshot or short video and get a verdict with sources ("Checks Out", "Mixed Bag", "Opinions, Not Facts"). It flags 80+ kinds of persuasion and reasoning problems, including fallacies and loaded language.
@@ -146,6 +159,8 @@ Read on 29 November 2026 with web search and fetch, unless a line says 18 Novemb
 **NewsGuard** ([newsguardtech.com](https://www.newsguardtech.com/))
 - **What it does:** journalist-written reliability ratings for news sites, shown on search results and feeds, and a new AI news assistant.
 - **Price:** sources disagree: $4.95 or $8 a month, with a 14-day trial ([third party](https://www.itechguides.com/products/newsguard/)).
+
+**Price point note.** InTruth and FactLens both let users bring their own AI keys, which moves the running cost onto the user. Bluff cannot do that and keep one simple price, so it will look dearer than "free with your own key". The site should say that no keys or setup are needed.
 - **Reviews:** about 248 reviews on its Firefox add-on ([link](https://addons.mozilla.org/firefox/addon/newsguard/)).
 
 **Smaller ones checked** (too little traction to profile):
@@ -164,7 +179,7 @@ Read on 29 November 2026 with web search and fetch, unless a line says 18 Novemb
 - **Full Fact AI** ([fullfact.org/ai](https://fullfact.org/ai/)) is licensed to over 40 fact-checking organisations. It splits live TV and podcasts into sentences and filters out claims that cannot be checked, close in shape to Bluff's two-step check. Prices are not public.
 - **ClaimBuster** ([idir.uta.edu/claimbuster](https://idir.uta.edu/claimbuster)) is a free research API. Whether it is still active in 2026 is not confirmed.
 
-None sells to consumers, so the consumer live fact-check space holds only InTruth and FactCheck AI.
+None sells to consumers, so the consumer live fact-check space holds only InTruth, FactLens and FactCheck AI.
 
 **Live transcription** (the nearest model for paying by listening time):
 - **Otter.ai** ([pricing](https://otter.ai/pricing)):
@@ -202,7 +217,8 @@ None of these comments on the reasoning in an answer.
 | Product | Live | Input | Reasoning or fallacies | Verdict or score | From (monthly) | Users or ratings |
 |---|---|---|---|---|---|---|
 | **Bluff** | Yes, tab audio | Any tab | Yes, 12 fallacies plus other kinds | No, "possible" only | Not set | Pre-launch |
-| InTruth | Yes, tab audio | Browser video | No, facts only | True to False | $7 | ~10,000; 3.9 (69) |
+| InTruth | Yes, tab audio | Browser video | No, facts only | True to False | Free with own keys, or $7 | 10,000; 3.9 (69) |
+| FactLens | Yes, tab audio | Tab, images, text | No, facts only | True to False | $5 after 7-day trial | 14; 5.0 (2) |
 | BSmeter | Partly | Video links | Yes | 0 to 100 per claim | $3.99 | ~5 |
 | Receipts / LogicLens | No | Posts, articles, short video | Yes, 80+ kinds | Yes | £4.99 | New |
 | HowTrue | No | Video links | Yes | 0 to 100 truth score | $9 for 20 credits | Not found |
@@ -220,7 +236,7 @@ None of these comments on the reasoning in an answer.
 
 ## 4. Where Bluff is clearly different
 
-1. **Live notes on reasoning, in the tab, within seconds.** InTruth is live but checks facts. ReProof is live but argues for one side. The rest work on demand.
+1. **Live notes on reasoning, in the tab, within seconds.** InTruth and FactLens are live but check facts. ReProof is live but argues for one side. The rest work on demand.
 2. **"Possible, never a verdict."** Nearly every rival scores, rates or rules: InTruth, BSmeter, HowTrue, LogicLens, ArgueResolver. Bluff's wording is a real difference and a legal choice (no truth judgements). It needs saying plainly in marketing, because users may expect a score.
 3. **The fair version and a question to ask.** Found nowhere else.
 4. **Practise mode on reasoning.** Coaching apps judge delivery, and debate apps judge school formats. None comments on the argument in an interview answer.
