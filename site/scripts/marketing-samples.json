@@ -1,0 +1,128 @@
+{
+  "note": "Task P4-25: three sample short videos. Every speaker, place and quote is invented and attributed to nobody real. The fallacy names and explanations follow docs/FALLACIES.md, and each note says possible, never a verdict.",
+  "voices": {
+    "narrator": {
+      "id": "Xb7hH8MSUJpSbSDYk0k2",
+      "name": "Alice (ElevenLabs premade)"
+    },
+    "councillor": {
+      "id": "onwK4e9ZLuTAKqWW03F9",
+      "name": "Daniel (ElevenLabs premade)"
+    },
+    "chair": {
+      "id": "pFZP5JQG7iQjIQuC4Bku",
+      "name": "Lily (ElevenLabs premade)"
+    },
+    "guest": {
+      "id": "JBFqnCBsd6RMkjVDRZzb",
+      "name": "George (ElevenLabs premade)"
+    }
+  },
+  "samples": [
+    {
+      "id": "straw-man",
+      "fallacy": "straw man",
+      "hook": "Spot the weak step",
+      "speaker": "A councillor (invented)",
+      "flagged": "So she wants to ban cars from the whole town.",
+      "reason": "This seems to answer a bigger claim than the one she made.",
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "Can you spot the weak step in this one?"
+        },
+        {
+          "voice": "councillor",
+          "role": "quote",
+          "text": "My opponent wants more cycle lanes on the high street. So she wants to ban cars from the whole town."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Did you catch it? That may be a straw man. She asked for more cycle lanes. He answered a much bigger claim, one she never made, because a bigger claim is easier to knock down. Next time, ask: is that what the other side actually said?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The speaker said his opponent wants to ban cars from the whole town. She asked for more cycle lanes on the high street. A bigger claim is easier to knock down. Listen for what she actually proposed, and whether he answers that.",
+        "fair": "The strongest version of this point would be that more cycle lanes could squeeze space for cars on the high street.",
+        "question": "What exactly did she propose, and what would it change for drivers?"
+      }
+    },
+    {
+      "id": "false-dilemma",
+      "fallacy": "false dilemma",
+      "hook": "Only two choices?",
+      "speaker": "A committee chair (invented)",
+      "flagged": "Either we close the library, or we put up the parking charges.",
+      "reason": "It offers only two options when others may exist.",
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "Listen closely. How many choices are on the table?"
+        },
+        {
+          "voice": "chair",
+          "role": "quote",
+          "text": "Either we close the library, or we put up the parking charges. There is no other way."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Two doors, and only two. That may be a false dilemma. Real decisions often have more options: shorter opening hours, sharing a building, a local sponsor. When you are handed just two choices, ask: what else was looked at, and why was it ruled out?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The speaker said there are only two choices: close the library or raise parking charges. There may be others, such as shorter hours or sharing a building. Listen for whether other choices are talked about or left out.",
+        "fair": "The strongest version of this point would be that the budget gap is real and these are the two options the committee has costed.",
+        "question": "What other options were looked at, and why were they ruled out?"
+      }
+    },
+    {
+      "id": "slippery-slope",
+      "fallacy": "slippery slope",
+      "hook": "Where does this end?",
+      "speaker": "A podcast guest (invented)",
+      "flagged": "next they will want AI to write their essays, and then nobody will learn anything at all.",
+      "reason": "It claims one step leads to the worst result, with no reason given for each step.",
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "One small step, and then what? Listen."
+        },
+        {
+          "voice": "guest",
+          "role": "quote",
+          "text": "If we let students use calculators in this exam, next they will want AI to write their essays, and then nobody will learn anything at all."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Each step sounds worse than the last, but no reason was given for why one leads to the next. That may be a slippery slope. Ask: what shows the first step really ends up at the last one?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The speaker said allowing calculators leads to AI writing essays, and then to nobody learning. No reason was given for why each step follows. Listen for evidence that one step really leads to the next.",
+        "fair": "The strongest version of this point would be that exam rules set expectations, and loosening one can make the next easier to ask for.",
+        "question": "What shows that allowing calculators leads to the later steps?"
+      }
+    }
+  ]
+}
