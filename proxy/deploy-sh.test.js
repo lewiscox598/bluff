@@ -53,12 +53,12 @@ test('deploy.sh sets the other kinds of note (task P4-22), as Lewis approved, an
   const { kindsSettings } = await import('./analyser.js');
   const kinds = source.match(/^KINDS="([^"]*)"$/m)?.[1];
   const practise = source.match(/^PRACTISE_KINDS="([^"]*)"$/m)?.[1];
-  assert.equal(kinds, 'dodging,unsupported,loaded,slogan instead of a reason', 'listening, as Lewis approved on 2026-11-17');
+  assert.equal(kinds, 'dodging,unsupported,loaded,slogan instead of a reason,false urgency,bandwagon appeal', 'listening, as Lewis approved on 2026-11-17 and 2026-11-29');
   assert.equal(practise, '');
   const { kindsIn } = await import('./fallacies.js');
   const on = kindsSettings({ BLUFF_KINDS: kinds, BLUFF_PRACTISE_KINDS: practise });
   assert.deepEqual(kindsIn(on.listening).map((k) => k.name).sort(),
-    ['claim with no reason given', 'loaded word', 'number without context', 'question dodging', 'slogan instead of a reason']);
+    ['bandwagon appeal', 'claim with no reason given', 'false urgency', 'loaded word', 'number without context', 'question dodging', 'slogan instead of a reason']);
   assert.deepEqual(on.practise, []);
   assert.deepEqual(kindsSettings({ BLUFF_PRACTISE_KINDS: 'loaded' }).practise, ['loaded'], 'the first planned value is accepted');
   assert.match(source, /"BLUFF_KINDS=\$KINDS" \\\n {2}"BLUFF_PRACTISE_KINDS=\$PRACTISE_KINDS" \\/);

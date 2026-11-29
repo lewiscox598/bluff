@@ -119,12 +119,12 @@ Bluff is not launched yet. Payments run in Stripe test mode only.
 - The API, with email and password sign-in, usage limits and account deletion.
 - The website, including sign-up, account and billing pages.
 - Each note can also show the point at its strongest and a question to ask.
-- Beside the fallacies, notes on question dodging, claims or numbers given with no reason, loaded words and slogans.
+- Beside the fallacies, notes on question dodging, claims or numbers given with no reason, loaded words, slogans, false urgency and bandwagon appeals.
 
 **Built, behind a switch**
 
 - The web app, which listens to a shared tab or the microphone, and practise mode, which gives notes on your own speech. Both are on for testing only.
-- More kinds of note, such as pressure tactics, and an argument map. Each stays off until it is measured.
+- One more kind of note (a single story offered as proof) and an argument map. Each stays off until it is measured and approved.
 
 **Not done yet**
 

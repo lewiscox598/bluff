@@ -24,8 +24,8 @@ const QUESTIONS = [
   ['Does Bluff check facts or detect lies?', 'No. It looks at how an argument is made, not at whether it is true. It doesn’t say who is right, and it doesn’t judge the person speaking.'],
   // src: app/pricing/page.jsx (the percentage); no accuracy figure is published (task L-04)
   ['Can it be wrong?', 'Yes. Each note is a suggestion to think again, not a verdict. The “Fairly sure” or “Less sure” beside a note is how sure Bluff’s AI model is about that one note. It is not a measure of how accurate Bluff is, and Bluff publishes no accuracy figure.'],
-  // src: docs/FALLACIES.md (the twelve); infra/deploy.sh KINDS (dodging, unsupported, loaded word, slogan instead of a reason)
-  ['What kinds of weak step does it look for?', 'Twelve kinds of fallacy, listed on the home page, such as a straw man or a false dilemma. It can also note an answer that may not address the question, a number given without context, a claim given with no reason in what it heard, a loaded word, or a slogan used in place of a reason.'],
+  // src: docs/FALLACIES.md (the twelve); infra/deploy.sh KINDS (dodging, unsupported, loaded word, slogan instead of a reason, false urgency, bandwagon appeal)
+  ['What kinds of weak step does it look for?', 'Twelve kinds of fallacy, listed on the home page, such as a straw man or a false dilemma. It can also note an answer that may not address the question, a number given without context, a claim given with no reason in what it heard, a loaded word, a slogan used in place of a reason, pressure to act now with no reason given, or how many people agree offered as the reason to agree.'],
   // src: app/privacy/page.jsx "Audio while Bluff is listening" (extension/background.js activeTab; the notice and consent version)
   ['What does it listen to?', 'Only the tab you choose, and only after you open Bluff from the Chrome toolbar on that tab and press Start. Before it first listens, it shows a notice saying what is sent and to whom.'],
   // src: app/privacy/page.jsx (proxy/session.js: audio relayed to ElevenLabs, never written to disk; text to Anthropic; no table holds audio or text)

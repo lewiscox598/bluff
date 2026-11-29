@@ -46,12 +46,18 @@ function fakeClient(calls) {
   } } };
 }
 
+// The deploy.sh settings of the 20 November measure, when three kinds were still off. The whole-run tests use
+// these, so they test the tool rather than whichever kinds happen to be on today.
+const MEASURED = 'KINDS="dodging,unsupported,loaded,slogan instead of a reason"\nVERIFIER=sonnet\nPROPOSER_FLOOR=0.6\n';
+
 test('the off kinds, the verifier and the floor are read from deploy.sh itself', () => {
   const live = deployedSettings();
-  assert.deepEqual(live.kinds, ['dodging', 'unsupported', 'loaded', 'slogan instead of a reason']);
+  assert.deepEqual(live.kinds, ['dodging', 'unsupported', 'loaded', 'slogan instead of a reason', 'false urgency', 'bandwagon appeal']);
   assert.equal(live.verifier, 'sonnet');
   assert.equal(live.floor, 0.6);
-  assert.deepEqual(kindsOff(live.kinds), ['false urgency', 'bandwagon appeal', 'single story as proof']);
+  assert.deepEqual(kindsOff(live.kinds), ['single story as proof']);
+  assert.deepEqual(deployedSettings(MEASURED).kinds, ['dodging', 'unsupported', 'loaded', 'slogan instead of a reason']);
+  assert.deepEqual(kindsOff(deployedSettings(MEASURED).kinds), ['false urgency', 'bandwagon appeal', 'single story as proof']);
   assert.deepEqual(kindsOff([...live.kinds, 'tactics']), []);
   assert.deepEqual(deployedSettings('KINDS=""\nVERIFIER=off\nPROPOSER_FLOOR=0.7\n'), { kinds: [], verifier: 'off', verifierModel: null, floor: 0.7 });
 });
@@ -72,7 +78,7 @@ test('a whole run: catches, the lookalike dropped by the verifier, other kinds n
     writeFileSync(set, JSON.stringify(SET));
     const out = [];
     const calls = [];
-    const code = await main(['--set', set, '--cost-cap-gbp', '1'], { client: fakeClient(calls), write: (l) => out.push(l), progress: () => {}, realIntervalMs: 0 });
+    const code = await main(['--set', set, '--cost-cap-gbp', '1'], { client: fakeClient(calls), write: (l) => out.push(l), progress: () => {}, realIntervalMs: 0, deploySource: MEASURED });
     assert.equal(code, 0, out.join('\n'));
     const text = out.join('\n');
     assert.match(text, /^off: false urgency, bandwagon appeal, single story as proof$/m);
@@ -92,7 +98,7 @@ test('the cap stops the run and no figures are given', async () => {
     const set = join(dir, 'set.json');
     writeFileSync(set, JSON.stringify(SET));
     const out = [];
-    const code = await main(['--set', set, '--cost-cap-gbp', '0.0001'], { client: fakeClient([]), write: (l) => out.push(l), progress: () => {}, realIntervalMs: 0 });
+    const code = await main(['--set', set, '--cost-cap-gbp', '0.0001'], { client: fakeClient([]), write: (l) => out.push(l), progress: () => {}, realIntervalMs: 0, deploySource: MEASURED });
     assert.equal(code, 2);
     assert.match(out.join('\n'), /CAP REACHED/);
     assert.doesNotMatch(out.join('\n'), /caught/);

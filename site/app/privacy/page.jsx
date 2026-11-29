@@ -165,7 +165,7 @@ export default function Privacy() {
 
       <section className="legal-section" aria-labelledby="kinds-heading">
         <h2 id="kinds-heading">Other notes and the argument map</h2>
-        {/* src: infra/deploy.sh KINDS (switched on 2026-11-17, DECISIONS.md); proxy/fallacies.js kindsIn; docs/BEYOND_FALLACIES.md.
+        {/* src: infra/deploy.sh KINDS (switched on 2026-11-17 and 2026-11-29, DECISIONS.md); proxy/fallacies.js kindsIn; docs/BEYOND_FALLACIES.md.
             site/test/privacy-kinds.test.js keeps this list the same as deploy.sh's. */}
         <p>As well as possible fallacies, Bluff can point out these other kinds of possible weak step:</p>
         <ul className="legal-list">
@@ -173,7 +173,9 @@ export default function Privacy() {
           <li data-kind="number without context">a number given without what it would need to mean something, such as a comparison;</li>
           <li data-kind="claim with no reason given">a claim given with no reason in what Bluff heard;</li>
           <li data-kind="loaded word">a word that may carry a judgement in place of a reason;</li>
-          <li data-kind="slogan instead of a reason">a slogan that may stand in for a reason.</li>
+          <li data-kind="slogan instead of a reason">a slogan that may stand in for a reason;</li>
+          <li data-kind="false urgency">pressure to decide or act now, with no reason given for why it cannot wait;</li>
+          <li data-kind="bandwagon appeal">how many people agree, offered as the reason to agree.</li>
         </ul>
         <p>Like every note, each is only a possible weak step, not a verdict, and Bluff doesn’t check facts. They work on the same words, in the same way, and are not kept.</p>
         {/* proxy/outline.js; off until signed off (BLUFF_MAP=off in infra/deploy.sh; task P4-22d) */}

@@ -53,9 +53,9 @@ WEBAPP=on
 # Other kinds of note (task P4-22; docs/BEYOND_FALLACIES.md), by family: dodging, tactics, unsupported, loaded,
 # comma-separated, or one kind alone by its exact name. Empty: none, as before. Each is switched on only after it
 # is measured and Lewis approves it. Listening, per Lewis 2026-11-17: dodging and unsupported (3.2 an hour), then
-# loaded and "slogan instead of a reason" after the Sonnet-verified run; false urgency, bandwagon appeal and
-# single story as proof stay off.
-KINDS="dodging,unsupported,loaded,slogan instead of a reason"
+# loaded and "slogan instead of a reason" after the Sonnet-verified run; then, per Lewis 2026-11-29, false
+# urgency and bandwagon appeal from the 20 November measure. Single story as proof stays off.
+KINDS="dodging,unsupported,loaded,slogan instead of a reason,false urgency,bandwagon appeal"
 PRACTISE_KINDS=""
 
 # The argument map (task P4-22d): on or off. Off until its cost is measured and Lewis approves its wording.
