@@ -1,5 +1,5 @@
 {
-  "note": "Task P4-25: three sample short videos. Every speaker, place and quote is invented and attributed to nobody real. The fallacy names and explanations follow docs/FALLACIES.md, and each note says possible, never a verdict.",
+  "note": "Tasks P4-25 and P4-26: sample and batch-1 short videos. Every speaker, place, product and quote is invented and attributed to nobody real. The names and explanations follow docs/FALLACIES.md and docs/BEYOND_FALLACIES.md, and each note says possible, never a verdict.",
   "voices": {
     "narrator": {
       "id": "Xb7hH8MSUJpSbSDYk0k2",
@@ -16,6 +16,26 @@
     "guest": {
       "id": "JBFqnCBsd6RMkjVDRZzb",
       "name": "George (ElevenLabs premade)"
+    },
+    "host": {
+      "id": "IKne3meq5aSn9XLyUdCD",
+      "name": "Charlie (ElevenLabs premade)"
+    },
+    "spokesperson": {
+      "id": "CwhRBWXzGAHq8TQ4Fs17",
+      "name": "Roger (ElevenLabs premade)"
+    },
+    "advert": {
+      "id": "FGY2WhTYpPnrIDTdsKH5",
+      "name": "Laura (ElevenLabs premade)"
+    },
+    "voicenote": {
+      "id": "TX3LPaxmHKxFdv7VOQHJ",
+      "name": "Liam (ElevenLabs premade)"
+    },
+    "caller": {
+      "id": "EXAVITQu4vr4xnSDxMaL",
+      "name": "Sarah (ElevenLabs premade)"
     }
   },
   "samples": [
@@ -122,6 +142,210 @@
         "explain": "The speaker said allowing calculators leads to AI writing essays, and then to nobody learning. No reason was given for why each step follows. Listen for evidence that one step really leads to the next.",
         "fair": "The strongest version of this point would be that exam rules set expectations, and loosening one can make the next easier to ask for.",
         "question": "What shows that allowing calculators leads to the later steps?"
+      }
+    },
+    {
+      "id": "ad-hominem",
+      "fallacy": "ad hominem",
+      "hook": "Attack the plan, or the person?",
+      "speaker": "A podcast host (invented)",
+      "flagged": "She can't even drive.",
+      "reason": "It goes after the person rather than the plan.",
+      "batch": 1,
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "Watch what happens to the argument here."
+        },
+        {
+          "voice": "host",
+          "role": "quote",
+          "text": "Why would anyone listen to her plan for the buses? She can't even drive."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Notice the switch? That may be an ad hominem. Instead of the bus plan, the attack is on the person who made it. Whether she drives says nothing about whether the plan works. Next time, ask: what is the problem with the plan itself?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The speaker answered a bus plan by saying its author cannot drive. That is about the person, not the plan. Listen for any reason given about the buses themselves."
+      }
+    },
+    {
+      "id": "question-dodging",
+      "fallacy": "question dodging",
+      "hook": "Was the question answered?",
+      "speaker": "A transport spokesperson (invented)",
+      "flagged": "we have invested more in our railways than any government before us",
+      "reason": "The answer may not address the question that was asked.",
+      "batch": 1,
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "The question was simple: will fares go up next year? Listen to the answer."
+        },
+        {
+          "voice": "spokesperson",
+          "role": "quote",
+          "text": "What I will say is that we have invested more in our railways than any government before us, and we are proud of that record."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Did you hear a yes or a no? That may be a dodged question. The answer is about spending, not about next year's fares. The answer might still come, so keep listening. And ask again: so, will fares go up next year?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The question was whether fares will rise next year. The answer talked about past investment instead. Listen for whether the question about fares is answered later."
+      }
+    },
+    {
+      "id": "number-without-context",
+      "fallacy": "number without context",
+      "hook": "Sounds impressive?",
+      "speaker": "An advert (invented)",
+      "flagged": "Now with forty percent more whitening power!",
+      "reason": "A number is given without what it would need to mean something.",
+      "batch": 1,
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "Big numbers in adverts. Listen closely."
+        },
+        {
+          "voice": "advert",
+          "role": "quote",
+          "text": "Glimmo toothpaste. Now with forty percent more whitening power!"
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Forty percent more than what? That may be a number without context. Without a comparison, the number cannot tell you much. More than last year's tube? More than water? More than a rival? Next time, ask: forty percent more than what, and measured how?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The advert says forty percent more whitening power, but not compared with what, or how it was measured. Listen for the comparison behind the number."
+      }
+    },
+    {
+      "id": "loaded-word",
+      "fallacy": "loaded word",
+      "hook": "One word doing the work",
+      "speaker": "A council member (invented)",
+      "flagged": "This reckless scheme",
+      "reason": "A word may carry a judgement in place of a reason.",
+      "batch": 1,
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "Listen to the words, not just the point."
+        },
+        {
+          "voice": "councillor",
+          "role": "quote",
+          "text": "This reckless scheme to dig up Market Square will cost every family in the town."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Did you notice the word reckless? That may be a loaded word. It passes a judgement before any reason is given. The scheme could still be a bad idea, but the word alone doesn't show that. Next time, ask: what exactly makes it reckless?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The speaker calls the scheme reckless before giving a reason. The word carries the judgement. Listen for the reasons that would back it up."
+      }
+    },
+    {
+      "id": "false-urgency",
+      "fallacy": "false urgency",
+      "hook": "Why the rush?",
+      "speaker": "A voice note in a group chat (invented)",
+      "flagged": "Don't think about it, just do it now, before it's too late.",
+      "reason": "Pressure to act now, with no reason given for why it cannot wait.",
+      "batch": 1,
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "A voice note lands in the group chat. Listen."
+        },
+        {
+          "voice": "voicenote",
+          "role": "quote",
+          "text": "Guys, you have to sign up tonight. Don't think about it, just do it now, before it's too late."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "Now, tonight, before it's too late. But why? That may be false urgency: pressure to act right away, with no reason given for why it can't wait. A real deadline usually comes with a reason. Next time, ask: what actually happens if I decide tomorrow?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The voice note says to sign up tonight and not to think about it, but gives no reason it cannot wait. Listen for a real deadline and the reason for it."
+      }
+    },
+    {
+      "id": "bandwagon-appeal",
+      "fallacy": "bandwagon appeal",
+      "hook": "Everyone's doing it?",
+      "speaker": "A radio phone-in caller (invented)",
+      "flagged": "Half my street has already signed it, so it must be right.",
+      "reason": "How many people agree is offered as the reason to agree.",
+      "batch": 1,
+      "segments": [
+        {
+          "voice": "narrator",
+          "role": "hook",
+          "text": "A caller on a radio phone-in. Listen."
+        },
+        {
+          "voice": "caller",
+          "role": "quote",
+          "text": "I've signed the petition to close the old pool. Half my street has already signed it, so it must be right."
+        },
+        {
+          "voice": "narrator",
+          "role": "explain",
+          "text": "How many people agree, offered as the reason to agree. That may be a bandwagon appeal. The number of names tells you how popular the petition is, not whether closing the pool is a good idea. Next time, ask: what are the reasons behind it?"
+        },
+        {
+          "voice": "narrator",
+          "role": "bluff",
+          "text": "Bluff marks moments like this as you watch. Possible, never a verdict."
+        }
+      ],
+      "card": {
+        "explain": "The caller says the petition must be right because many neighbours signed it. Popularity is offered in place of a reason. Listen for the reasons for closing the pool."
       }
     }
   ]

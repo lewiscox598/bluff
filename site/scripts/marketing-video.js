@@ -4,7 +4,8 @@
 //
 //   node --env-file=../.env scripts/marketing-video.js voice [--only <id>]   (from site/; paid: ElevenLabs)
 //   node scripts/marketing-video.js render [--only <id>]                    (offline, silent)
-//   --out <dir>   where the files go, default ~/bluff-marketing/samples (outside the repo)
+//   --out <dir>   where the videos go, default ~/bluff-marketing/samples (outside the repo)
+//   --work <dir>  the cache of voiced lines, default ~/bluff-marketing/samples/work
 //
 // Silent by design (the silent-test-harnesses rule): the voice stage only downloads audio to files; the render
 // stage draws each caption state as a still in the silent harness (browser.js: headless, --mute-audio, the
@@ -26,6 +27,10 @@ const H = 1920;
 const GAP = 0.5; // seconds of silence between lines
 const HOLD = 1.5; // more before the Bluff line, so the note card can be read
 const MODEL = 'eleven_multilingual_v2';
+// The opened note and the B above it, in the 1200x900 demo page, zoomed to the frame's full width for the
+// end card, so the note's text is about as large as the middle scene's note (P4-26).
+export const NOTE_CLIP = { x: 840, y: 8, width: 354, height: 470 };
+export const NOTE_SCALE = 1080 / 354;
 
 // ---- Timing: words from ElevenLabs' character alignment, caption chunks, and the line-up of segments.
 
@@ -97,7 +102,7 @@ export function frameHtml(sample, quoteWords, state) {
     hook: `<h1 class="hook">${esc(sample.hook)}</h1><p class="who">${esc(sample.speaker)}</p>`,
     quote: `<p class="who">${esc(sample.speaker)}</p><blockquote>“${quote}”</blockquote>`,
     explain: `<blockquote class="small">“${marked}”</blockquote><div class="note"><p class="label">Possible <b>${esc(sample.fallacy)}</b></p><p>${esc(sample.reason)}</p></div>`,
-    bluff: `<img class="product" src="product.png" alt=""><p class="wordmark">Bluff</p>`,
+    bluff: `<img class="product" src="product.png" alt="">`,
   }[state.role];
   const caption = state.caption ? `<p class="caption${state.role === 'bluff' ? ' low' : ''}">${esc(state.caption)}</p>` : '';
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Bluff short</title>
@@ -120,10 +125,8 @@ export function frameHtml(sample, quoteWords, state) {
   .note .label::before { content: ''; display: inline-block; width: 26px; height: 26px; border-radius: 50%; background: var(--annotation); margin-right: 20px; vertical-align: 2px; }
   .caption { position: absolute; left: 72px; right: 72px; bottom: 360px; margin: 0; text-align: center; font-size: 72px; font-weight: 700; line-height: 1.2; color: #fff;
     background: rgb(31 28 23 / 0.88); border-radius: 24px; padding: 28px 36px; }
-  .product { display: block; height: 1000px; margin: -80px auto 0; border: 2px solid var(--border); border-radius: 24px; box-shadow: 0 12px 40px rgb(0 0 0 / 0.08); }
-  .caption.low { bottom: 150px; }
-  .wordmark { position: relative; display: block; width: fit-content; margin: 50px auto 0; font-size: 110px; font-weight: 600; }
-  .wordmark::after { content: ''; position: absolute; left: 1.1em; right: 0; bottom: -8px; height: 10px; background: var(--annotation); }
+  .product { position: absolute; top: -130px; left: -84px; width: 1080px; }
+  .caption.low { bottom: 90px; }
 </style></head><body>
 <div class="top"><span class="brand">Bluff</span><span class="tags">Invented example · AI voices</span></div>
 <main>${body}</main>${caption}
@@ -136,6 +139,8 @@ function outDir(argv) {
   const i = argv.indexOf('--out');
   return i === -1 ? join(homedir(), 'bluff-marketing/samples') : argv[i + 1].replace(/^~/, homedir());
 }
+// The voiced lines are cached here, apart from any output folder, so no render pays for a line twice.
+const workDir = (argv) => { const i = argv.indexOf('--work'); return i === -1 ? join(homedir(), 'bluff-marketing/samples/work') : argv[i + 1].replace(/^~/, homedir()); };
 const only = (argv) => { const i = argv.indexOf('--only'); return i === -1 ? null : argv[i + 1]; };
 const chosen = (argv) => SAMPLES.samples.filter((s) => !only(argv) || s.id === only(argv));
 
@@ -145,7 +150,7 @@ async function voice(argv) {
   const usage = async () => (await (await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key } })).json()).character_count;
   const before = await usage();
   for (const sample of chosen(argv)) {
-    const dir = join(outDir(argv), 'work', sample.id);
+    const dir = join(workDir(argv), sample.id);
     mkdirSync(dir, { recursive: true });
     for (const [i, seg] of sample.segments.entries()) {
       const base = join(dir, `seg${i}`);
@@ -167,7 +172,7 @@ async function voice(argv) {
 
 // The product still for the last line: the real built on-page B (extension/page-b.js) on the demo's
 // placeholder page, opened on this sample's own invented note, as demo-video.js records it. Silent harness.
-async function productStill(sample, file) {
+export async function productStill(sample, file) {
   const { openBrowser } = await import('./browser.js');
   const { serve } = await import('./demo-video.js');
   const { EXTENSION } = await import('./panel-screenshots.js');
@@ -180,15 +185,16 @@ async function productStill(sample, file) {
   };
   try {
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 900, deviceScaleFactor: 2, mobile: false });
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
     const loaded = page.once('Page.loadEventFired');
     await page.send('Page.navigate', { url: `${base}/demo-b.html` });
     await loaded;
     await new Promise((r) => setTimeout(r, 600));
     const css = ['tokens.css', 'page-b.css'].map((f) => readFileSync(join(EXTENSION, f), 'utf8')).join('\n');
     await value(`globalThis.bluffPageB.setStyles(${JSON.stringify(css)})`);
-    const { explain, fair, question } = sample.card;
-    await value(`chrome.runtime.sendMessage = async (m) => (m?.type === 'explain' ? ${JSON.stringify({ text: explain, fair, question })} : {})`);
+    // The explanation only: without the fair version and question the note is short enough to zoom so it reads
+    // on a phone (P4-26). They stay in the scripts for later use.
+    await value(`chrome.runtime.sendMessage = async (m) => (m?.type === 'explain' ? ${JSON.stringify({ text: sample.card.explain })} : {})`);
     await value(`Object.assign(__bluffClock, { base: 606, at: Date.now(), paused: false })`);
     const now = await value('Date.now()');
     const flag = { id: 901, quote: sample.flagged, fallacy: sample.fallacy, explanation: sample.reason, confidence: 0.86, sinceStart: 600, startWall: now - 2600, endWall: now - 200 };
@@ -199,7 +205,7 @@ async function productStill(sample, file) {
     await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at });
     await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at });
     await new Promise((r) => setTimeout(r, 1500));
-    const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 600, y: 0, width: 600, height: 900, scale: 1 } });
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { ...NOTE_CLIP, scale: NOTE_SCALE } });
     writeFileSync(file, Buffer.from(data, 'base64'));
     if (errors.length) throw new Error(`product still: page errors: ${errors.join(' | ').slice(0, 300)}`);
   } finally {
@@ -214,7 +220,7 @@ async function render(argv) {
   const { openBrowser } = await import('./browser.js');
   const out = outDir(argv);
   for (const sample of chosen(argv)) {
-    const dir = join(out, 'work', sample.id);
+    const dir = join(workDir(argv), sample.id);
     const segs = sample.segments.map((_, i) => JSON.parse(readFileSync(join(dir, `seg${i}.json`), 'utf8')));
     const durations = sample.segments.map((_, i) => probe(join(dir, `seg${i}.mp3`)));
     const placed = timeline(sample.segments, durations, segs.map((s) => s.alignment));

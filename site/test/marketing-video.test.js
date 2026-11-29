@@ -1,4 +1,4 @@
-// The sample short videos (task P4-25; scripts/marketing-video.js). Offline: no voice call, no browser. One test
+// The sample and batch-1 short videos (tasks P4-25 and P4-26; scripts/marketing-video.js). Offline: no voice call, no browser. One test
 // per risk:
 // - captions out of step with the voice: words, chunks and the line-up come from the alignment;
 // - a sample that names a real person, gives a verdict, or shows Bluff for too long;
@@ -6,6 +6,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { kindsSettings } from '../../proxy/analyser.js';
+import { KIND_DEFINITIONS, kindsIn } from '../../proxy/fallacies.js';
 import { SAMPLES, chunks, frameHtml, states, timeline, wordsFrom } from '../scripts/marketing-video.js';
 
 const align = (text, step = 0.1) => {
@@ -27,18 +29,23 @@ test('captions follow the voice: words, chunks broken after punctuation, and seg
   assert.ok(list.every((s, i) => i === 0 || s.at >= list[i - 1].at), 'in time order');
 });
 
-test('each sample is invented, says "may be", never rules, and keeps Bluff to its short last line', () => {
-  assert.equal(SAMPLES.samples.length, 3);
-  assert.equal(new Set(SAMPLES.samples.map((s) => s.fallacy)).size, 3, 'a different fallacy each');
+test('each script is invented, says "may be", never rules, and keeps Bluff to its short last line', () => {
+  assert.equal(SAMPLES.samples.length, 9, 'the 3 samples and batch 1');
+  assert.equal(new Set(SAMPLES.samples.map((s) => s.fallacy)).size, 9, 'a different weak step each');
   const fallacies = readFileSync(new URL('../../docs/FALLACIES.md', import.meta.url), 'utf8');
+  // The other kinds a script may teach are the ones switched on in infra/deploy.sh, so a video never shows a
+  // kind that Bluff itself does not note.
+  const deploy = readFileSync(new URL('../../infra/deploy.sh', import.meta.url), 'utf8');
+  const live = kindsIn(kindsSettings({ BLUFF_KINDS: deploy.match(/^KINDS="([^"]*)"$/m)[1] }).listening).map((k) => k.name);
+  assert.ok(live.every((k) => KIND_DEFINITIONS.some((d) => d.name === k)));
   for (const s of SAMPLES.samples) {
-    assert.match(fallacies, new RegExp(`^## ${s.fallacy}$`, 'm'), `${s.id}: a fallacy from docs/FALLACIES.md`);
+    assert.ok(new RegExp(`^## ${s.fallacy}$`, 'm').test(fallacies) || live.includes(s.fallacy), `${s.id}: a fallacy, or a kind that is switched on`);
     assert.match(s.speaker, /\(invented\)$/, `${s.id}: the speaker is labelled invented`);
     const quote = s.segments.find((g) => g.role === 'quote').text;
     assert.ok(quote.includes(s.flagged), `${s.id}: the flagged words are in the quote`);
     const explain = s.segments.find((g) => g.role === 'explain').text;
-    assert.match(explain, /may be a /, `${s.id}: possible, not a verdict`);
-    assert.doesNotMatch(`${explain} ${s.reason} ${s.card.explain}`, /\b(lie|liar|lying|dishonest|wrong|false claim)\b/i, `${s.id}: no ruling or character word`);
+    assert.match(explain, /\bmay be\b/, `${s.id}: possible, not a verdict`);
+    assert.doesNotMatch(`${s.hook} ${explain} ${s.reason} ${s.card.explain}`, /\b(lie|liar|lying|dishonest|wrong|false claim|evasive|misleading|manipulative|unproven|made up)\b/i, `${s.id}: no ruling or character word`);
     const last = s.segments.at(-1);
     assert.equal(last.role, 'bluff');
     assert.equal(s.segments.filter((g) => /\bBluff\b/.test(g.text)).length, 1, `${s.id}: Bluff only in the last line`);
