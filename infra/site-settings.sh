@@ -111,7 +111,7 @@ fi
 # The form the docs show: https://<vault>.vault.azure.net/secrets/<name>, with no version, so the newest is used.
 ref() { printf '@Microsoft.KeyVault(SecretUri=https://%s.vault.azure.net/secrets/%s)' "$VAULT" "$1"; }
 az_do 'set the site s settings' az webapp config appsettings set --name "$SITE_APP" --resource-group "$RESOURCE_GROUP" --output none --settings \
-  "BLUFF_SITE_URL=https://$SITE_APP.azurewebsites.net" \
+  "BLUFF_SITE_URL=https://callbluff.app" \
   "SESSION_KEY=$(ref site-session-key)" \
   "BLUFF_APP_DB_PASSWORD=$(ref bluff-app-db-password)" \
   "STRIPE_RESTRICTED_KEY=$(ref stripe-restricted-key)" \

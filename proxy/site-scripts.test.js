@@ -69,7 +69,7 @@ test('the credential script\'s dry run shows both sign-ins and every call, and m
   assert.match(run.stderr, /the body: \{"keyCredentials":\[\{"type":"AsymmetricX509Cert","usage":"Verify","key":"<the public certificate, base64>"/);
   assert.match(run.stderr, /"startDateTime":"<A1\._read_when_the_certificate_starts>","endDateTime":"<A1\._read_when_the_certificate_expires>"/);
   // Only the redirect list is sent, never the whole web object.
-  assert.match(run.stderr, /the body: \{"web":\{"redirectUris":\[\.\.\.the existing ones, \+ "https:\/\/bluff-site-3e5ed6\.azurewebsites\.net\/auth\/callback"\]\}\}/);
+  assert.match(run.stderr, /the body: \{"web":\{"redirectUris":\[\.\.\.the existing ones, \+ any of https:\/\/callbluff\.app\/auth\/callback https:\/\/bluff-site-3e5ed6\.azurewebsites\.net\/auth\/callback not there yet\]\}\}/);
   // The tenant is checked by its ID alone, read with a plain query (no join with a literal separator).
   assert.match(run.stderr, /organization\?\$select=id --query value\[0\]\.id --output tsv/);
   assert.doesNotMatch(source('site-credential.sh'), /join\(/);
@@ -85,7 +85,7 @@ test('the settings script\'s dry run makes the session key through a pipe and se
   for (const name of ['SESSION_KEY', 'BLUFF_APP_DB_PASSWORD', 'STRIPE_RESTRICTED_KEY']) {
     assert.match(settings, new RegExp(`${name}=@Microsoft\\.KeyVault\\(SecretUri=https://kv-bluff-97d22f\\.vault\\.azure\\.net/secrets/[a-z-]+\\) `), name);
   }
-  assert.match(settings, /BLUFF_SITE_URL=https:\/\/bluff-site-97d22f\.azurewebsites\.net/);
+  assert.match(settings, /BLUFF_SITE_URL=https:\/\/callbluff\.app /);
   // The price ID is read from the API app's settings (P3-14), not typed in.
   assert.match(run.stderr, /appsettings list --name bluff-api-97d22f --resource-group rg-bluff --query \[\?name=='STRIPE_PRICE_ID'\]\.value \| \[0\] --output tsv/);
   assert.match(settings, /STRIPE_PRICE_ID=<read_the_price_ID_from_the_API_app> /);
@@ -186,18 +186,22 @@ test('the certificate check waits out a role that has not applied, and tells "no
 
 test('the sign-in address list is read safely, empty or not', () => {
   const src = source('site-credential.sh');
-  const code = src.slice(src.indexOf("python3 -c '") + "python3 -c '".length, src.indexOf("' \"$HOSTED_REDIRECT\")"));
+  const code = src.slice(src.indexOf("python3 -c '") + "python3 -c '".length, src.indexOf("' \"$HOSTED_REDIRECTS\")"));
+  // Task P4-07: the domain's address is added beside the old one, never in place of it.
+  const domain = 'https://callbluff.app/auth/callback';
   const hosted = 'https://bluff-site-3e5ed6.azurewebsites.net/auth/callback';
+  assert.match(src, new RegExp(`HOSTED_REDIRECTS='${domain} ${hosted}'`));
   const cases = [
-    ['', JSON.stringify({ web: { redirectUris: [hosted] } })],
-    ['null', JSON.stringify({ web: { redirectUris: [hosted] } })],
-    ['[]', JSON.stringify({ web: { redirectUris: [hosted] } })],
-    ['["http://localhost:3000/auth/callback"]', JSON.stringify({ web: { redirectUris: ['http://localhost:3000/auth/callback', hosted] } })],
-    [JSON.stringify([hosted]), ''],
+    ['', JSON.stringify({ web: { redirectUris: [domain, hosted] } })],
+    ['null', JSON.stringify({ web: { redirectUris: [domain, hosted] } })],
+    ['[]', JSON.stringify({ web: { redirectUris: [domain, hosted] } })],
+    ['["http://localhost:3000/auth/callback"]', JSON.stringify({ web: { redirectUris: ['http://localhost:3000/auth/callback', domain, hosted] } })],
+    [JSON.stringify([hosted]), JSON.stringify({ web: { redirectUris: [hosted, domain] } })],
+    [JSON.stringify([hosted, domain]), ''],
     ['not json', 'UNREADABLE'],
   ];
   for (const [input, expected] of cases) {
-    const run = spawnSync('python3', ['-c', code, hosted], { input, encoding: 'utf8' });
+    const run = spawnSync('python3', ['-c', code, `${domain} ${hosted}`], { input, encoding: 'utf8' });
     assert.equal(run.status, 0, `${input}: ${run.stderr}`);
     assert.equal(run.stdout.trim().replace(/, /g, ',').replace(/: /g, ':'), expected, input);
   }

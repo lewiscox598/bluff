@@ -171,7 +171,9 @@ need '[[ "$quota" == AzureForStudents* ]]' "The active subscription is not Azure
 SUFFIX=$(printf '%s' "$sub_id" | { shasum 2>/dev/null || sha1sum; } | cut -c1-6)
 VAULT="kv-bluff-$SUFFIX"
 APP="bluff-site-$SUFFIX"
-HOST="$APP.azurewebsites.net"
+# The live checks use the site's address (task P4-07). The app is still deployed to by its name.
+HOST=callbluff.app
+WWW=www.callbluff.app
 site_url="https://management.azure.com/subscriptions/$sub_id/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Web/sites/$APP"
 
 echo "== 1. Checks (read only)"
@@ -186,6 +188,10 @@ for name in $FROM_SETTINGS; do
   need 'grep -qx "$name" <<<"$settings"' "The site has no $name setting: infra/site-settings.sh has not been run. Nothing was changed."
 done
 echo '   the site has the settings from both credential scripts (names checked, values not read)'
+# The site's address (task P4-07), not secret: every link and redirect the site sends is built on it.
+site_address=$(az_do 'read the site address setting' az webapp config appsettings list --name "$APP" --resource-group "$RESOURCE_GROUP" --query "[?name=='BLUFF_SITE_URL'].value | [0]" --output tsv)
+need '[ "$site_address" = "https://$HOST" ]' "The site's BLUFF_SITE_URL is $site_address, not https://$HOST: run infra/site-settings.sh first (it sets it). Nothing was changed."
+echo "   BLUFF_SITE_URL is https://$HOST"
 secrets=$(az_do 'list the Key Vault secret names' az keyvault secret list --vault-name "$VAULT" --query '[].name' --output tsv)
 for name in $SECRETS; do
   if [ "$name" = site-session-key ]; then by='infra/site-settings.sh has not been run'; else by='it comes from provision.sh or put-stripe-secret.sh'; fi
@@ -237,7 +243,7 @@ if [ -n "$DRY_RUN" ]; then
   az_do 'read the Key Vault reference status' az rest --method get --url "$site_url/config/configreferences/appsettings?api-version=2022-03-01" \
     --query "value[?properties.status!='Resolved'].[name, properties.status]" --output tsv > /dev/null
   echo "DRY RUN: curl -D - https://$HOST/ (200, HSTS, nosniff, referrer and permissions policies, nonce CSP); /log-in 200; /practise 404 while practise mode is off;" >&2
-  echo "DRY RUN: /account to https://$HOST/log-in and /auth/callback to https://$HOST/log-in?... (raw Location headers); /auth/log-in to $TENANT_HOST (else az webapp restart once, then again)" >&2
+  echo "DRY RUN: /account to https://$HOST/log-in, https://$WWW/pricing 301 to https://$HOST/pricing and /auth/callback to https://$HOST/log-in?... (raw Location headers); /auth/log-in to $TENANT_HOST (else az webapp restart once, then again)" >&2
   echo "Dry run complete: nothing was changed or built."
   exit 0
 fi
@@ -294,6 +300,10 @@ raw_redirect() { # url -> "status location"
 read -r code location < <(raw_redirect "https://$HOST/account")
 [[ "$code" =~ ^30[378]$ && "$location" == "https://$HOST/log-in" ]] || stop "/account answered $code to ${location:-nothing}, not a redirect to https://$HOST/log-in."
 echo "   /account: a signed-out visitor is sent to https://$HOST/log-in"
+# www (task P4-07): a permanent redirect to the same path and query on the site's address.
+read -r code location < <(raw_redirect "https://$WWW/pricing?from=www")
+[[ "$code" == 301 && "$location" == "https://$HOST/pricing?from=www" ]] || stop "https://$WWW/pricing answered $code to ${location:-nothing}, not a 301 to https://$HOST/pricing?from=www."
+echo "   https://$WWW redirects to https://$HOST, path and query kept"
 # The web app (task P4-09): while off, the listening page is not there.
 if [ "$WEBAPP" != on ]; then
   listen_code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "https://$HOST/listen" || true)

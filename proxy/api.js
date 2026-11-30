@@ -79,14 +79,17 @@ export const REFUSALS = {
   reviewFailed: REVIEW_ERRORS.failed,
 };
 
-// The website's origin from BLUFF_SITE_ORIGIN: an https origin with nothing after the host, or none at all.
-// Anything else stops the API at start, so a typo cannot quietly let another site connect.
+// The website's origins from BLUFF_SITE_ORIGIN: https origins with nothing after the host, separated by
+// commas (task P4-07: https://callbluff.app and, while it still serves, the old azurewebsites.net address),
+// or none at all. Anything else stops the API at start, so a typo cannot quietly let another site connect.
 export function siteOrigin(value) {
   if (value === undefined || value === '') return null;
-  let url;
-  try { url = new URL(value); } catch { url = null; }
-  if (!url || url.protocol !== 'https:' || url.origin !== value) throw new Error(`BLUFF_SITE_ORIGIN must be an https origin (the scheme and host, nothing after), not "${value}".`);
-  return url.origin;
+  return value.split(',').map((one) => {
+    let url;
+    try { url = new URL(one); } catch { url = null; }
+    if (!url || url.protocol !== 'https:' || url.origin !== one) throw new Error(`BLUFF_SITE_ORIGIN must be https origins (the scheme and host, nothing after), separated by commas, not "${value}".`);
+    return url.origin;
+  });
 }
 
 // Constant-time comparison: both sides are hashed to equal-length digests first, so neither the content
@@ -195,7 +198,7 @@ export function createApi({
   // website's own origin when it is set (practise mode only, below), and no Origin at all when the phone app
   // is on.
   server.on('upgrade', (request, socket, head) => {
-    const allowed = request.headers.origin === origin || (site && request.headers.origin === site) || (phone && request.headers.origin === undefined);
+    const allowed = request.headers.origin === origin || (site && site.includes(request.headers.origin)) || (phone && request.headers.origin === undefined);
     if (!allowed) {
       log(`Refused connection from origin: ${request.headers.origin ?? '(none)'}`);
       socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
@@ -223,7 +226,7 @@ export function createApi({
     log(`[${id}] Connected`);
     if (limiter.blocked(ip)) return refuse(REFUSALS.rateLimited);
 
-    const fromSite = Boolean(site) && request.headers.origin === site;
+    const fromSite = Boolean(site) && site.includes(request.headers.origin);
     const fromPhone = phone && request.headers.origin === undefined;
     let practise = false; // a practise connection (task P4-21)
     let consentVersion = CONSENT_VERSION;

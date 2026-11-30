@@ -30,7 +30,7 @@
 set -euo pipefail
 
 GRAPH=https://graph.microsoft.com/v1.0
-SITE=https://bluff-site-3e5ed6.azurewebsites.net
+SITE=https://callbluff.app
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BANNER="$HERE/branding/banner-logo.png"
 SQUARE="$HERE/branding/square-logo.png"

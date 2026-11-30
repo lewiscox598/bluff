@@ -163,6 +163,6 @@ done
 if [ -n "$DRY_RUN" ]; then
   echo 'Dry run complete: nothing was changed.'
 else
-  echo "Done: the site answers on https://$DOMAIN and https://www.$DOMAIN. The site's own links still use its"
-  echo 'azurewebsites.net address until P4-07, and www serves the site itself until its redirect is decided.'
+  echo "Done: the site answers on https://$DOMAIN and https://www.$DOMAIN (which the site redirects to the"
+  echo 'domain since P4-07).'
 fi

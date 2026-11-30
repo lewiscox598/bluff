@@ -7,8 +7,19 @@ import { apiUrl, practiseOn, webappOn } from './lib/practise.js';
 
 // Practise mode (task P4-21): only /practise, only while it is on, may use the microphone and reach the API.
 // The web app (task P4-09): only /listen, only while it is on, may share a tab, use the microphone and reach it.
+// The site's address is https://callbluff.app (task P4-07). www.callbluff.app has its own certificate and
+// sends every request there, path and query kept, with a permanent redirect.
+export const APEX = 'https://callbluff.app';
+const WWW_HOST = 'www.callbluff.app';
+
 export function proxy(request) {
   const path = request.nextUrl.pathname;
+  const host = (request.headers.get('host') ?? '').toLowerCase().replace(/:\d+$/, '');
+  if (host === WWW_HOST) {
+    const redirect = NextResponse.redirect(`${APEX}${path}${request.nextUrl.search}`, 301);
+    for (const [name, value] of STATIC_HEADERS) redirect.headers.set(name, value);
+    return redirect;
+  }
   const page = practiseOn() && path === '/practise' ? 'practise' : webappOn() && path === '/listen' ? 'listen' : null;
   const api = page ? apiUrl() : null;
   const policy = contentSecurityPolicy(newNonce(), { dev: process.env.NODE_ENV === 'development', connect: api ? [api] : [] });

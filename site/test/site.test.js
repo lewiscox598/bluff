@@ -181,3 +181,22 @@ test('How it works shows the earlier demo while BLUFF_SCROLL_DEMO is off, and th
     delete process.env.BLUFF_SCROLL_DEMO;
   }
 });
+
+// Task P4-07: www.callbluff.app sends every request to https://callbluff.app, path and query kept, with the
+// security headers; any other host (the old address included) is served as before.
+test('www.callbluff.app redirects permanently to the same path and query on https://callbluff.app', async () => {
+  const { request } = await import('node:http');
+  const get = (host, path) => new Promise((resolve, reject) => {
+    const req = request(`${site.url}${path}`, { headers: { host } }, (res) => { res.resume(); resolve(res); });
+    req.on('error', reject);
+    req.end();
+  });
+  const www = await get('www.callbluff.app', '/pricing?from=www&x=1');
+  assert.equal(www.statusCode, 301);
+  assert.equal(www.headers.location, 'https://callbluff.app/pricing?from=www&x=1');
+  assert.match(www.headers['strict-transport-security'] ?? '', /max-age=\d+/);
+  assert.equal((await get('WWW.callbluff.app:443', '/')).headers.location, 'https://callbluff.app/', 'case and port ignored');
+  for (const host of ['callbluff.app', 'bluff-site-3e5ed6.azurewebsites.net']) {
+    assert.equal((await get(host, '/pricing')).statusCode, 200, `${host} is served`);
+  }
+});

@@ -17,8 +17,9 @@
 #      certificate is added with Update application, because addKey needs an existing one for its proof.
 #      https://learn.microsoft.com/en-us/graph/api/application-update?view=graph-rest-1.0
 #      https://learn.microsoft.com/en-us/graph/api/application-addkey?view=graph-rest-1.0
-#   5. https://bluff-site-3e5ed6.azurewebsites.net/auth/callback is added to its web redirect addresses,
-#      keeping http://localhost:3000/auth/callback.
+#   5. https://callbluff.app/auth/callback and https://bluff-site-3e5ed6.azurewebsites.net/auth/callback are
+#      added to its web redirect addresses, keeping every address already there (http://localhost:3000/...).
+#      The old one stays while the site still answers on it (task P4-07).
 #
 # Everything is found first and reused, so running it twice is safe. On any failure it prints the step, the
 # service's own error and "STOP: paste this back to Claude Code".
@@ -26,7 +27,8 @@ set -euo pipefail
 
 CERT=bluff-site-signin
 SITE_CLIENT_ID=5baf5887-ae14-49c3-9b2b-9a47fb71ad1f
-HOSTED_REDIRECT=https://bluff-site-3e5ed6.azurewebsites.net/auth/callback
+# The site's address first, then the old one while the site still answers on it (task P4-07).
+HOSTED_REDIRECTS='https://callbluff.app/auth/callback https://bluff-site-3e5ed6.azurewebsites.net/auth/callback'
 GRAPH=https://graph.microsoft.com/v1.0
 RESOURCE_GROUP=rg-bluff
 CRYPTO_USER=12338af0-0e69-4776-bea7-57ae8d297424   # Key Vault Crypto User (rbac-guide, above)
@@ -236,7 +238,7 @@ fi
 # holds redirectUriSettings, and a narrow PATCH replaces just the list (azure-cli issue 20875).
 uris=$(az_do 'B5. read its web sign-in addresses' az rest --method GET --uri "$GRAPH/applications/$app?\$select=web" --query web.redirectUris --output json)
 if [ -n "$DRY_RUN" ]; then
-  echo "DRY RUN: the body: {\"web\":{\"redirectUris\":[...the existing ones, + \"$HOSTED_REDIRECT\"]}}" >&2
+  echo "DRY RUN: the body: {\"web\":{\"redirectUris\":[...the existing ones, + any of $HOSTED_REDIRECTS not there yet]}}" >&2
   az_do 'B5. add the hosted sign-in address' az rest --method PATCH --uri "$GRAPH/applications/$app" --headers 'Content-Type=application/json' --body '@<the body above>' --output none > /dev/null
 else
   # An empty or missing list (no output, or null) is read as no addresses, never as an error.
@@ -248,18 +250,18 @@ try:
 except ValueError:
     print("UNREADABLE"); sys.exit(0)
 uris = uris if isinstance(uris, list) else []
-add = sys.argv[1]
-print("" if add in uris else json.dumps({"web": {"redirectUris": uris + [add]}}))
-' "$HOSTED_REDIRECT") || stop 'Could not read the Bluff site sign-in addresses.'
+add = [u for u in sys.argv[1].split() if u not in uris]
+print(json.dumps({"web": {"redirectUris": uris + add}}) if add else "")
+' "$HOSTED_REDIRECTS") || stop 'Could not read the Bluff site sign-in addresses.'
   [ "$patch" != UNREADABLE ] || stop "Graph gave sign-in addresses that are not a JSON list: $uris"
   if [ -z "$patch" ]; then
-    echo '   Bluff site already has the hosted sign-in address'
+    echo '   Bluff site already has the hosted sign-in addresses'
   else
     body=$(mktemp)
     printf '%s' "$patch" > "$body"
     az_do 'B5. add the hosted sign-in address' az rest --method PATCH --uri "$GRAPH/applications/$app" --headers 'Content-Type=application/json' --body "@$body" --output none > /dev/null
     rm -f "$body"
-    echo "   added $HOSTED_REDIRECT"
+    echo "   sign-in addresses now include $HOSTED_REDIRECTS"
   fi
 fi
 
@@ -269,5 +271,5 @@ echo "Key Vault:              $VAULT"
 echo "Signing key ID:         $KEY_ID"
 echo "Certificate thumbprint: $X5T (SHA-256, base64url)"
 echo "Site app:               $SITE_APP (settings SITE_KEY_ID and SITE_CERT_X5T_S256 set)"
-echo "Bluff site:             certificate and $HOSTED_REDIRECT in place"
+echo "Bluff site:             certificate and $HOSTED_REDIRECTS in place"
 echo '=== end ==='

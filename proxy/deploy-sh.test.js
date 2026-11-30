@@ -39,12 +39,12 @@ test('deploy.sh and deploy-site.sh switch practise mode (task P4-21) on together
   const site = readFileSync(new URL('../infra/deploy-site.sh', import.meta.url), 'utf8');
   assert.equal(source.match(/^PRACTISE=(\w+)$/m)?.[1], 'on', 'deploy.sh: on since Lewis ran the tenant script (2026-11-17)');
   assert.equal(site.match(/^PRACTISE=(\w+)$/m)?.[1], 'on', 'deploy-site.sh: on too');
-  assert.match(source, /SITE_ORIGIN=""\n\{ \[ "\$PRACTISE" = on \] \|\| \[ "\$WEBAPP" = on \]; \} && SITE_ORIGIN="https:\/\/bluff-site-\$SUFFIX\.azurewebsites\.net"/, 'the origin only when on');
+  assert.match(source, /SITE_ORIGIN=""\n\{ \[ "\$PRACTISE" = on \] \|\| \[ "\$WEBAPP" = on \]; \} && SITE_ORIGIN="https:\/\/callbluff\.app,https:\/\/bluff-site-\$SUFFIX\.azurewebsites\.net"/, 'the origins only when on: the domain, and the old address while it serves (P4-07)');
   assert.match(source, /"BLUFF_SITE_ORIGIN=\$SITE_ORIGIN" \\/);
   assert.match(source, /--query "\[\?name=='BLUFF_SITE_ORIGIN'\]\.\[name, value\]"/);
   assert.match(source, /STOP: the app's website-origin setting is not/);
   assert.equal(siteOrigin(''), null, 'off: the API accepts only the extension');
-  assert.equal(siteOrigin('https://bluff-site-3e5ed6.azurewebsites.net'), 'https://bluff-site-3e5ed6.azurewebsites.net', 'on: a value the API accepts');
+  assert.deepEqual(siteOrigin('https://callbluff.app,https://bluff-site-3e5ed6.azurewebsites.net'), ['https://callbluff.app', 'https://bluff-site-3e5ed6.azurewebsites.net'], 'on: a value the API accepts');
   assert.match(site, /"BLUFF_PRACTISE=\$PRACTISE" \\\n {2}"BLUFF_API_URL=wss:\/\/bluff-api-\$SUFFIX\.azurewebsites\.net" \\/);
   assert.match(site, /\/practise answered \$practise_code, not 404/, 'checked after the deploy while off');
 });

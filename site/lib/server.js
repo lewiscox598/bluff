@@ -1,7 +1,7 @@
 // The site's server side for sign-in and the account page (task P3-09b): settings, the database as
 // bluff_app, Stripe, and the steps the route handlers share. Settings come from App Service app settings,
 // the secret ones as Key Vault references (infra/site-settings.sh):
-//   BLUFF_SITE_URL        the site's own origin, e.g. https://bluff-site-3e5ed6.azurewebsites.net
+//   BLUFF_SITE_URL        the site's own origin: https://callbluff.app (task P4-07)
 //   SESSION_KEY           32 random bytes, base64, made in Key Vault and never printed
 //   SITE_KEY_ID, SITE_CERT_X5T_S256   the Key Vault signing key and its certificate's thumbprint (credential.js)
 //   PGHOST, PGDATABASE, BLUFF_APP_DB_PASSWORD   the database, as bluff_app

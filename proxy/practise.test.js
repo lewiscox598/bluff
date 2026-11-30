@@ -20,7 +20,7 @@ const sessions = [];
 function makeServer(overrides = {}) {
   return createApi({
     testPass: PASS,
-    siteOrigin: SITE,
+    siteOrigin: [SITE],
     isEntitled: async () => true,
     billingPeriod: async () => null,
     usage: { secondsUsed: async () => 0, add: async () => {} },
@@ -114,12 +114,14 @@ test('the extension is unchanged: the tab notice, no practise session, and the s
   } finally { closed.close(); }
 });
 
-test('BLUFF_SITE_ORIGIN must be an exact https origin, or unset', () => {
+test('BLUFF_SITE_ORIGIN must be exact https origins separated by commas, or unset', () => {
   assert.equal(siteOrigin(undefined), null);
   assert.equal(siteOrigin(''), null);
-  assert.equal(siteOrigin('https://bluff-site.example'), 'https://bluff-site.example');
-  for (const bad of ['http://bluff-site.example', 'https://bluff-site.example/', 'https://bluff-site.example/practise', 'bluff-site.example', '*', 'https://a.example, https://b.example']) {
-    assert.throws(() => siteOrigin(bad), /BLUFF_SITE_ORIGIN must be an https origin/, bad);
+  assert.deepEqual(siteOrigin('https://bluff-site.example'), ['https://bluff-site.example']);
+  // Task P4-07: the domain and the old address, while both serve.
+  assert.deepEqual(siteOrigin('https://callbluff.app,https://bluff-site.example'), ['https://callbluff.app', 'https://bluff-site.example']);
+  for (const bad of ['http://bluff-site.example', 'https://bluff-site.example/', 'https://bluff-site.example/practise', 'bluff-site.example', '*', 'https://a.example, https://b.example', 'https://a.example,', 'https://a.example,http://b.example']) {
+    assert.throws(() => siteOrigin(bad), /BLUFF_SITE_ORIGIN must be https origins/, bad);
   }
 });
 

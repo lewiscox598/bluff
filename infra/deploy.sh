@@ -68,8 +68,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/infra/common.sh"
 APP="bluff-api-$SUFFIX"
 APP_HOST="$APP.azurewebsites.net"
+# The site's address, then its old one while that still serves (task P4-07).
 SITE_ORIGIN=""
-{ [ "$PRACTISE" = on ] || [ "$WEBAPP" = on ]; } && SITE_ORIGIN="https://bluff-site-$SUFFIX.azurewebsites.net"
+{ [ "$PRACTISE" = on ] || [ "$WEBAPP" = on ]; } && SITE_ORIGIN="https://callbluff.app,https://bluff-site-$SUFFIX.azurewebsites.net"
 ORIGIN="chrome-extension://ijmnaofgeenpabmhgglmpcibjnepacgf"
 SECRETS="elevenlabs-api-key anthropic-api-key bluff-app-db-password bluff-billing-db-password bluff-test-pass stripe-restricted-key stripe-webhook-secret"
 REFERENCES=7

@@ -117,7 +117,7 @@ Bluff is not launched yet. Payments run in Stripe test mode only.
 
 - The extension, with the side panel and the on-page B. It is loaded unpacked for now.
 - The API, with email and password sign-in, usage limits and account deletion.
-- The website, including sign-up, account and billing pages.
+- The website at [callbluff.app](https://callbluff.app), including sign-up, account and billing pages.
 - Each note can also show the point at its strongest and a question to ask.
 - Beside the fallacies, notes on question dodging, claims or numbers given with no reason, loaded words, slogans, false urgency and bandwagon appeals.
 
@@ -130,6 +130,5 @@ Bluff is not launched yet. Payments run in Stripe test mode only.
 
 - Phone capture of other apps' sound (Android playback capture and iPhone screen-capture audio). The core is tested, but the capture itself is not yet built on a phone.
 - The Chrome Web Store listing and the phone store submissions.
-- Its own domain.
 - Launch pricing, and the legal review of the draft privacy policy and terms.
 - Removing the development test pass before launch.

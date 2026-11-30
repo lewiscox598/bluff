@@ -16,6 +16,9 @@ const HOSTS = {
   'vault.azure.net': 'Microsoft Azure', // Key Vault, for the site's signing (credential.js)
   'bluff-api-3e5ed6.azurewebsites.net': 'Microsoft Azure', // Bluff's own API, on App Service
   'bluff-site-3e5ed6.azurewebsites.net': 'Microsoft Azure', // Bluff's own site, on App Service
+  // The site's address (task P4-07): served by the same App Service app. Cloudflare only answers the DNS
+  // lookup (its proxy is off), so no request data goes to Cloudflare.
+  'callbluff.app': 'Microsoft Azure',
   'ijmnaofgeenpabmhgglmpcibjnepacgf.chromiumapp.org': null, // Chrome catches this sign-in redirect itself
   'www.w3.org': null, // the SVG namespace name, not a request
   '127.0.0.1': null, // the local API, development copies only (dev/)

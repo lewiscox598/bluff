@@ -38,7 +38,7 @@ Sources: the 12 fallacies are in `docs/FALLACIES.md`; the other five kinds are `
 
 **Support and contact.** For Lewis to decide: the support email or address shown on the listing. The privacy page's controller details are also still open (`site/app/privacy/page.jsx`).
 
-**Website and privacy policy.** The site's `/privacy` page, once the site is live at its final address. For Lewis to decide: the address (today it is `https://bluff-site-3e5ed6.azurewebsites.net`), and the privacy draft must be finished first (see "Before submitting").
+**Website and privacy policy.** `https://callbluff.app` and its `/privacy` page (the site's address since task P4-07). The privacy draft must be finished first (see "Before submitting").
 
 ## Single purpose
 

@@ -46,11 +46,13 @@ test('the dry run calls nothing, builds nothing and prints every step for the ri
 });
 
 // A stand-in az that answers the read-only checks; drop decides what is missing.
-function checks({ settings, secrets = 'site-session-key bluff-app-db-password stripe-restricted-key', certs = 1, roles = 1 }) {
+function checks({ settings, address = 'https://callbluff.app', secrets = 'site-session-key bluff-app-db-password stripe-restricted-key', certs = 1, roles = 1 }) {
   return {
     '"account show"*': `echo ${SUB}; exit 0`,
     [`"rest --method get --url https://management.azure.com/subscriptions/${SUB}?"*`]: 'echo AzureForStudents_2018-01-01; exit 0',
     '"webapp show"*': 'echo Running; exit 0',
+    // Task P4-07: the site's address setting, read by value (before the name list's pattern).
+    [`*"BLUFF_SITE_URL'].value"*`]: `echo ${address}; exit 0`,
     '"webapp config appsettings list"*': `printf '%s\\n' ${settings}; exit 0`,
     '"keyvault secret list"*': `printf '%s\\n' ${secrets}; exit 0`,
     '"keyvault certificate list"*': `echo ${certs}; exit 0`,
@@ -71,6 +73,8 @@ test('it STOPs before changing anything when a credential script has not been ru
     ['no session key', checks({ settings: `${CREDENTIAL} ${SETTINGS}`, secrets: 'bluff-app-db-password stripe-restricted-key' }), /no site-session-key: infra\/site-settings\.sh has not been run/],
     ['no certificate', checks({ settings: `${CREDENTIAL} ${SETTINGS}`, certs: 0 }), /no certificate bluff-site-signin: infra\/site-credential\.sh has not been run/],
     ['no signing role', checks({ settings: `${CREDENTIAL} ${SETTINGS}`, roles: 0 }), /no Key Vault Crypto User role: infra\/site-credential\.sh has not been run/],
+    // Task P4-07: the site's links are built on BLUFF_SITE_URL, so it must be the domain before a deploy.
+    ['the old site address', checks({ settings: `${CREDENTIAL} ${SETTINGS}`, address: 'https://bluff-site-97d22f.azurewebsites.net' }), /BLUFF_SITE_URL is https:\/\/bluff-site-97d22f\.azurewebsites\.net, not https:\/\/callbluff\.app: run infra\/site-settings\.sh first/],
   ];
   for (const [name, answers, message] of cases) {
     const r = run({ answers });

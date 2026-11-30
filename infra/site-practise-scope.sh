@@ -4,7 +4,7 @@
 # folder: upload both files (Cloud Shell's Upload button), then run it from that folder:
 #
 #   bash site-practise-scope.sh <tenant ID or domain> <site origin>
-#       for example: bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
+#       for example: bash site-practise-scope.sh bluffauth.onmicrosoft.com https://callbluff.app
 #   DRY_RUN=1 bash site-practise-scope.sh <tenant> <site origin>      prints every call without making it
 #
 # In the Bluff tenant it changes only the "Bluff site" app registration, and adds, keeping everything there:

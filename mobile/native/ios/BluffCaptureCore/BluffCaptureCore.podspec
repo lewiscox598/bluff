@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.name         = 'BluffCaptureCore'
   s.version      = '0.1.0'
   s.summary      = 'Bluff capture core: 16 kHz PCM16 frames, the API session and the App Group handoff.'
-  s.homepage     = 'https://bluff-site-3e5ed6.azurewebsites.net'
+  s.homepage     = 'https://callbluff.app'
   s.license      = { :type => 'Proprietary' }
   s.author       = 'Lewis Cox'
   s.source       = { :path => '.' }

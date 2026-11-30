@@ -359,6 +359,42 @@ bash infra/site-domain.sh
 
 It checks the 4 records first and changes nothing if one is missing or proxied; its STOP line says which. Then it adds callbluff.app and www.callbluff.app to the site app, creates a free managed certificate for each, binds them by SNI, and checks both answer /healthz. Safe to re-run. A dry run (`DRY_RUN=1 bash infra/site-domain.sh <subscription ID>`) prints every call and changes nothing. The site's own links switch to the domain in P4-07; the API stays where it is.
 
+## Step 11: switch the site's links to callbluff.app (run by the orchestrator, no cost; task P4-07)
+
+In this order. Each script checks first and is safe to re-run. The old azurewebsites.net address keeps working throughout.
+
+1. The API, so it accepts the website from both addresses (its code now reads a list):
+
+```
+bash infra/deploy.sh
+```
+
+2. In Cloud Shell, the site's sign-in address. It adds `https://callbluff.app/auth/callback` and keeps every address already there:
+
+```
+bash site-credential.sh <student subscription name or ID> <Bluff tenant ID>
+```
+
+3. In Cloud Shell, with `entra-setup.sh` beside it, the token address for practise mode and the web app:
+
+```
+bash site-practise-scope.sh bluffauth.onmicrosoft.com https://callbluff.app
+```
+
+4. The site's address setting, `BLUFF_SITE_URL=https://callbluff.app` (the site restarts):
+
+```
+bash infra/site-settings.sh <student subscription name or ID>
+```
+
+5. The site, with the www redirect. Its checks now run on callbluff.app, and it stops first if step 4 has not run:
+
+```
+bash infra/deploy-site.sh
+```
+
+6. Only when the sign-in page's branding is applied: `infra/signin-branding.sh` now links to callbluff.app's privacy and terms pages.
+
 ## When someone deletes their account (by hand, within a month)
 
 The site deletes everything Bluff holds at once. The sign-in account (the email address and password, kept by Microsoft) is removed by you:
@@ -386,13 +422,13 @@ Stripe test mode, the site and the consent screen come in later tasks. Each will
 `infra/site-practise-scope.sh` lets the website ask for the API's token. It needs `infra/entra-setup.sh` beside it, so upload **both** files in Cloud Shell (**Manage files > Upload**, once for each file), then run, with the tenant's domain and the site's address:
 
 ```
-bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
+bash site-practise-scope.sh bluffauth.onmicrosoft.com https://callbluff.app
 ```
 
 If `entra-setup.sh` is missing it stops first with "Upload entra-setup.sh as well", and nothing is changed. To see what it would do without changing anything:
 
 ```
-DRY_RUN=1 bash site-practise-scope.sh bluffauth.onmicrosoft.com https://bluff-site-3e5ed6.azurewebsites.net
+DRY_RUN=1 bash site-practise-scope.sh bluffauth.onmicrosoft.com https://callbluff.app
 ```
 
 ## The phone app's sign-in (task P4-14)
